@@ -202,6 +202,7 @@
     "test:ui-layout": "node scripts/test-menu-position.mjs",
     "test:inline-html-block-handle-ui": "node scripts/test-inline-html-block-handle-ui.mjs",
     "test:table-ui": "node scripts/test-table-scroll-ui.mjs",
+    "test:table-viewport-scrollbar-ui": "node scripts/test-table-viewport-scrollbar-ui.mjs",
     "test:table-column-delete-source-ui": "node scripts/test-table-column-delete-source-ui.mjs",
     "test:table-row-delete-source-ui": "node scripts/test-table-row-delete-source-ui.mjs",
     "test:middle-body-list-source-ui": "node scripts/test-middle-body-list-source-ui.mjs",
