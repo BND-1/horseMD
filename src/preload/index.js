@@ -21,8 +21,11 @@ const windowQuery = (() => {
     return new URLSearchParams()
   }
 })()
-const windowRole = windowQuery.get('hmWindow') === 'secondary' ? 'secondary' : 'main'
+// The settings window (?hmWindow=settings[&section=…]) shows only Settings.
+// Any other value is the main window.
+const windowRole = ({ secondary: 'secondary', settings: 'settings' })[windowQuery.get('hmWindow')] || 'main'
 const windowId = windowRole === 'secondary' ? (Number.parseInt(windowQuery.get('wid') || '', 10) || 0) : 0
+const settingsWindowSection = windowRole === 'settings' ? (windowQuery.get('section') || null) : null
 
 const api = {
   // dialogs
@@ -222,8 +225,28 @@ const api = {
   // Secondary: { tabs: [{ path, title, untitledContent? }], activePath, openPaths };
   // main: { openPaths } (routing only).
   saveWindowSession: (state) => ipcRenderer.send('window:session', state),
-  // action: 'settings' | 'openFolder' | 'globalSearch' | 'home' | 'toggleSidebar'
-  windowToMain: (action) => ipcRenderer.send('window:toMain', action),
+  // action: 'settings' | 'openFolder' | 'globalSearch' | 'home' | 'toggleSidebar';
+  // from the settings window also 'addFolder' { path } | 'openDeletedFiles' |
+  // 'updateDownload' { info } (main renderer: onWindowRequest).
+  windowToMain: (action, data) => ipcRenderer.send('window:toMain', action, data),
+  onWindowRequest: on('window:request'),
+  // Settings in their own window (one at most): open / focus it at a section.
+  openSettingsWindow: (section) => ipcRenderer.invoke('settings-window:open', section ? { section } : {}),
+  settingsWindowSection,
+  onSettingsSection: on('settings:section'),
+  // UI tests written for the Settings tab keep it (scripts/lib/electron-test-app.mjs).
+  testSettingsInTab: process.env.HORSEMD_TEST_SETTINGS_TAB === '1',
+  // Before a sync run main asks every document window for its unsaved files
+  // (handler() → absolute paths).
+  onSyncDirtyRequest: (handler) => {
+    const fn = (_e, token) => {
+      let paths = []
+      try { paths = handler() || [] } catch { paths = [] }
+      ipcRenderer.send('sync:dirty-reply', token, paths)
+    }
+    ipcRenderer.on('sync:dirty-request', fn)
+    return () => ipcRenderer.removeListener('sync:dirty-request', fn)
+  },
   // Quit with secondary windows: main asks each to flush and report its
   // unsaved count, quitPrepared({ dirty }).
   onAppQuitPrepare: on('app-quit-prepare'),

@@ -8,8 +8,7 @@ import StatusBar from './components/StatusBar.jsx'
 import SaveFab from './components/SaveFab.jsx'
 import CommandPalette from './components/CommandPalette.jsx'
 import { Icon } from './components/icons.jsx'
-import { THEMES, DEFAULT_THEME, applyTheme } from './themes.js'
-import { I18nProvider, translate, DEFAULT_LANG } from './i18n.jsx'
+import { I18nProvider, translate } from './i18n.jsx'
 import Welcome from './components/Welcome.jsx'
 import SettingsView from './components/SettingsView.jsx'
 import ActivityBar from './components/shell/ActivityBar.jsx'
@@ -25,17 +24,6 @@ import HistoryDialog from './components/HistoryDialog.jsx'
 import DeletedFilesDialog from './components/DeletedFilesDialog.jsx'
 import { historySupported, openDeletedFiles, openFileHistory } from './lib/history-ui.js'
 import {
-  SETTINGS_KEY,
-  loadSettings,
-  saveSettings,
-  applyPageWidth,
-  applyFontSize,
-  applySourceFontOffset,
-  applyLineHeight,
-  applyParagraphSpacing,
-  applyHeadingSpacing,
-  applyTableAutoWrap,
-  applySoftBreakDisplay,
   fontStack,
   writeFontStack,
   DEFAULT_FONT_MONO,
@@ -46,7 +34,6 @@ import {
   setTextareaSourceValue
 } from './source-text-fidelity.js'
 import { isTabDirty } from './lib/tab-state.js'
-import { applyCustomTheme, applyUserCss } from './customThemes.js'
 import { fireToast } from './ui.js'
 import { useFindReplace } from './hooks/useFindReplace.js'
 import { useGlobalSearch } from './hooks/useGlobalSearch.js'
@@ -71,11 +58,12 @@ import { usePdfExport } from './hooks/usePdfExport.js'
 import { useHtmlExport } from './hooks/useHtmlExport.js'
 import { usePandocExport } from './hooks/usePandocExport.js'
 import { useKeybindings } from './hooks/useKeybindings.js'
-import { useSystemColorScheme } from './hooks/useSystemColorScheme.js'
+import { useSharedPrefs } from './hooks/useSharedPrefs.js'
+import { useFollowSettingsWindow, usePublishAutoSync, usePublishGlobalShortcutStatus } from './lib/settings-window-channel.js'
 import { useDropOpen } from './hooks/useDropOpen.js'
 import { buildElectronAcceleratorPayload, buildGlobalAcceleratorPayload } from './lib/commands/electron-accelerators.js'
 import { createMenuHandlers, useGlobalKeys, useCommands } from './lib/menuHandlers.js'
-import { LS, genId, isAbsolutePath, isHeavyDoc, isPlainTextDoc, loadSession, loadFolderRootsFromSession } from './paths.js'
+import { genId, isAbsolutePath, isHeavyDoc, isPlainTextDoc, loadSession, loadFolderRootsFromSession } from './paths.js'
 import { useTabDragGuard, windowRole } from './lib/tab-transfer.js'
 import { createReviewActions } from './lib/reviewActions.js'
 import { createEditorApiRegistry } from './lib/editor-api-registry.js'
@@ -88,10 +76,6 @@ const PANE_MIN = 160
 const PANE_MAX = 560
 const PANE_DEFAULT = 260
 
-// Multi-window (tab tear-off): a secondary window that changes theme / custom
-// theme / language says so here; the main window (and other secondaries)
-// adopt it, and the main window keeps persisting it in its session as before.
-const APPEARANCE_KEY = 'horsemd.appearance.v1'
 
 // Phones too (platform/mobile-export.js); Pandoc stays desktop-only.
 const PdfExportStudio = lazy(() => import('./components/pdf-export/PdfExportStudio.jsx'))
@@ -125,12 +109,12 @@ export default function App() {
   const [paneWidth, setPaneWidth] = useState(
     Math.max(PANE_MIN, Math.min(PANE_MAX, session.paneWidth ?? PANE_DEFAULT))
   )
-  const [theme, setTheme] = useState(session.theme || DEFAULT_THEME)
-  // Active custom CSS theme (filename in userData/themes), or null. Overlays the
-  // built-in base theme. `customThemes` is the list scanned from that folder.
-  const [customTheme, setCustomTheme] = useState(session.customTheme || null)
-  const [customThemes, setCustomThemes] = useState([])
-  const [lang, setLang] = useState(session.lang || DEFAULT_LANG)
+  const {
+    settings, setSettings, updateSettings,
+    theme, setTheme, customTheme, setCustomTheme, customThemes, refreshThemes, lang, setLang,
+    followsSystemTheme, effectiveTheme, effectiveCustomTheme,
+    pickBuiltinTheme, pickCustomTheme, cycleTheme, markdownSyntax
+  } = useSharedPrefs({ session, isSecondary })
   const [recents, setRecents] = useState(session.recents || [])
   const [paletteOpen, setPaletteOpen] = useState(false)
   // "Home" shows the welcome/landing page while keeping open tabs mounted (so
@@ -162,9 +146,6 @@ export default function App() {
   // Mobile "save as": prompt for a filename before writing an untitled doc into
   // the local library (desktop uses the native save dialog instead).
   const [saveNameState, setSaveNameState] = useState(null)
-  // User preferences (page width, image-host command). Persisted separately from
-  // the session; see settings.js.
-  const [settings, setSettings] = useState(loadSettings)
   // Settings tabs are intentionally transient, but the user's current place in
   // the settings workspace should survive switching to a document and back.
   // This is UI-only state, so it must not be written into preferences/session.
@@ -172,11 +153,6 @@ export default function App() {
     activeSection: 'editor',
     activeCssSnippetId: null
   })
-  const systemIsDark = useSystemColorScheme()
-  const followsSystemTheme = settings.themeMode === 'system'
-  const effectiveTheme = followsSystemTheme
-    ? (systemIsDark ? settings.systemDarkTheme : settings.systemLightTheme)
-    : theme
   // Read-only documents: the mobile lock (Capacitor builds only) or the
   // desktop reading mode (#163). Each platform reads only its own setting, so
   // shared preferences never carry one platform's lock to the other.
@@ -429,167 +405,12 @@ export default function App() {
     if (splitId == null && focusedPane !== 'left') setFocusedPane('left')
   }, [splitId, focusedPane])
 
-  // ----------------------------- theme / i18n -----------------------------
-  useEffect(() => {
-    applyTheme(effectiveTheme)
-  }, [effectiveTheme])
-
-  // ----------------------------- settings ---------------------------------
-  // Apply the editor page width live, and persist any settings change.
-  useEffect(() => {
-    applyPageWidth(settings.pageWidth)
-  }, [settings.pageWidth])
-  useEffect(() => {
-    applyFontSize(settings.fontSize)
-  }, [settings.fontSize])
-  useEffect(() => {
-    applySourceFontOffset(settings.sourceFontOffset)
-  }, [settings.sourceFontOffset])
-  useEffect(() => {
-    applyLineHeight(settings.lineHeight)
-  }, [settings.lineHeight])
-  useEffect(() => {
-    applyParagraphSpacing(settings.paragraphSpacing)
-  }, [settings.paragraphSpacing])
-  useEffect(() => {
-    applyHeadingSpacing(settings.headingSpacing)
-  }, [settings.headingSpacing])
-  useEffect(() => {
-    applyTableAutoWrap(settings.tableAutoWrap)
-  }, [settings.tableAutoWrap])
-  useEffect(() => {
-    applySoftBreakDisplay(settings.preserveSoftBreaks)
-  }, [settings.preserveSoftBreaks])
-  const markdownSyntax = useMemo(() => ({
-    subscript: settings.markdownSubscript === true,
-    superscript: settings.markdownSuperscript === true
-  }), [settings.markdownSubscript, settings.markdownSuperscript])
-  useEffect(() => {
-    applyUserCss(settings.userCssSnippets)
-  }, [settings.userCssSnippets])
-  // Settings adopted from another window (storage event below) are already
-  // saved: writing them back would only echo.
-  const adoptedSettingsRef = useRef(null)
-  useEffect(() => {
-    if (settings === adoptedSettingsRef.current) return
-    saveSettings(settings)
-  }, [settings])
   // Local version history: main prunes by the retention the user picked.
   useEffect(() => {
     if (isSecondary) return
     window.api.historyConfigure?.({ retentionDays: settings.historyRetentionDays })?.catch?.(() => {})
   }, [isSecondary, settings.historyRetentionDays])
-  // Merge a partial settings change (from the Settings modal).
-  const updateSettings = useCallback((partial) => {
-    setSettings((prev) => ({ ...prev, ...partial }))
-  }, [])
 
-  // ----------------------------- custom themes ----------------------------
-  const refreshThemes = useCallback(() => {
-    window.api.themesList?.().then(setCustomThemes).catch(() => {})
-  }, [])
-  useEffect(() => {
-    refreshThemes()
-  }, [refreshThemes])
-  // Imported third-party themes are a manual mode choice. System mode always
-  // applies its explicit built-in light/dark pair; user CSS snippets remain
-  // active in both modes and can use prefers-color-scheme when needed.
-  const effectiveCustomTheme = followsSystemTheme ? null : customTheme
-  useEffect(() => {
-    if (!effectiveCustomTheme) {
-      applyCustomTheme(null)
-      return
-    }
-    let alive = true
-    window.api
-      .themeRead(effectiveCustomTheme)
-      .then((css) => alive && applyCustomTheme(css))
-      .catch(() => {
-        if (!alive) return
-        applyCustomTheme(null)
-        setCustomTheme(null)
-      })
-    return () => {
-      alive = false
-    }
-  }, [effectiveCustomTheme])
-  // Picking a built-in theme clears any custom overlay; picking a custom one
-  // keeps the built-in as the base (chrome + light/dark).
-  const pickBuiltinTheme = useCallback((id) => {
-    setTheme(id)
-    setCustomTheme(null)
-    updateSettings({ themeMode: 'manual' })
-  }, [updateSettings])
-
-  const pickCustomTheme = useCallback((file) => {
-    setCustomTheme(file)
-    updateSettings({ themeMode: 'manual' })
-  }, [updateSettings])
-
-  const cycleTheme = useCallback(() => {
-    setTheme((cur) => {
-      const i = THEMES.findIndex((x) => x.id === cur)
-      return THEMES[(i + 1) % THEMES.length].id
-    })
-    setCustomTheme(null)
-    updateSettings({ themeMode: 'manual' })
-  }, [updateSettings])
-
-  // ------------------- multi-window: shared preferences -------------------
-  // Every HorseMD window shares localStorage. Settings changed in one window
-  // apply in all (storage event); theme / custom theme / language live in the
-  // main window's session, so a secondary window announces its own changes
-  // under APPEARANCE_KEY and follows the main window's session. Without other
-  // windows no storage event ever fires, so the main window is unchanged.
-  const appearanceRef = useRef({ theme, customTheme, lang })
-  const appearanceLocalAtRef = useRef(0)
-  useEffect(() => {
-    const last = appearanceRef.current
-    if (last.theme === theme && last.customTheme === customTheme && last.lang === lang) return
-    appearanceRef.current = { theme, customTheme, lang }
-    if (!isSecondary) return
-    appearanceLocalAtRef.current = Date.now()
-    try {
-      localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ theme, customTheme, lang, at: Date.now() }))
-    } catch { /* storage unavailable */ }
-  }, [isSecondary, theme, customTheme, lang])
-  useEffect(() => {
-    const adoptAppearance = (next) => {
-      if (!next || typeof next !== 'object') return
-      const cur = appearanceRef.current
-      const value = {
-        theme: typeof next.theme === 'string' && next.theme ? next.theme : cur.theme,
-        customTheme: 'customTheme' in next ? (next.customTheme || null) : cur.customTheme,
-        lang: typeof next.lang === 'string' && next.lang ? next.lang : cur.lang
-      }
-      if (value.theme === cur.theme && value.customTheme === cur.customTheme && value.lang === cur.lang) return
-      appearanceRef.current = value
-      setTheme(value.theme)
-      setCustomTheme(value.customTheme)
-      setLang(value.lang)
-    }
-    const parse = (raw) => {
-      try { return raw ? JSON.parse(raw) : null } catch { return null }
-    }
-    const onStorage = (event) => {
-      if (event.storageArea && event.storageArea !== localStorage) return
-      if (event.key === SETTINGS_KEY) {
-        const next = loadSettings()
-        adoptedSettingsRef.current = next
-        setSettings(next)
-      } else if (event.key === APPEARANCE_KEY) {
-        adoptAppearance(parse(event.newValue))
-      } else if (event.key === LS && isSecondary) {
-        // The main window's session carries the current appearance; ignore
-        // it briefly after a change made here, until main has adopted ours.
-        if (Date.now() - appearanceLocalAtRef.current < 2000) return
-        const next = parse(event.newValue)
-        if (next) adoptAppearance({ theme: next.theme, customTheme: next.customTheme ?? null, lang: next.lang })
-      }
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [isSecondary])
 
   const {
     pdfExportState,
@@ -734,34 +555,58 @@ export default function App() {
     watchFolders: !isSecondary
   })
 
-  // A secondary window has no Settings page: it opens in the main window.
-  const openSettingsHere = useCallback(() => {
-    if (isSecondary) window.api.windowToMain?.('settings')
-    else openSettingsTab()
-  }, [isSecondary, openSettingsTab])
+  // Settings open in their own window on the desktop (Obsidian 1.13;
+  // settings.settingsInNewWindow, default on), else as the Settings tab — in
+  // the main window (a secondary window has no Settings page and asks it).
+  // `section`: open at that section (云同步 from the status bar / 云空间).
+  // HORSEMD_TEST_SETTINGS_TAB: UI tests written for the tab keep it.
+  const settingsInWindow = !isMobile && window.api.capabilities?.multiWindow === true &&
+    settings.settingsInNewWindow !== false && window.api.testSettingsInTab !== true
+  const openSettingsAt = useCallback((section = null) => {
+    if (settingsInWindow && window.api.openSettingsWindow) {
+      window.api.openSettingsWindow(section).catch?.(() => {})
+      return
+    }
+    if (isSecondary) {
+      window.api.windowToMain?.('settings')
+      return
+    }
+    if (section) setSettingsViewState((current) => ({ ...current, activeSection: section }))
+    openSettingsTab()
+  }, [settingsInWindow, isSecondary, openSettingsTab])
+  const openSettingsHere = useCallback(() => openSettingsAt(), [openSettingsAt])
+  // Requests from the settings window (window:toMain): a folder enabled for
+  // sync joins the workspace; the deleted-files dialog and the update
+  // download prompt live in this window.
+  useEffect(() => {
+    if (isSecondary || isMobile) return undefined
+    return window.api.onWindowRequest?.((request) => {
+      if (request?.action === 'addFolder' && typeof request.path === 'string' && isAbsolutePath(request.path)) addFolder(request.path)
+      else if (request?.action === 'openDeletedFiles') openDeletedFiles()
+      else if (request?.action === 'updateDownload') window.dispatchEvent(new CustomEvent('hm:update-download', { detail: request.info || undefined }))
+    })
+  }, [isSecondary, isMobile, addFolder])
   const openFolderHere = useCallback(() => {
     if (isSecondary) window.api.windowToMain?.('openFolder')
     else return openFolder()
   }, [isSecondary, openFolder])
 
   const getDirtyPaths = useCallback(() => tabsRef.current.filter((t) => t.path && isTabDirty(t)).map((t) => t.path), [])
+  // Every sync run (from any window) skips this window's unsaved files: main
+  // asks each document window before it starts (main/windows.js).
+  useEffect(() => window.api.onSyncDirtyRequest?.(() => getDirtyPaths()), [getDirtyPaths])
   // Phones sync the library folder only (phase 1, docs/mobile-cloud-sync-architecture.md).
   const syncLibraryRoot = isMobile ? window.api.libraryRoot || null : null
   const syncWorkspaces = useSyncWorkspaces({ folderRoots, addFolder, getDirtyPaths, libraryRoot: syncLibraryRoot })
   const autoSync = useAutoSync({ sync: syncWorkspaces, enabled: settings.syncAuto && !isSecondary, minutes: settings.syncAutoMinutes, tRef })
+  // The settings window shows these results and hands back its own runs'.
+  usePublishAutoSync(autoSync, !isSecondary && !isMobile && syncWorkspaces.supported)
   // Automatic sync of a cloud-bound folder pairs with auto-save (Obsidian-like):
   // edits are saved after SYNC_AUTO_SAVE_DELAY s when the user's own is off.
   const syncAutoSave = syncWorkspaces.supported && settings.syncAuto && syncWorkspaces.registered.some((entry) => entry.connectionId)
   const autoSave = useAutoSave({ tabs, delaySec: settings.autoSaveDelay || (syncAutoSave ? SYNC_AUTO_SAVE_DELAY : 0), saveTab, isMobile, tRef })
   autoSaveActiveRef.current = autoSave.active
-  const openSyncSettings = useCallback(() => {
-    if (isSecondary) {
-      window.api.windowToMain?.('settings')
-      return
-    }
-    setSettingsViewState((current) => ({ ...current, activeSection: 'sync' }))
-    openSettingsTab()
-  }, [isSecondary, openSettingsTab])
+  const openSyncSettings = useCallback(() => openSettingsAt('sync'), [openSettingsAt])
   const addDroppedFolder = useCallback((path) => {
     // The workspace belongs to the main window; a folder dropped on a
     // secondary window is ignored (its files still open here).
@@ -1175,6 +1020,8 @@ export default function App() {
       })
       .catch(() => {})
   }, [isSecondary, effectiveKeybindings])
+  // The settings window shows the same warnings (it cannot register them).
+  usePublishGlobalShortcutStatus(globalShortcutStatus, !isSecondary && !isMobile)
   handlers.current = createMenuHandlers({
     pickEditableId,
     activeId,
@@ -1618,6 +1465,9 @@ export default function App() {
   // temporarily apply it so the preview + editor react live — no click needed.
   // Cleared on leave/close; pick writes to settings (the persistent value).
   const [hoverFont, setHoverFont] = useState({})
+  // The settings window's live previews (font under the pointer, a slider
+  // being dragged) show here too.
+  useFollowSettingsWindow({ setHoverFont })
   const fwStack = writeFontStack(
     hoverFont.latin ?? settings.fontWriteLatin,
     hoverFont.write ?? settings.fontWrite
@@ -1642,7 +1492,7 @@ export default function App() {
         onFiles={() => handlers.current.toggleFiles()}
         onOutline={() => handlers.current.toggleOutline()}
         onSearch={() => handlers.current.globalSearch()}
-        onSettings={openSettingsTab}
+        onSettings={openSettingsHere}
         onToggleSidebar={() => setSidebarOpen((v) => !v)}
       />}
 

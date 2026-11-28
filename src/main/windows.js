@@ -1,6 +1,9 @@
 // Multi-window (tab tear-off): one MAIN window + any number of SECONDARY
 // windows. The main window keeps every app-global surface (sidebar, settings,
 // update, sync); a secondary is tab bar + editor + status bar.
+// At most one SETTINGS window (role 'settings', Obsidian 1.13: Settings open
+// in their own window so the documents stay in view): no document, no close
+// confirm, no session; it closes with the main window.
 //
 // This module owns:
 //   - the registry of app windows (webContents id → entry). Only these
@@ -23,7 +26,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { cleanBounds, nextWindowState } from './window-state-core.js'
-import { fitToDisplays, restoredBounds, windowInfo } from './window-state.js'
+import { createMainWindowState, fitToDisplays, restoredBounds, windowInfo } from './window-state.js'
 
 const WINDOWS_FILE = 'windows.json'
 const QUIT_PREPARE_TIMEOUT_MS = 2000
@@ -41,6 +44,30 @@ const TEAR_OFFSET = { x: 80, y: 20 }
 const MAIN_MENU_COMMANDS = new Set([
   'openFolder', 'toggleSidebar', 'toggleOutline', 'toggleFiles', 'globalSearch', 'settings', 'home'
 ])
+// Menu commands the settings window handles itself (close it / show it);
+// every other one is dropped there, so a document shortcut pressed in
+// Settings (Cmd+S, Cmd+W while recording a key) never reaches a document.
+const SETTINGS_WINDOW_COMMANDS = new Set(['closeTab', 'settings'])
+const SETTINGS_SECTIONS = /^[a-z][a-zA-Z-]{0,31}$/
+const SETTINGS_WINDOW_FILE = 'settings-window.json'
+const DIRTY_REPLY_TIMEOUT_MS = 800
+// window:toMain(action, data) from the settings window → a request the main
+// renderer carries out (window:request). Each validates its data.
+const MAIN_REQUESTS = {
+  // A folder enabled for cloud sync joins the main window's workspace.
+  addFolder: (data) => (typeof data?.path === 'string' && data.path.length < 4096 ? { path: data.path } : null),
+  // Settings › 保存与恢复 › 最近删除 (the dialog lives in the main window).
+  openDeletedFiles: () => ({}),
+  // Settings › 关于 › 直接下载: the download prompt lives in the main window.
+  updateDownload: (data) => {
+    if (!isPlainObject(data?.info)) return {}
+    try {
+      return JSON.stringify(data.info).length < 65536 ? { info: data.info } : {}
+    } catch {
+      return {}
+    }
+  }
+}
 // window:toMain(action) → the main window's menu command.
 const TO_MAIN_ACTIONS = {
   settings: 'settings',
@@ -164,6 +191,9 @@ export function createWindowManager({
     if (entry && alive(entry.win)) entry.win.webContents.send(channel, payload)
   }
   const secondaries = () => [...entries.values()].filter((e) => e.role === 'secondary' && alive(e.win))
+  const settingsEntry = () => [...entries.values()].find((e) => e.role === 'settings' && alive(e.win)) || null
+  // Windows shown and hidden with the main one (tray, show/hide shortcut).
+  const companions = () => [...secondaries(), ...[settingsEntry()].filter(Boolean)]
   const mainEntry = () => {
     const main = getMainWindow()
     return alive(main) ? entries.get(main.webContents.id) || null : null
@@ -206,6 +236,8 @@ export function createWindowManager({
         other.userClosed = false
         try { other.win.close() } catch { /* already closing */ }
       }
+      const settings = settingsEntry()
+      if (settings) try { settings.win.close() } catch { /* already closing */ }
     })
     return entry
   }
@@ -253,6 +285,10 @@ export function createWindowManager({
   function sendMenu(cmd, focusedWindow) {
     const win = alive(focusedWindow) ? focusedWindow : BrowserWindow.getFocusedWindow()
     const entry = alive(win) ? entries.get(win.webContents.id) : null
+    if (entry?.role === 'settings') {
+      if (entry.ready && SETTINGS_WINDOW_COMMANDS.has(cmd)) send(entry, 'menu', cmd)
+      return
+    }
     if (entry?.role === 'secondary') {
       if (MAIN_MENU_COMMANDS.has(cmd)) {
         focusMain()
@@ -269,7 +305,7 @@ export function createWindowManager({
 
   // ---- show / hide with the main window ------------------------------------
   function hideSecondaries() {
-    for (const entry of secondaries()) {
+    for (const entry of companions()) {
       if (!entry.win.isVisible()) continue
       entry.win.hide()
       trayHidden.add(entry.wcId)
@@ -596,7 +632,8 @@ export function createWindowManager({
   }
   function appWindowAt(point, excludeWcId) {
     for (const entry of entries.values()) {
-      if (entry.wcId === excludeWcId || !alive(entry.win)) continue
+      // The settings window holds no tabs: a tab dropped over it is torn off.
+      if (entry.wcId === excludeWcId || entry.role === 'settings' || !alive(entry.win)) continue
       if (!entry.win.isVisible() || entry.win.isMinimized()) continue
       if (contains(entry.win.getBounds(), point)) return entry
     }
@@ -734,14 +771,130 @@ export function createWindowManager({
     return result
   })
 
-  ipcMain.on('window:toMain', (event, action) => {
+  ipcMain.on('window:toMain', (event, action, data) => {
     const entry = entryOf(event)
-    const cmd = TO_MAIN_ACTIONS[action]
-    if (!entry || !cmd || !Object.hasOwn(TO_MAIN_ACTIONS, action)) return
-    focusMain()
+    if (!entry || typeof action !== 'string') return
     const main = mainEntry()
+    if (entry.role === 'settings' && Object.hasOwn(MAIN_REQUESTS, action)) {
+      const request = MAIN_REQUESTS[action](data)
+      if (!request || !main || !isReady(main)) return
+      // Adding a sync folder to the workspace happens in the background;
+      // the deleted-files dialog / download prompt show in the main window.
+      if (action !== 'addFolder') focusMain()
+      send(main, 'window:request', { action, ...request })
+      trace('settings-window-request', { action })
+      return
+    }
+    const cmd = TO_MAIN_ACTIONS[action]
+    if (!cmd || !Object.hasOwn(TO_MAIN_ACTIONS, action)) return
+    focusMain()
     if (main && isReady(main)) send(main, 'menu', cmd)
   })
+
+  // ---- settings window -------------------------------------------------------
+  let settingsWindowState = null
+  function openSettingsWindow({ section = null } = {}) {
+    const wanted = typeof section === 'string' && SETTINGS_SECTIONS.test(section) ? section : null
+    const existing = settingsEntry()
+    if (existing) {
+      focusWin(existing.win)
+      if (wanted) {
+        if (existing.ready) send(existing, 'settings:section', wanted)
+        else existing.pendingSection = wanted
+      }
+      trace('settings-window-focused', { section: wanted })
+      return existing
+    }
+    settingsWindowState ||= createMainWindowState({ getUserDataPath, trace, backgroundTestMode, fileName: SETTINGS_WINDOW_FILE })
+    const win = new BrowserWindow(windowOptions({
+      width: 980,
+      height: 760,
+      minWidth: 560,
+      minHeight: 420,
+      ...settingsWindowState.initialOptions()
+    }))
+    const wcId = win.webContents.id
+    const entry = {
+      win, wcId, role: 'settings', wid: 0, ready: false, allowClose: true, userClosed: false,
+      openPaths: [], session: null, bounds: null, maximized: false, initial: null, pendingReceive: [],
+      pendingSection: null
+    }
+    entries.set(wcId, entry)
+    settingsWindowState.attach(win)
+    installGuards(win)
+    const emitMaxState = () => send(entry, 'window:maximized', alive(win) && win.isMaximized())
+    win.on('maximize', emitMaxState)
+    win.on('unmaximize', emitMaxState)
+    win.once('ready-to-show', () => {
+      if (backgroundTestMode || !alive(win)) return
+      focusWin(win)
+    })
+    win.on('closed', () => {
+      entries.delete(wcId)
+      trayHidden.delete(wcId)
+      trace('settings-window-closed')
+    })
+    loadRenderer(win, wanted ? { hmWindow: 'settings', section: wanted } : { hmWindow: 'settings' })
+    trace('settings-window-created', { section: wanted })
+    return entry
+  }
+  function markSettingsReady(entry) {
+    if (!entry || entry.role !== 'settings' || entry.ready) return
+    entry.ready = true
+    if (entry.pendingSection) {
+      const section = entry.pendingSection
+      entry.pendingSection = null
+      setImmediate(() => send(entry, 'settings:section', section))
+    }
+  }
+  ipcMain.handle('settings-window:open', (event, options) => {
+    if (!entryOf(event)) return { ok: false }
+    openSettingsWindow({ section: isPlainObject(options) ? options.section : null })
+    return { ok: true }
+  })
+
+  // ---- sync: unsaved documents of every window --------------------------------
+  // A sync never overwrites a file open with unsaved edits (docs/cloud-sync-
+  // review.md R1). The window that starts a run knows only its own tabs (the
+  // settings window has none; a secondary's tabs were unknown to the main
+  // window's automatic sync), so main asks every document window.
+  const dirtyWaits = new Map()
+  function collectDirtyPaths(timeoutMs = DIRTY_REPLY_TIMEOUT_MS) {
+    const targets = [...entries.values()].filter((e) => (e.role === 'main' || e.role === 'secondary') && alive(e.win) && isReady(e))
+    if (!targets.length) return Promise.resolve([])
+    const token = randomUUID()
+    return new Promise((resolve) => {
+      const wait = { pending: new Set(targets.map((e) => e.wcId)), paths: new Set(), timer: null, done: null }
+      wait.done = () => {
+        clearTimeout(wait.timer)
+        dirtyWaits.delete(token)
+        trace('dirty-paths-collected', { windows: targets.length, count: wait.paths.size })
+        resolve([...wait.paths])
+      }
+      wait.timer = setTimeout(() => {
+        trace('dirty-paths-timeout', { missing: wait.pending.size })
+        wait.done()
+      }, timeoutMs)
+      dirtyWaits.set(token, wait)
+      for (const target of targets) send(target, 'sync:dirty-request', token)
+    })
+  }
+  ipcMain.on('sync:dirty-reply', (event, token, paths) => {
+    const entry = entryOf(event)
+    const wait = typeof token === 'string' ? dirtyWaits.get(token) : null
+    if (!entry || !wait || !wait.pending.has(entry.wcId)) return
+    wait.pending.delete(entry.wcId)
+    for (const path of cleanPaths(paths)) wait.paths.add(path)
+    if (!wait.pending.size) wait.done()
+  })
+  // Sync progress to every app window: a sync started in one window (the
+  // settings window, the main window's automatic sync) shows as running in
+  // the others, which then do not start the same folder again.
+  function broadcast(channel, payload) {
+    for (const entry of entries.values()) {
+      if (alive(entry.win) && isReady(entry)) send(entry, channel, payload)
+    }
+  }
 
   ipcMain.on('window:session', (event, state) => {
     const entry = entryOf(event)
@@ -794,6 +947,11 @@ export function createWindowManager({
     mainWin: () => getMainWindow(),
     allWindows: () => [...entries.values()].filter((e) => alive(e.win)).map((e) => e.win),
     hasSecondaries: () => secondaries().length > 0,
+    settingsWindow: () => settingsEntry()?.win || null,
+    openSettingsWindow,
+    markSettingsReady: (event) => markSettingsReady(entryOf(event)),
+    collectDirtyPaths,
+    broadcast,
     isPreparingQuit: () => !!prepare,
     focusEntry: (entry) => focusWin(entry?.win),
     anyFocused,

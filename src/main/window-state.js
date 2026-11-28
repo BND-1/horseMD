@@ -57,12 +57,14 @@ export function restoredBounds(win, wanted) {
   }
 }
 
-export function createMainWindowState({ getUserDataPath, trace = () => {}, backgroundTestMode = false }) {
+// `fileName`: the settings window keeps its own (settings-window.json, one
+// instance of this per window kind).
+export function createMainWindowState({ getUserDataPath, trace = () => {}, backgroundTestMode = false, fileName = STATE_FILE }) {
   let state = null
   let loaded = false
   let lastWritten = null
   let timer = null
-  const filePath = () => join(getUserDataPath(), STATE_FILE)
+  const filePath = () => join(getUserDataPath(), fileName)
 
   function load() {
     if (loaded) return state
@@ -90,7 +92,7 @@ export function createMainWindowState({ getUserDataPath, trace = () => {}, backg
       writeFileSync(temp, data, 'utf8')
       renameSync(temp, target)
       lastWritten = data
-      trace('window-state-saved', { reason, ...state })
+      trace('window-state-saved', { reason, ...(fileName !== STATE_FILE ? { file: fileName } : {}), ...state })
     } catch (error) {
       console.error('window-state.json write failed (ignored):', error?.message || error)
     }
@@ -115,6 +117,7 @@ export function createMainWindowState({ getUserDataPath, trace = () => {}, backg
     try { state = nextWindowState(saved, info()) } catch { state = saved }
     if (saved) state = { ...state, maximized: saved.maximized }
     trace('window-state-restored', {
+      ...(fileName !== STATE_FILE ? { file: fileName } : {}),
       saved: saved || null, bounds: wanted, maximized: saved?.maximized === true,
       actual: applied?.actual || (() => { try { return win.getBounds() } catch { return null } })()
     })

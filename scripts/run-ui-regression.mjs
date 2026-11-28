@@ -281,6 +281,10 @@ const standalone = [
     script: 'scripts/test-multi-window-ui.mjs'
   },
   {
+    name: 'Settings in their own window: appearance, live sliders, CSS, theme and hovered font reach the document; sync across windows; Esc / Close Tab; off = tab',
+    script: 'scripts/test-settings-window-ui.mjs'
+  },
+  {
     name: 'Window position / size memory rules (missing monitor, oversized, minimized, full screen)',
     script: 'scripts/test-window-state.mjs'
   },

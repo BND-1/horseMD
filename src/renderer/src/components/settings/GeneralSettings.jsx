@@ -6,6 +6,8 @@ import DefaultAppSettings from './DefaultAppSettings.jsx'
 export default function GeneralSettings({ lang, setLang, settings, onUpdateSettings, syncAutoSave = false, t }) {
   const closeToTray = settings.closeToTray === true
   const supportsTray = window.api?.capabilities?.closeToTray === true
+  // Desktop only: phones show Settings as a tab.
+  const supportsSettingsWindow = window.api?.capabilities?.multiWindow === true
 
   return (
     <>
@@ -41,20 +43,35 @@ export default function GeneralSettings({ lang, setLang, settings, onUpdateSetti
       </section>
       <DefaultAppSettings t={t} />
       <SaveRecoverySettings settings={settings} onUpdateSettings={onUpdateSettings} syncAutoSave={syncAutoSave} t={t} />
-      {supportsTray && (
-        <section className="settings-block">
+      {(supportsSettingsWindow || supportsTray) && (
+        <section className="settings-block" data-settings-group="window">
           <h2 className="settings-block-title">{t('settings.window')}</h2>
-          <div className="settings-row">
-            <div className="settings-row-text">
-              <div className="settings-row-label">{t('settings.closeToTray')}</div>
-              <div className="settings-row-desc">{t('settings.closeToTrayDesc')}</div>
+          {supportsSettingsWindow && (
+            <div className="settings-row">
+              <div className="settings-row-text">
+                <div className="settings-row-label">{t('settings.settingsInNewWindow')}</div>
+                <div className="settings-row-desc">{t('settings.settingsInNewWindowDesc')}</div>
+              </div>
+              <Toggle
+                checked={settings.settingsInNewWindow !== false}
+                onChange={(value) => onUpdateSettings({ settingsInNewWindow: value })}
+                label={t('settings.settingsInNewWindow')}
+              />
             </div>
-            <Toggle
-              checked={closeToTray}
-              onChange={(value) => onUpdateSettings({ closeToTray: value })}
-              label={t('settings.closeToTray')}
-            />
-          </div>
+          )}
+          {supportsTray && (
+            <div className="settings-row">
+              <div className="settings-row-text">
+                <div className="settings-row-label">{t('settings.closeToTray')}</div>
+                <div className="settings-row-desc">{t('settings.closeToTrayDesc')}</div>
+              </div>
+              <Toggle
+                checked={closeToTray}
+                onChange={(value) => onUpdateSettings({ closeToTray: value })}
+                label={t('settings.closeToTray')}
+              />
+            </div>
+          )}
         </section>
       )}
     </>

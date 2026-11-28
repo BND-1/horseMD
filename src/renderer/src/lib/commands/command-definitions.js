@@ -45,6 +45,7 @@ export const LEGACY_COMMAND_ALIASES = {
   nextTab: 'tab.next',
   previousTab: 'tab.previous',
   palette: 'view.commandPalette',
+  settings: 'app.settings',
   toggleSidebar: 'view.toggleSidebar',
   toggleImmersive: 'view.immersive',
   toggleReadingMode: 'view.readingMode',
@@ -232,6 +233,19 @@ export const COMMAND_DEFINITIONS = [
     category: COMMAND_CATEGORIES.VIEW,
     context: COMMAND_CONTEXTS.APP,
     defaultKeybindings: ['Ctrl+Shift+Tab']
+  },
+  {
+    // Settings in their own window (Obsidian 1.13) or the Settings tab; the
+    // usual Preferences shortcut (Typora, Obsidian, VS Code).
+    id: 'app.settings',
+    handler: 'settings',
+    titleKey: 'cmd.settings',
+    fallbackTitle: 'Settings',
+    category: COMMAND_CATEGORIES.VIEW,
+    context: COMMAND_CONTEXTS.APP,
+    defaultKeybindings: ['Mod+Comma'],
+    electronAccelerator: true,
+    palette: true
   },
   {
     id: 'view.commandPalette',

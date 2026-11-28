@@ -40,6 +40,9 @@ export async function launchBuiltElectron({
   // Every test launch records the input trace (user rule): a failure must be
   // diagnosable from horsemd-input-trace-<pid>.jsonl in the user temp dir.
   inputTrace = process.env.HORSEMD_TEST_TRACE !== '0',
+  // Settings open as the Settings tab in tests written for it; true: in
+  // their own window, as for users (test-settings-window-ui.mjs).
+  settingsWindow = false,
   env = process.env
 }) {
   if (cleanProfile && profileDir) await rm(profileDir, { recursive: true, force: true })
@@ -55,7 +58,9 @@ export async function launchBuiltElectron({
     cwd,
     // The app records shell.openExternal / openPath instead of opening the
     // user's browser or apps (src/main/index.js).
-    env: { ...env, HORSEMD_TEST_RUN: '1' },
+    env: settingsWindow
+      ? Object.fromEntries(Object.entries({ ...env, HORSEMD_TEST_RUN: '1' }).filter(([key]) => key !== 'HORSEMD_TEST_SETTINGS_TAB'))
+      : { ...env, HORSEMD_TEST_RUN: '1', HORSEMD_TEST_SETTINGS_TAB: '1' },
     stdio: ['ignore', 'pipe', 'pipe']
   })
   child.stdout.on('data', () => {})

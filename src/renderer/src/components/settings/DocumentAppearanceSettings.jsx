@@ -5,9 +5,9 @@ import UserCssSnippets from './UserCssSnippets.jsx'
 import TableWrapPreview from './TableWrapPreview.jsx'
 import {
   SOURCE_FONT_OFFSET_MIN,
-  SOURCE_FONT_OFFSET_MAX,
-  applySourceFontOffset
+  SOURCE_FONT_OFFSET_MAX
 } from '../../settings.js'
+import { liveApplySourceFontOffset } from '../../lib/settings-window-channel.js'
 
 const SOURCE_FONT_OFFSET_PRESETS = [
   { id: 'match', value: 0 },
@@ -79,7 +79,7 @@ export default function DocumentAppearanceSettings({
           max={SOURCE_FONT_OFFSET_MAX}
           round={Math.round}
           onSet={(value) => onUpdateSettings({ sourceFontOffset: value })}
-          liveApply={applySourceFontOffset}
+          liveApply={liveApplySourceFontOffset}
         />
       </section>
     </>

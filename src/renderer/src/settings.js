@@ -220,6 +220,10 @@ export const DEFAULT_SETTINGS = {
   // Selection toolbar size (user report 2026-11-27: the far buttons were a
   // long reach). medium: 28 px buttons (Notion / Feishu); large: Crepe's 44.
   selectionToolbarSize: 'medium',
+  // Desktop: Settings open in their own window (Obsidian 1.13, user feedback
+  // 2026-11-28: change themes / fonts / CSS with the documents in view);
+  // off = the Settings tab. Phones always use the tab.
+  settingsInNewWindow: true,
   // Keep ordinary source newlines visible in rich mode without changing their
   // Markdown meaning or serializing them as explicit hard breaks.
   preserveSoftBreaks: true,
@@ -348,6 +352,7 @@ export function loadSettings() {
       inlineMathDeleteMode: raw.inlineMathDeleteMode === 'fast' ? 'fast' : 'protect',
       selectionToolbar: selectionToolbarFor(raw),
       selectionToolbarSize: SELECTION_TOOLBAR_SIZES.includes(raw.selectionToolbarSize) ? raw.selectionToolbarSize : 'medium',
+      settingsInNewWindow: raw.settingsInNewWindow !== false,
       preserveSoftBreaks: raw.preserveSoftBreaks !== false,
       restoreSession: raw.restoreSession !== false,
       autoSaveDelay: AUTO_SAVE_DELAYS.includes(raw.autoSaveDelay) ? raw.autoSaveDelay : 0,

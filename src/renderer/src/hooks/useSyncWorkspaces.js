@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { announceSyncChanged, onSyncChangedElsewhere } from '../lib/settings-window-channel.js'
 
 // Local sync-workspace registration is deliberately separate from useWorkspace:
 // the latter owns visible multi-root file trees and watchers, while this hook
@@ -49,6 +50,13 @@ export function useSyncWorkspaces({ folderRoots, addFolder, getDirtyPaths = null
 
   useEffect(() => window.api.onSyncProgress?.((event) => {
     if (!event?.rootPath) return
+    // Progress goes to every window (main/sync-service.js): a run another
+    // window started (the settings window, the main window's automatic sync)
+    // is busy here too, so this window does not start the same folder.
+    if (event.started) {
+      if (!runningRef.current.has(keyOf(event.rootPath))) setBusyRoot(event.rootPath)
+      return
+    }
     if (event.done) {
       setProgress(null)
       // A sync started by an earlier window has no awaiting call here.
@@ -102,14 +110,22 @@ export function useSyncWorkspaces({ folderRoots, addFolder, getDirtyPaths = null
   useEffect(() => {
     refresh().catch(() => setLoading(false))
   }, [refresh])
+  // Another window (the settings window, the main window) added / removed a
+  // folder or a connection: list them again. Changes made here are announced.
+  useEffect(() => onSyncChangedElsewhere(() => { refresh().catch(() => {}) }), [refresh])
+  const refreshShared = useCallback(async () => {
+    const entries = await refresh()
+    announceSyncChanged()
+    return entries
+  }, [refresh])
 
   const enableFolder = useCallback(async (rootPath) => {
     if (!supported || !window.api.syncAdoptWorkspace) throw new Error('当前平台暂不支持云同步。')
     const entry = await window.api.syncAdoptWorkspace(rootPath)
     if (!libraryRoot || rootPath !== libraryRoot) addFolder(rootPath)
-    await refresh()
+    await refreshShared()
     return entry
-  }, [addFolder, refresh, supported, libraryRoot])
+  }, [addFolder, refreshShared, supported, libraryRoot])
 
   const addSyncFolder = useCallback(async () => {
     if (libraryRoot) return enableFolder(libraryRoot)
@@ -121,21 +137,21 @@ export function useSyncWorkspaces({ folderRoots, addFolder, getDirtyPaths = null
   const removeFolder = useCallback(async (rootPath) => {
     if (!supported || !window.api.syncRemoveWorkspace) return false
     await window.api.syncRemoveWorkspace(rootPath)
-    await refresh()
+    await refreshShared()
     return true
-  }, [refresh, supported])
+  }, [refreshShared, supported])
 
   const addWebDavConnection = useCallback(async (config) => {
     const connection = await window.api.syncAddWebDavConnection(config)
-    await refresh()
+    await refreshShared()
     return connection
-  }, [refresh])
+  }, [refreshShared])
 
   const addS3Connection = useCallback(async (config) => {
     const connection = await window.api.syncAddS3Connection(config)
-    await refresh()
+    await refreshShared()
     return connection
-  }, [refresh])
+  }, [refreshShared])
 
   // HorseMD 同步: a code by mail, then the code → a connection.
   const startOfficialLogin = useMemo(() => (officialEnabled && window.api?.syncStartOfficialLogin
@@ -144,10 +160,10 @@ export function useSyncWorkspaces({ folderRoots, addFolder, getDirtyPaths = null
   const addOfficialConnection = useMemo(() => (officialEnabled && window.api?.syncAddOfficialConnection
     ? async (config) => {
       const connection = await window.api.syncAddOfficialConnection(config)
-      await refresh()
+      await refreshShared()
       return connection
     }
-    : null), [refresh, officialEnabled])
+    : null), [refreshShared, officialEnabled])
   const officialAccount = useMemo(() => (window.api?.syncOfficialAccount
     ? (connectionId) => window.api.syncOfficialAccount(connectionId)
     : null), [])
@@ -155,15 +171,15 @@ export function useSyncWorkspaces({ folderRoots, addFolder, getDirtyPaths = null
   const updateConnection = useCallback(async (connectionId, config) => {
     if (!window.api.syncUpdateConnection) throw new Error('当前平台暂不支持云同步。')
     const connection = await window.api.syncUpdateConnection(connectionId, config)
-    await refresh()
+    await refreshShared()
     return connection
-  }, [refresh])
+  }, [refreshShared])
 
   const removeConnection = useCallback(async (connectionId) => {
     const removed = await window.api.syncRemoveConnection(connectionId)
-    await refresh()
+    await refreshShared()
     return removed
-  }, [refresh])
+  }, [refreshShared])
 
   const testConnection = useCallback(async (connectionId) => {
     if (!window.api.syncTestConnection) throw new Error('当前平台暂不支持云同步。')
@@ -175,12 +191,12 @@ export function useSyncWorkspaces({ folderRoots, addFolder, getDirtyPaths = null
     setBusyRoot(rootPath)
     try {
       const entry = await window.api.syncBindWorkspaceConnection(rootPath, connectionId, options)
-      await refresh()
+      await refreshShared()
       return entry
     } finally {
       setBusyRoot(null)
     }
-  }, [refresh])
+  }, [refreshShared])
 
   const preview = useCallback(async (rootPath, strategy = 'merge') => window.api.syncPreview(rootPath, strategy), [])
   const listRemoteWorkspaces = useCallback(
@@ -191,19 +207,19 @@ export function useSyncWorkspaces({ folderRoots, addFolder, getDirtyPaths = null
     setBusyRoot(rootPath)
     try {
       const entry = await window.api.syncJoinWorkspace(rootPath, connectionId, workspaceId, options)
-      await refresh()
+      await refreshShared()
       return entry
     } finally {
       setBusyRoot(null)
     }
-  }, [refresh])
+  }, [refreshShared])
   // A locked encrypted folder (preview status / run reason 'e2ee-…').
   const unlockEncryption = useCallback(async (rootPath, password) => {
     if (!window.api.syncUnlockWorkspace) throw new Error('当前平台暂不支持加密同步。')
     const entry = await window.api.syncUnlockWorkspace(rootPath, password)
-    await refresh()
+    await refreshShared()
     return entry
-  }, [refresh])
+  }, [refreshShared])
   const changeEncryptionPassword = useCallback(async (rootPath, oldPassword, newPassword) => {
     if (!window.api.syncChangeEncryptionPassword) throw new Error('当前平台暂不支持加密同步。')
     return window.api.syncChangeEncryptionPassword(rootPath, oldPassword, newPassword)

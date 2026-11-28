@@ -21,5 +21,7 @@ installPlatformBridge()
   })
   .then(async () => {
     if (window.api?.platform === 'ios') (await import('./lib/ios-long-press-menu.js')).installIosLongPressMenu()
-    createRoot(document.getElementById('root')).render(<App />)
+    // The settings window (main/windows.js) shows only Settings.
+    const Root = window.api?.windowRole === 'settings' ? (await import('./SettingsWindowApp.jsx')).default : App
+    createRoot(document.getElementById('root')).render(<Root />)
   })

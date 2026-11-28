@@ -483,6 +483,38 @@ button:focus-visible,
 /* Multi-window (tab tear-off): a secondary window has no activity bar or
    sidebar — the grid's left column collapses, like on phones. */
 .app.hm-secondary-window { --activity-bar-w: 0; }
+/* The settings window (SettingsWindowApp.jsx, Obsidian 1.13): a title bar to
+   drag the window by (macOS: the traffic lights sit in it, as in the main
+   window), then the Settings page. The documents in the other windows show
+   every change, so the sample document of the typography block is not shown
+   here (user feedback 2026-11-28). */
+.app.hm-settings-window {
+  display: flex;
+  flex-direction: column;
+}
+.hm-settings-window-bar {
+  flex: 0 0 var(--topbar-h);
+  height: var(--topbar-h);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 0 16px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-soft);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+.app.is-mac .hm-settings-window-bar { padding-left: 80px; }
+.hm-settings-window-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.hm-settings-window-bar .drag-no { -webkit-app-region: no-drag; }
+.app.hm-settings-window .settings-page { flex: 1 1 auto; min-height: 0; }
+.app.hm-settings-window .settings-typo-preview { display: none; }
 /* A tab from another window dropped after the last tab (multi-window). */
 .tab.drag-over-after { box-shadow: inset -2px 0 0 var(--accent); }
 .activity-item:active { background: var(--active); transform: scale(0.93); }

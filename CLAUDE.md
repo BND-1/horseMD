@@ -346,6 +346,43 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `storage` event. Trust = any registered app window's webContents; dialogs
   parent to the sender's window; file watchers are per sender. Mobile is
   untouched (main role only). Locked by `test:multi-window-ui`.
+- **Settings window (2026-11-28; user feedback, Obsidian 1.13)**: on the
+  desktop Settings open in their own window (`settings.settingsInNewWindow`,
+  default on; 通用 › 窗口; off = the Settings tab; phones always the tab),
+  so themes, fonts and CSS change with the documents in view. Entry points
+  go through App.jsx `openSettingsAt(section)` (gear, ⌘/Ctrl+, = command
+  `app.settings` in the app menu / File menu, 云同步 links with
+  `'sync'`) → `settings-window:open`. Main (`windows.js`): role
+  `'settings'`, one at most (opening again focuses it and sends
+  `settings:section`), bounds in `userData/settings-window.json`
+  (`createMainWindowState({ fileName })`), no close confirm, closes with the
+  main window, hidden / shown with it (tray), never a tab-drop target; its
+  menu commands are dropped except Close Tab (closes it) — a document
+  shortcut pressed in Settings never reaches a document. The preload maps
+  `?hmWindow=settings` to that role (anything unknown is still 'main');
+  `main.jsx` renders `SettingsWindowApp.jsx` there: the Settings page only,
+  none of App.jsx's session / watcher / update / auto-sync code. Shared
+  state: `hooks/useSharedPrefs.js` (settings, theme, custom theme,
+  language — moved out of App.jsx unchanged, used by both) and
+  `lib/settings-window-channel.js` (localStorage `storage` events): live
+  slider values and the hovered font reach the documents; the main window
+  publishes its automatic sync results (SyncAttention, 上次同步) and records
+  the window's runs; a window that changed sync registrations says so and
+  the others list them again. Requests the main window carries out
+  (`window:toMain` + `window:request`): a folder enabled for sync joins
+  the workspace, 最近删除, the update download prompt. Sync safety: every
+  `sync:run` (any window) adds the unsaved files of every document window
+  (main asks them, `sync:dirty-request`, 800 ms; trace
+  `dirty-paths-collected`) — before, a run from the settings window would
+  have known none, and the main window's automatic sync never knew a
+  secondary window's. Progress goes to every window (`started` marks the
+  folder busy there; a second start is refused before anything is
+  broadcast). Esc closes the window unless a text field, a font list, a
+  shortcut recorder or a dialog takes it. The typography block's sample
+  document is not shown there (the documents are the preview). UI tests
+  written for the tab keep it (`HORSEMD_TEST_SETTINGS_TAB`, set by
+  `launchBuiltElectron` unless `settingsWindow: true`). Locked by
+  `test:settings-window-ui`.
 - **Window position memory** (`main/window-state.js`, pure
   `window-state-core.js`; Windows 10 report 2026-11-22 — the main window was
   never remembered, on any OS: every start was 1280×820 centred): the main
@@ -1366,7 +1403,9 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   No collapse button (Mod+Shift+B stays). The desktop status bar has no
   language switch (Settings › 通用; the phone's ••• sheet keeps one). Locked
   by `test:activity-bar-toggle-ui`.
-- **Settings page** (`SettingsView.jsx`): a full-tab view opened from the
+- **Settings page** (`SettingsView.jsx`): on the desktop it opens in the
+  settings window by default (see Settings window); as a full-tab view when
+  that is off and on phones, opened from the
   ActivityBar gear (bottom-left) / mobile `•••` sheet. Tabs carry a `kind` field
   (`'doc'` default, `'settings'` for this page); `EditorArea` skips `kind!=='doc'`
   tabs and `App.jsx` renders `<SettingsView>` as a sibling. Settings tabs are

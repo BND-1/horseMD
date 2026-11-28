@@ -212,6 +212,11 @@ ipcMain.on('app-ready', (event) => {
     windows.markReady(event)
     return
   }
+  // The settings window: ready for section requests (settings:section).
+  if (entry?.role === 'settings') {
+    windows.markSettingsReady(event)
+    return
+  }
   if (!mainWindow || event.sender.id !== mainWindow.webContents.id) return
   rendererReady = true
   const { files, folders } = pendingLaunch
@@ -776,7 +781,9 @@ registerSyncWorkspaceIpc(ipcMain, {
 registerSyncServiceIpc(ipcMain, {
   syncService,
   isTrustedSender: isAppSender,
-  sendToRenderer
+  sendToRenderer,
+  broadcast: (channel, payload) => windows.broadcast(channel, payload),
+  collectDirtyPaths: () => windows.collectDirtyPaths()
 })
 
 registerWatcherIpc(ipcMain, { sendToRenderer, markdownExtensions: MD_EXTS })
@@ -1239,8 +1246,11 @@ ipcMain.handle('window:setGlobalShortcuts', (event, payload) => {
 // This is intentionally a narrow bridge to Electron's existing View menu role.
 // DevTools remains desktop-only and renderer code never receives Node access.
 ipcMain.handle('window:toggleDevTools', (event) => {
-  const win = windows.windowOfSender(event)
+  let win = windows.windowOfSender(event)
   if (!win) return false
+  // From the settings window (Settings › CSS 片段 › 检查元素): the document
+  // to inspect is in the main window.
+  if (windows.entryOf(event)?.role === 'settings' && mainWindow && !mainWindow.isDestroyed()) win = mainWindow
   win.webContents.toggleDevTools()
   return true
 })
@@ -1265,7 +1275,8 @@ ipcMain.on('app:confirm-close', (event) => {
     windows.confirmSecondaryClose(entry)
     return
   }
-  if (!entry) return
+  // The settings window never asks (it holds no document): never a quit.
+  if (!entry || entry.role === 'settings') return
   const multiWindow = windows.hasSecondaries()
   traceQuit('renderer-confirmed', { isQuitting, closeToTray, ...(multiWindow ? { secondaries: true } : {}) })
   if (isQuitting) {
@@ -1317,6 +1328,7 @@ ipcMain.on('app:cancel-close', (event) => {
     windows.cancelSecondaryClose(entry)
     return
   }
+  if (entry?.role === 'settings') return
   traceQuit('renderer-cancelled')
   isQuitting = false
   updater.cancelPendingInstall()
@@ -1393,8 +1405,27 @@ function getMenuSnapshot() {
 
 function buildMenu() {
   const isMac = process.platform === 'darwin'
+  // Settings… (Cmd+, / Ctrl+,): in the app menu on macOS, File elsewhere.
+  const settingsItem = { label: 'Settings…', accelerator: menuAccelerator('app.settings'), click: menuCmd('settings') }
   const template = [
-    ...(isMac ? [{ role: 'appMenu' }] : []),
+    ...(isMac
+      ? [{
+          role: 'appMenu',
+          submenu: [
+            { role: 'about' },
+            { type: 'separator' },
+            settingsItem,
+            { type: 'separator' },
+            { role: 'services' },
+            { type: 'separator' },
+            { role: 'hide' },
+            { role: 'hideOthers' },
+            { role: 'unhide' },
+            { type: 'separator' },
+            { role: 'quit' }
+          ]
+        }]
+      : []),
     {
       label: 'File',
       submenu: [
@@ -1419,6 +1450,7 @@ function buildMenu() {
             { label: 'Plain Text (.txt)…', accelerator: menuAccelerator('file.exportPandocTxt'), click: menuCmd('exportPandocTxt') }
           ]
         },
+        ...(isMac ? [] : [{ type: 'separator' }, settingsItem]),
         { type: 'separator' },
         { label: 'Close Tab', accelerator: menuAccelerator('tab.close'), click: menuCmd('closeTab') },
         // macOS: give "Close Window" Shift+Cmd+W so it doesn't fight Close Tab

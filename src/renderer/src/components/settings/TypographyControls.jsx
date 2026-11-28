@@ -6,9 +6,12 @@ import {
   FONT_SIZE_PRESETS, FONT_SIZE_MIN, FONT_SIZE_MAX,
   LINE_HEIGHT_PRESETS, LINE_HEIGHT_MIN, LINE_HEIGHT_MAX,
   PARA_SPACING_PRESETS, PARA_SPACING_MIN, PARA_SPACING_MAX,
-  HEADING_SPACING_PRESETS, HEADING_SPACING_MIN, HEADING_SPACING_MAX,
-  applyFontSize, applyHeadingSpacing, applyLineHeight, applyParagraphSpacing, applyPageWidth
+  HEADING_SPACING_PRESETS, HEADING_SPACING_MIN, HEADING_SPACING_MAX
 } from '../../settings.js'
+// The settings window also sends a slider's live value to the documents.
+import {
+  liveApplyFontSize, liveApplyHeadingSpacing, liveApplyLineHeight, liveApplyParagraphSpacing, liveApplyPageWidth
+} from '../../lib/settings-window-channel.js'
 
 const round1 = (n) => Math.round(n * 10) / 10
 const round10 = (n) => Math.round(n / 10) * 10
@@ -34,7 +37,7 @@ export default function TypographyControls({ settings, onUpdateSettings, onHover
   const previewRef = useRef(null)
   const [fontFamilies, setFontFamilies] = useState(null)
   const applyPageWidthPreview = useCallback((width) => {
-    applyPageWidth(width)
+    liveApplyPageWidth(width)
     previewRef.current?.style.setProperty('--settings-preview-page-width', previewPageWidth(width))
   }, [])
   const ensureFonts = useCallback(async () => {
@@ -105,14 +108,14 @@ export default function TypographyControls({ settings, onUpdateSettings, onHover
             presets={FONT_SIZE_PRESETS.map((p) => ({ ...p, label: t('settings.font.' + p.id) }))}
             activeIndex={fontIdx} onPick={(p) => onUpdateSettings({ fontSize: p.size })}
             value={fontSize} min={FONT_SIZE_MIN} max={FONT_SIZE_MAX} round={Math.round}
-            onSet={(s) => onUpdateSettings({ fontSize: s })} liveApply={applyFontSize}
+            onSet={(s) => onUpdateSettings({ fontSize: s })} liveApply={liveApplyFontSize}
           />
           <AdjustGroup
             title={t('settings.lineHeight')} valueLabel={round1(lineHeight).toFixed(1)}
             presets={LINE_HEIGHT_PRESETS.map((p) => ({ ...p, label: t('settings.lineHeightPreset.' + p.id) }))}
             activeIndex={lhIdx} onPick={(p) => onUpdateSettings({ lineHeight: p.value })}
             value={lineHeight} min={LINE_HEIGHT_MIN} max={LINE_HEIGHT_MAX} round={round1}
-            onSet={(v) => onUpdateSettings({ lineHeight: v })} liveApply={applyLineHeight}
+            onSet={(v) => onUpdateSettings({ lineHeight: v })} liveApply={liveApplyLineHeight}
           />
         </div>
         <div className="settings-typo-row">
@@ -121,7 +124,7 @@ export default function TypographyControls({ settings, onUpdateSettings, onHover
             presets={PARA_SPACING_PRESETS.map((p) => ({ ...p, label: t('settings.paraSpacingPreset.' + p.id) }))}
             activeIndex={psIdx} onPick={(p) => onUpdateSettings({ paragraphSpacing: p.value })}
             value={paragraphSpacing} min={PARA_SPACING_MIN} max={PARA_SPACING_MAX} round={round1}
-            onSet={(v) => onUpdateSettings({ paragraphSpacing: v })} liveApply={applyParagraphSpacing}
+            onSet={(v) => onUpdateSettings({ paragraphSpacing: v })} liveApply={liveApplyParagraphSpacing}
           />
           {canSetPageWidth && <AdjustGroup
             title={t('settings.pageWidth')} valueLabel={isFull ? t('settings.width.full') : pageWidth + ' px'}
@@ -137,7 +140,7 @@ export default function TypographyControls({ settings, onUpdateSettings, onHover
             presets={HEADING_SPACING_PRESETS.map((p) => ({ ...p, label: t('settings.headingSpacingPreset.' + p.id) }))}
             activeIndex={hsIdx} onPick={(p) => onUpdateSettings({ headingSpacing: p.value })}
             value={headingSpacing} min={HEADING_SPACING_MIN} max={HEADING_SPACING_MAX} round={round1}
-            onSet={(v) => onUpdateSettings({ headingSpacing: v })} liveApply={applyHeadingSpacing}
+            onSet={(v) => onUpdateSettings({ headingSpacing: v })} liveApply={liveApplyHeadingSpacing}
           />
         </div>
       </div>

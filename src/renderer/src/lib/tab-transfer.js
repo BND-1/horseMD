@@ -20,9 +20,13 @@ export const hasTabDrag = (event) => {
   }
 }
 
-// The window's role, from the preload (`?hmWindow=secondary`). Mobile and
-// older preloads have none: always the main window.
-export const windowRole = () => (window.api?.windowRole === 'secondary' ? 'secondary' : 'main')
+// The window's role, from the preload (`?hmWindow=secondary` /
+// `?hmWindow=settings`). Mobile and older preloads have none: always the
+// main window.
+export const windowRole = () => {
+  const role = window.api?.windowRole
+  return role === 'secondary' || role === 'settings' ? role : 'main'
+}
 
 // The tab-bar band in SCREEN coordinates (DIP), extended 32 px below the bar,
 // so a drag released on (or just under) the strip counts as "stayed here".

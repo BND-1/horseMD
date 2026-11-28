@@ -29,7 +29,11 @@ export class SyncService extends SharedSyncService {
   }
 }
 
-export function registerSyncServiceIpc(ipcMain, { syncService, isTrustedSender, sendToRenderer = null }) {
+// broadcast(channel, payload): to every app window (windows.js); without it
+// progress goes to the window that started the run, as before.
+// collectDirtyPaths(): unsaved documents of every window (windows.js), added
+// to the ones the starting window passed.
+export function registerSyncServiceIpc(ipcMain, { syncService, isTrustedSender, sendToRenderer = null, broadcast = null, collectDirtyPaths = null }) {
   const trusted = (event) => {
     if (isTrustedSender(event)) return
     throw new Error('Untrusted renderer.')
@@ -93,27 +97,42 @@ export function registerSyncServiceIpc(ipcMain, { syncService, isTrustedSender, 
     trusted(event)
     return syncService.preview(rootPath, strategy)
   })
+  // Folders with a run under way here: a second start is refused BEFORE
+  // anything is broadcast (its "done" would clear the busy state the first
+  // run set in the other windows).
+  const runs = new Set()
   ipcMain.handle('sync:run', async (event, rootPath, strategy, options) => {
     trusted(event)
-    // Progress (and long throttling waits) go to the window that started it.
+    const runKey = String(rootPath || '').toLowerCase()
+    if (runs.has(runKey)) throw new Error('这个文件夹正在同步。')
+    runs.add(runKey)
+    // Progress (and long throttling waits) go to every app window, so a run
+    // started in one (the settings window) shows as running in the others.
+    // Without a broadcast: the window that started it; on macOS the window
+    // can be closed and reopened while the sync runs, and the new window
+    // gets the progress through sendToRenderer.
     const sender = event.sender
-    // On macOS the window can be closed and reopened while the sync runs:
-    // the new window gets the progress through sendToRenderer.
     const report = (progress) => {
       const payload = { rootPath, ...progress }
       try {
-        if (!sender.isDestroyed()) sender.send('sync:progress', payload)
+        if (broadcast) broadcast('sync:progress', payload)
+        else if (!sender.isDestroyed()) sender.send('sync:progress', payload)
         else sendToRenderer?.('sync:progress', payload)
       } catch { /* window gone */ }
     }
     try {
+      report({ started: true })
       // automatic sync (hooks/useAutoSync.js) — merge only; `safeOnly` is
       // the old name of the option.
       const automatic = options?.automatic === true || options?.safeOnly === true
-      const busyPaths = Array.isArray(options?.dirtyPaths) ? options.dirtyPaths.filter((path) => typeof path === 'string') : []
+      const passed = Array.isArray(options?.dirtyPaths) ? options.dirtyPaths.filter((path) => typeof path === 'string') : []
+      let others = []
+      try { others = collectDirtyPaths ? await collectDirtyPaths() : [] } catch { others = [] }
+      const busyPaths = [...new Set([...passed, ...others])]
       return await syncService.run(rootPath, automatic ? 'merge' : strategy, report, { automatic, busyPaths })
     } finally {
       report({ done: true })
+      runs.delete(runKey)
     }
   })
   ipcMain.handle('sync:status', async (event) => {
