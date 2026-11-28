@@ -180,6 +180,14 @@ function placeDomCaret(view, { afterCancel = false } = {}) {
   if (!context || context.within) return
   const { head, before, after, inside } = context
   if (!before && !after) return
+  // An IME composition is starting outside a token that ends here:
+  // ProseMirror has just drawn its mark cursor (an <img> after the token,
+  // the DOM caret after it), so the composition happens outside the token.
+  // Moving the caret to "after the token" put it where Chromium composes
+  // into the end of the <code> text, and the composed words became code
+  // (user report 2026-11-28: Rime and Microsoft Pinyin on Windows; a CDP
+  // composition on macOS too).
+  if (!inside && before && view.cursorWrapper) return
   // inside the token ending here → end of its text; inside the token
   // starting here → start of its text; outside → between / next to them.
   let side

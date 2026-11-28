@@ -14,6 +14,10 @@
 //   6. Esc cancelling a composition at an edge keeps the side it started on
 //      (Windows left the DOM caret across the edge; the next word went
 //      outside the code);
+//   7. IME right after inline code that ends the line, caret outside (a
+//      click right of the line, End from inside): the words are text after
+//      the code (user report 2026-11-28, Rime and Microsoft Pinyin: they
+//      became code); ← into its end, then IME: inside;
 // every step: the source reads back as the editor's document, no warning;
 // then save, reopen: the same text.
 import assert from 'node:assert/strict'
@@ -35,7 +39,10 @@ const LINES = {
   k1: '己 <kbd>Esc</kbd> 尾六。',
   k2: '庚 <kbd>Tab</kbd> 尾七。',
   c6: '辛 `zeta six` 尾八。',
-  c7: '`omega seven` 开头九。'
+  c7: '`omega seven` 开头九。',
+  c8: '壬 `kappa`',
+  c9: '癸 `lambda`',
+  c10: '子 `mu`'
 }
 const DOC = ['# 编辑', '', ...Object.values(LINES).flatMap((l) => [l, '']), '末行', ''].join('\n')
 const file = join(root, 'tokens.md')
@@ -198,6 +205,26 @@ try {
   await ime('wen', '文')
   await check('IME after Esc outside stays outside', '文', '文`omega seven` 开头九。')
 
+  // 7. IME right after inline code that ends the line, caret outside:
+  // ProseMirror draws a mark cursor outside the code for the composition;
+  // moving the DOM caret back to the end of the <code> made the words code.
+  await clickAt('kappa', 5, 60)
+  assert.equal(await ticks(), 0, 'a click right of the line: outside')
+  await ime('zhong', '中')
+  await check('IME after line-end code (click right of the line) goes after it', '壬', '壬 `kappa`中')
+  await ime('wen', '文')
+  await check('a second IME word follows as text', '壬', '壬 `kappa`中文')
+  await clickAt('lambda', 2, 0)
+  await key('End')
+  assert.equal(await ticks(), 0, 'End from inside the code: after it, outside')
+  await ime('zhong', '中')
+  await check('IME after End from inside line-end code goes after it', '癸', '癸 `lambda`中')
+  await clickAt('mu', 2, 60)
+  await key('ArrowLeft')
+  assert.equal(await ticks(), 2, '← from after line-end code: inside at its end')
+  await ime('ab', 'ab')
+  await check('IME inside at the end of line-end code joins it', '子', '子 `muab`')
+
   // Save, reopen: the same text.
   const expected = await ev('globalThis.__hmSourceReprintHarness.liveSource()')
   await ev(`document.querySelector('.hm-save-fab')?.click()`)
@@ -213,7 +240,7 @@ try {
   const reopened = await app.evaluate(`(() => { const h = globalThis.__hmSourceReprintHarness; const s = h.liveSource(); return { s, eq: h.equivalent(s, h.liveDoc()) } })()`)
   assert.equal(reopened.s, expected, 'reopened source is the saved text')
   assert.equal(reopened.eq, true, 'reopened document matches its source')
-  console.log('PASS token edit: inline code / <kbd> edges by mouse and arrows (backticks either way), typing at the start and end, IME inside (middle, end, start, twice), Esc keeps the side, save and reopen')
+  console.log('PASS token edit: inline code / <kbd> edges by mouse and arrows (backticks either way), typing at the start and end, IME inside (middle, end, start, twice), Esc keeps the side, IME after line-end code stays outside, save and reopen')
 } finally {
   await stopBuiltElectron(app, { removeProfile: true })
   await fs.rm(root, { recursive: true, force: true })
