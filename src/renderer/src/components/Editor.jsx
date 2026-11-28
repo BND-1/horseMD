@@ -26,6 +26,7 @@ import { Icon } from './icons.jsx'
 import { createImagePersister } from './editor-image-persistence.js'
 import { runHeadingFold } from './editor-heading-fold.js'
 import { runTableMenuAction } from './editor-table-insert.js'
+import { removeHtmlSpanAtSelection } from './editor-html-span-commands.js'
 import { splitMarkdown, CHUNK_THRESHOLD, CHUNK_SIZE, appendChunks } from './editor-chunked-parse.js'
 import { createBlockControls } from './editor-block-controls.js'
 import { convertListAtSelection, getListConversionContext } from './editor-list-conversion.js'
@@ -1895,6 +1896,15 @@ export default function Editor({
         api.convertBlockToList = convertBlockToList
         // Right-click › 表格 (insert row above / below, column left / right,
         // delete row / column; #181).
+        // Right-click › 去掉下划线 / 去掉 <kbd> (the tag goes, the text stays).
+        api.removeHtmlSpan = () => {
+          const v = viewRef.current
+          if (!v || !v.editable) return false
+          markUserEdit()
+          const done = removeHtmlSpanAtSelection(v.state, v.dispatch)
+          if (done) v.focus()
+          return done
+        }
         api.runTableAction = (action) => {
           const v = viewRef.current
           if (!v || !v.editable) return false
@@ -2276,6 +2286,10 @@ export default function Editor({
     if (!changed) setCtxMenu(null)
     return changed
   }
+  const pickRemoveHtmlSpan = () => {
+    setCtxMenu(null)
+    apiRef.current?.removeHtmlSpan?.()
+  }
   const pickTableAction = (action) => {
     setCtxMenu(null)
     apiRef.current?.runTableAction?.(action)
@@ -2460,6 +2474,21 @@ export default function Editor({
                     ))}
                   </div>
                 </div>
+                <div className="block-menu-divider" />
+              </>
+            )}
+            {ctxMenu.htmlSpan && (
+              <>
+                <button
+                  className="block-menu-item"
+                  data-remove-html-span={ctxMenu.htmlSpan.tag}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={pickRemoveHtmlSpan}
+                >
+                  <span className="block-menu-short" aria-hidden="true">{ctxMenu.htmlSpan.tag === 'u' ? 'U̶' : '</>'}</span>
+                  <span className="block-menu-name">{ctxMenu.htmlSpan.tag === 'u' ? t('editor.removeUnderline') : t('editor.removeHtmlTag', { tag: `<${ctxMenu.htmlSpan.tag}>` })}</span>
+                  {ctxMenu.htmlSpan.tag === 'u' && <span className="block-menu-sc">{window.api?.platform === 'darwin' ? '⌘U' : 'Ctrl+U'}</span>}
+                </button>
                 <div className="block-menu-divider" />
               </>
             )}

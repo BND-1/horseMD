@@ -11,6 +11,9 @@
 //      inside the code (it used to be torn apart: `ab` → `aabab`);
 //   5. IME at the end of a key, twice in a row: both words in the key (the
 //      second used to land after the key), also after a Backspace;
+//   6. Esc cancelling a composition at an edge keeps the side it started on
+//      (Windows left the DOM caret across the edge; the next word went
+//      outside the code);
 // every step: the source reads back as the editor's document, no warning;
 // then save, reopen: the same text.
 import assert from 'node:assert/strict'
@@ -30,7 +33,9 @@ const LINES = {
   c4: '丁 `delta four` 尾四。',
   c5: '戊 `eps five` 尾五。',
   k1: '己 <kbd>Esc</kbd> 尾六。',
-  k2: '庚 <kbd>Tab</kbd> 尾七。'
+  k2: '庚 <kbd>Tab</kbd> 尾七。',
+  c6: '辛 `zeta six` 尾八。',
+  c7: '`omega seven` 开头九。'
 }
 const DOC = ['# 编辑', '', ...Object.values(LINES).flatMap((l) => [l, '']), '末行', ''].join('\n')
 const file = join(root, 'tokens.md')
@@ -49,6 +54,28 @@ const ime = async (keys, commit) => {
   }
   await app.send('Input.insertText', { text: commit })
   await sleep(350)
+}
+// Esc: a composition cancelled. Chromium on Windows then leaves the DOM
+// caret on the OTHER side of the token edge (Microsoft Pinyin, 2026-11-27);
+// `domTo(text, offset)` puts it there the way the browser did.
+const imeCancelled = async (keys, domTo) => {
+  for (let i = 1; i <= keys.length; i++) {
+    const text = keys.slice(0, i)
+    await app.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length })
+    await sleep(70)
+  }
+  await app.send('Input.imeSetComposition', { text: '', selectionStart: 0, selectionEnd: 0 })
+  if (domTo) await ev(`((text, offset, before) => {
+    const walker = document.createTreeWalker(${pm}, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const node = walker.currentNode
+      const at = node.nodeValue.indexOf(text)
+      if (at < 0) continue
+      getSelection().collapse(node, at + offset)
+      return
+    }
+  })(${JSON.stringify(domTo[0])}, ${domTo[1]})`)
+  await sleep(300)
 }
 // Click `dx` px from the caret spot before character `offset` of `text`.
 const clickAt = async (text, offset, dx) => {
@@ -155,6 +182,22 @@ try {
   await ime('ni', '你')
   await check('IME after leaving the key goes after it', '庚', '庚 <kbd>Tax</kbd>你 尾七。')
 
+  // 6. Esc cancels a composition: the next word goes where the caret was
+  // (inside the code at its start / outside before a line-start code), not
+  // where the browser left the DOM caret.
+  await clickAt('zeta six', 0, 2)
+  assert.equal(await ticks(), 2, 'click at the code start: inside')
+  await imeCancelled('zhong', ['辛 ', 2])
+  await check('a cancelled composition changes nothing', '辛', '辛 `zeta six` 尾八。')
+  await ime('wen', '文')
+  await check('IME after Esc at the code start stays inside', '辛', '辛 `文zeta six` 尾八。')
+  await clickAt('omega seven', 3, 0)
+  await key('Home')
+  assert.equal(await ticks(), 0, 'Home: before the code, outside')
+  await imeCancelled('zhong', ['omega seven', 0])
+  await ime('wen', '文')
+  await check('IME after Esc outside stays outside', '文', '文`omega seven` 开头九。')
+
   // Save, reopen: the same text.
   const expected = await ev('globalThis.__hmSourceReprintHarness.liveSource()')
   await ev(`document.querySelector('.hm-save-fab')?.click()`)
@@ -170,7 +213,7 @@ try {
   const reopened = await app.evaluate(`(() => { const h = globalThis.__hmSourceReprintHarness; const s = h.liveSource(); return { s, eq: h.equivalent(s, h.liveDoc()) } })()`)
   assert.equal(reopened.s, expected, 'reopened source is the saved text')
   assert.equal(reopened.eq, true, 'reopened document matches its source')
-  console.log('PASS token edit: inline code / <kbd> edges by mouse and arrows (backticks either way), typing at the start and end, IME inside (middle, end, start, twice), save and reopen')
+  console.log('PASS token edit: inline code / <kbd> edges by mouse and arrows (backticks either way), typing at the start and end, IME inside (middle, end, start, twice), Esc keeps the side, save and reopen')
 } finally {
   await stopBuiltElectron(app, { removeProfile: true })
   await fs.rm(root, { recursive: true, force: true })

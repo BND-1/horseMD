@@ -3407,13 +3407,6 @@ body.hm-table-auto-wrap .milkdown .ProseMirror .hm-html-table-block td {
 .milkdown .milkdown-toolbar {
   /* Crepe clips the toolbar (overflow:hidden); allow our submenu to escape. */
   overflow: visible !important;
-  /* Fade out (set by editor-toolbar-autohide.js via .hm-toolbar-fading). Only
-     opacity transitions — never transform, so Milkdown's repositioning on
-     selection change stays instant. */
-  transition: opacity 0.5s ease;
-}
-.milkdown .milkdown-toolbar.hm-toolbar-fading {
-  opacity: 0;
 }
 /* Not while the mouse button is held (a drag selection): it shows on the
    release, where the selection ended (editor-toolbar-autohide.js). */
@@ -3438,6 +3431,38 @@ body.hm-table-auto-wrap .milkdown .ProseMirror .hm-html-table-block td {
 .milkdown .milkdown-toolbar .toolbar-item svg {
   color: var(--icon);
   fill: var(--icon);
+}
+/* Toolbar size (Settings › 编辑器, `selectionToolbarSize`; user report
+   2026-11-27: at Crepe's 32 px buttons + 6 px margins the toolbar was ~450 px
+   wide and the far buttons a long reach). Medium is Notion / Feishu size;
+   large is Crepe's own. */
+.app.hm-toolbar-size-medium .milkdown .milkdown-toolbar .toolbar-item {
+  width: 28px;
+  height: 28px;
+  margin: 3px 1px;
+  padding: 5px;
+}
+.app.hm-toolbar-size-medium .milkdown .milkdown-toolbar .toolbar-item svg {
+  width: 18px;
+  height: 18px;
+}
+.app.hm-toolbar-size-medium .milkdown .milkdown-toolbar .divider {
+  height: 18px;
+  margin: 8px 4px;
+}
+.app.hm-toolbar-size-small .milkdown .milkdown-toolbar .toolbar-item {
+  width: 24px;
+  height: 24px;
+  margin: 2px 0;
+  padding: 4px;
+}
+.app.hm-toolbar-size-small .milkdown .milkdown-toolbar .toolbar-item svg {
+  width: 16px;
+  height: 16px;
+}
+.app.hm-toolbar-size-small .milkdown .milkdown-toolbar .divider {
+  height: 16px;
+  margin: 6px 3px;
 }
 /* Slash (/) command menu: contain wheel scrolling so scrolling the list (or
    reaching its edge) never scrolls the editor body behind it. */

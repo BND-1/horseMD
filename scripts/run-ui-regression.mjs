@@ -125,6 +125,10 @@ const standalone = [
     script: 'scripts/test-theme-surfaces-ui.mjs'
   },
   {
+    name: 'Inline tags + toolbar: deletes keep one <kbd>, right-click removes <u> / <kbd>, Mod+U, the toolbar stays and follows its size',
+    script: 'scripts/test-inline-tags-ui.mjs'
+  },
+  {
     name: 'Source document equivalence, select-all replacement and the dispatch wrapper (pure)',
     script: 'scripts/test-source-transaction-sync.mjs'
   },

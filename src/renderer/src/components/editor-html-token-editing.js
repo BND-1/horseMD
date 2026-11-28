@@ -170,10 +170,12 @@ function decorations(state) {
 // Put the DOM caret on the side of the token edge the state says: the
 // browser keeps it inside <kbd> / <code> at its end, where Chromium would
 // also compose IME text.
-function placeDomCaret(view) {
+function placeDomCaret(view, { afterCancel = false } = {}) {
   // While (and right after) an IME composes, the browser's caret is where
-  // the text goes; moving it would move the rest of the composition.
-  if (fromComposition(view) || !view.hasFocus?.()) return
+  // the text goes; moving it would move the rest of the composition. A
+  // cancelled composition left nothing to read: put the caret back at once,
+  // before the next word starts composing.
+  if ((afterCancel ? view.composing : fromComposition(view)) || !view.hasFocus?.()) return
   const context = caretContext(view.state)
   if (!context || context.within) return
   const { head, before, after, inside } = context
@@ -237,15 +239,24 @@ function composedIntoToken(view, from, to, text, deflt) {
 }
 
 // After a composition: the caret at a token edge takes the side the DOM
-// caret is on (inside the token's element = inside).
-function alignSideWithDom(view) {
+// caret is on (inside the token's element = inside). A composition that
+// changed nothing (cancelled with Esc) keeps the side it started on: the
+// browser leaves the DOM caret outside the token then, and the next word
+// went outside inline code (Windows Microsoft Pinyin, 2026-11-27).
+function alignSideWithDom(view, started = null) {
   const { state } = view
   const context = caretContext(state)
   if (!context || context.within) return
-  const range = [context.before, context.after].find((r) => r && domCaretInToken(view, r)) || null
-  if ((context.inside || null) === range || (range && context.inside && context.inside.mark.eq(range.mark) && context.inside.from === range.from)) return
-  if (!range && !context.inside) return
-  view.dispatch(setSide(state, context.head, range))
+  const unchanged = started && started.doc.eq(state.doc) && started.head === context.head
+  const range = unchanged
+    ? [context.before, context.after].find((r) => r && started.inside && r.from === started.inside.from && r.mark.eq(started.inside.mark)) || null
+    : [context.before, context.after].find((r) => r && domCaretInToken(view, r)) || null
+  const settled = (context.inside || null) === range || (range && context.inside && context.inside.mark.eq(range.mark) && context.inside.from === range.from) || (!range && !context.inside)
+  if (!settled) view.dispatch(setSide(state, context.head, range))
+  // Esc: the browser moved the DOM caret to the other side of the edge
+  // (Chromium on Windows: into the code after a cancel at its start, out of
+  // it after one inside), and the next word would compose there.
+  if (unchanged) placeDomCaret(view, { afterCancel: true })
 }
 
 /** Raw ProseMirror plugin (prosePluginsCtx). `onEdit` / `onValueChange`:
@@ -258,6 +269,8 @@ export function createHtmlTokenEditingPlugin({ onEdit, onValueChange } = {}) {
     onValueChange?.()
   }
   let pluginView = null
+  // The caret's token edge when an IME composition started: { doc, head, inside }.
+  let composing = null
   return new Plugin({
     key: tokenKey,
     // A caret that lands on a token edge without a decided side (click next
@@ -333,10 +346,20 @@ export function createHtmlTokenEditingPlugin({ onEdit, onValueChange } = {}) {
       handleDOMEvents: {
         // After an IME composition the browser's caret is where the text went:
         // a token edge inside the token's element means the caret is inside.
+        compositionstart(view) {
+          const context = caretContext(view.state)
+          composing = context && !context.within && (context.before || context.after)
+            ? { doc: view.state.doc, head: context.head, inside: context.inside || null }
+            : null
+          return false
+        },
         compositionend(view) {
-          setTimeout(() => { if (!view.isDestroyed && !view.composing) alignSideWithDom(view) }, 0)
-          // and once more after ProseMirror's late read of the last change
-          setTimeout(() => { if (!view.isDestroyed && !view.composing) alignSideWithDom(view) }, 200)
+          // (kept, not cleared: editor-composition-end.js may forward a
+          // second compositionend for the same composition)
+          const started = composing
+          // now, after ProseMirror's compositionend flush (20 ms), and once
+          // more after its late read of the last change
+          for (const delay of [0, 40, 200]) setTimeout(() => { if (!view.isDestroyed && !view.composing) alignSideWithDom(view, started) }, delay)
           return false
         },
         // The tags push the key aside when they appear, so a second click on

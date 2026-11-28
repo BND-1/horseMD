@@ -11,6 +11,7 @@ import { codeMirrorSelectionInfo } from './editor-codemirror-selection.js'
 import { captureEditorContextCopy } from './editor-context-copy.js'
 import { headingFoldContext } from './editor-heading-fold.js'
 import { tableMenuContext } from './editor-table-insert.js'
+import { htmlSpanMenuContext } from './editor-html-span-commands.js'
 import { readMermaidCodeSource, refreshMermaidPreviewFromCodeBlock } from './editor-mermaid.js'
 
 export function mountEditorInteractionBindings({
@@ -305,6 +306,7 @@ export function mountEditorInteractionBindings({
           y: event.clientY,
           headingFold: headingFoldContext(currentView.state, at.pos),
           table: tableMenuContext(currentView.state),
+          htmlSpan: htmlSpanMenuContext(currentView.state),
           listConversion,
           blockPos,
           blockListConvertible,

@@ -294,6 +294,18 @@ function keysJoinedBy(t) {
       const $right = doc.resolve(oldTo)
       const right = keyMarkOf($right.nodeAfter)
       if (!left || !right || !left.eq(right)) return
+      // Two keys come together only when what went between them was not
+      // that key (the `+` of <kbd>Ctrl</kbd>+<kbd>V</kbd>). A character
+      // deleted INSIDE one key has the key on both sides too: it used to
+      // split the key in two (Delete in <kbd>En|ter</kbd> → <kbd>En</kbd>
+      // <kbd>er</kbd>; user report 2026-11-27).
+      let separator = false
+      doc.nodesBetween(oldFrom, oldTo, (node) => {
+        if (separator) return false
+        if (node.isInline && !keyMarkOf(node)?.eq(left)) separator = true
+        return !separator
+      })
+      if (!separator) return
       // The right key's extent in the old document.
       const start = $right.start()
       let end = oldTo

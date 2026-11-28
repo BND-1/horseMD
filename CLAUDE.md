@@ -557,6 +557,11 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   positioning it; user report 2026-11-23: it appeared mid-drag and followed
   the selection — Notion / Feishu / Medium show it on release). The same UI
   test holds a drag 2 s and checks hidden while held, shown on release.
+  No auto-hide any more (user report 2026-11-27: it faded 1 s after the
+  selection and a far button meant selecting again); size
+  `settings.selectionToolbarSize` small / medium (default, 28 px) / large
+  (Crepe's 32 + 6 px margins) via `.app.hm-toolbar-size-*`. Locked by
+  `test:inline-tags-ui`.
 - **Inline serialization** (`lib/inline-serializer.js`, 2026-11-04): a text
   block's marks are written by our own pass, installed by replacing
   `SerializerState.create` (Milkdown's `state.next` per node + private
@@ -1259,7 +1264,14 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   caret in the key — clicks toggled them before); the DOM caret is put on
   the state's side (IME composes there). A typed opening tag of an editable
   pair stays text until its closing tag (`editor-html-input.js`). Export
-  strips the widgets. Locked by `test:kbd-edit-ui`. Inline code is the same
+  strips the widgets. Locked by `test:kbd-edit-ui`. `keysJoinedBy` (the
+  part flip that keeps two keys a deletion brought together apart) needs
+  something that was not the key in the deleted range: a Delete inside
+  ONE key split it (`<kbd>En|ter</kbd>` → `<kbd>En</kbd><kbd>er</kbd>`,
+  user report 2026-11-27). Removing a tag in rich mode
+  (`editor-html-span-commands.js`): right-click inside a span → 去掉下划线 /
+  去掉 <tag> (the whole run), Mod+U toggles `<u>` (Typora; not over another
+  span — one html_span per text). Locked by `test:inline-tags-ui`. Inline code is the same
   kind of TOKEN since 2026-11-22 (user report: arrows into inline code
   showed no backticks — only a click did, its start could not be typed at,
   editing a key name with a Chinese IME went wrong): one plugin
@@ -1275,7 +1287,7 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   while an IME composes (or 150 ms after); composed text stays
   ProseMirror's transaction, given the code mark when the browser composed
   it inside the `<code>` at its end (inclusive: false), and the side is read
-  from the DOM caret on compositionend. Locked by `test:token-edit-ui`. A balanced `<font …>`…`</font>` / `<span …>`…`</span>` pair inside
+  from the DOM caret on compositionend — except after a composition that changed nothing (Esc): Chromium on Windows leaves the DOM caret across the edge then (Microsoft Pinyin, 2026-11-27: the next word went outside the code), so the side the composition started on is kept and the DOM caret put back at once. Locked by `test:token-edit-ui`. A balanced `<font …>`…`</font>` / `<span …>`…`</span>` pair inside
   one phrasing parent (paragraph/heading/cell/strong/…; never at block level)
   becomes an `hmHtmlSpan` mdast node → the `html_span` mark (attrs: exact
   open/close tag bytes), so Yuque text takes a caret and partial selections

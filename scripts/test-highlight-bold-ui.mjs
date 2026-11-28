@@ -59,7 +59,7 @@ const pointAt = (text, offset) => app.evaluate(`((text, offset) => {
 })(${JSON.stringify(text)}, ${offset})`)
 // Drag-select `text` inside `context` (marks split the DOM text; the walker
 // joins it). `settle`: wait before reading the selection (not when the
-// toolbar comes next: it fades 1.5 s after the selection is made). `hold`: ms
+// toolbar comes next). `hold`: ms
 // the button stays down at the end before the release (a slow drag); the
 // toolbar must be hidden while held and show on the release.
 const toolbarShown = () => app.evaluate(`[...document.querySelectorAll('.milkdown-toolbar')].some((n) => {
@@ -94,7 +94,7 @@ const visibleCenter = (selector) => app.evaluate(`(() => {
   if (!n) return null
   const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
 // Select, go straight to the selection toolbar's highlight button and click
-// the colour. The toolbar fades 1.5 s after the selection (toolbar-autohide);
+// the colour (the toolbar used to fade 1 s after the selection; it stays now);
 // when a slow machine (Windows over CDP) is not there in time, select again,
 // as a person would.
 const highlightWith = async (context, text, color, hold = 0) => {

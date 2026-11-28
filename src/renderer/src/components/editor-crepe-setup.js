@@ -1,3 +1,5 @@
+import { toggleUnderline } from './editor-html-span-commands.js'
+import { keymap } from '@milkdown/prose/keymap'
 import { Crepe, CrepeFeature as Feature } from '@milkdown/crepe'
 import {
   editorViewOptionsCtx,
@@ -280,6 +282,8 @@ export function createConfiguredCrepe({
       // View-only heading folds (decorations; never written to Markdown).
       createHeadingFoldPlugin(getT),
       tableBreakKeymap(),
+      // Mod+U: <u> on a selection / off the run at the caret (Typora).
+      keymap({ 'Mod-u': toggleUnderline }),
       // Cells and headings are one line: no soft breaks in them (#171).
       oneLineBlocksPlugin(),
       // A list item never starts with an empty paragraph + a paragraph.

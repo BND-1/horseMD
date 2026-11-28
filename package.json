@@ -393,6 +393,7 @@
     "test:table-add-ui": "node scripts/test-table-add-ui.mjs",
     "test:activity-bar-toggle-ui": "node scripts/test-activity-bar-toggle-ui.mjs",
     "test:theme-surfaces-ui": "node scripts/test-theme-surfaces-ui.mjs",
+    "test:inline-tags-ui": "node scripts/test-inline-tags-ui.mjs",
     "test:window-state-ui": "node scripts/test-window-state-ui.mjs",
     "test:kbd-edit-ui": "node scripts/test-kbd-edit-ui.mjs",
     "fuzz:math-block-ui": "node scripts/fuzz-math-block-ui.mjs",

@@ -217,6 +217,9 @@ export const DEFAULT_SETTINGS = {
   // right-click menu. Installs from before keep the toolbar
   // (`selectionToolbarFor`).
   selectionToolbar: false,
+  // Selection toolbar size (user report 2026-11-27: the far buttons were a
+  // long reach). medium: 28 px buttons (Notion / Feishu); large: Crepe's 44.
+  selectionToolbarSize: 'medium',
   // Keep ordinary source newlines visible in rich mode without changing their
   // Markdown meaning or serializing them as explicit hard breaks.
   preserveSoftBreaks: true,
@@ -302,6 +305,8 @@ function normalizeInRange(v, min, max, def) {
 // new install's own session does not make it "an install that already ran"
 // on the next launch.
 const EXISTING_INSTALL_KEYS = ['minimd.session.v1', 'horsemd.onboarded.v1']
+export const SELECTION_TOOLBAR_SIZES = ['small', 'medium', 'large']
+
 function selectionToolbarFor(raw) {
   if (typeof raw.selectionToolbar === 'boolean') return raw.selectionToolbar
   let value = false
@@ -342,6 +347,7 @@ export function loadSettings() {
       markdownSuperscript: raw.markdownSuperscript === true,
       inlineMathDeleteMode: raw.inlineMathDeleteMode === 'fast' ? 'fast' : 'protect',
       selectionToolbar: selectionToolbarFor(raw),
+      selectionToolbarSize: SELECTION_TOOLBAR_SIZES.includes(raw.selectionToolbarSize) ? raw.selectionToolbarSize : 'medium',
       preserveSoftBreaks: raw.preserveSoftBreaks !== false,
       restoreSession: raw.restoreSession !== false,
       autoSaveDelay: AUTO_SAVE_DELAYS.includes(raw.autoSaveDelay) ? raw.autoSaveDelay : 0,

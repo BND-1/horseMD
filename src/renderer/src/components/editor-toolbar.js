@@ -60,7 +60,7 @@ export function createToolbarScanner({ liveEditors, self, t, getKeybindings, upd
       toolbar,
       'hm-heading-item',
       t('tip.changeBlock'),
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16"/><path d="M18 4v16"/><path d="M6 12h12"/></svg>'
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 6v12"/><path d="M16.5 6v12"/><path d="M7.5 12h9"/></svg>'
     )
     if (!item) return
     const pop = document.createElement('div')

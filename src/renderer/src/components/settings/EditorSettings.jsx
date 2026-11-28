@@ -73,6 +73,26 @@ export default function EditorSettings({
             />
           </div>
         )}
+        {!isMobile && settings.selectionToolbar !== false && (
+          <div className="settings-row">
+            <div className="settings-row-text">
+              <div className="settings-row-label">{t('settings.selectionToolbarSize')}</div>
+              <div className="settings-row-desc">{t('settings.selectionToolbarSizeDesc')}</div>
+            </div>
+            <div className="settings-segmented" data-setting="selection-toolbar-size">
+              {['small', 'medium', 'large'].map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  className={`settings-segmented-option${(settings.selectionToolbarSize || 'medium') === size ? ' active' : ''}`}
+                  onClick={() => onUpdateSettings({ selectionToolbarSize: size })}
+                >
+                  {t(`settings.selectionToolbarSize.${size}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="settings-row">
           <div className="settings-row-text">
             <div className="settings-row-label">{t('settings.inlineMathDelete')}</div>
