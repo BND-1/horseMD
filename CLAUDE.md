@@ -774,6 +774,25 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   synchronous. Not handled: links / attachments, an image host upload.
   Locked by `test:pasted-images`, `test:copy-images-between-docs-ui` (real
   system clipboard).
+- **Image size** (`editor-image-markdown.js`; Air 2026-11-29): Crepe's
+  resize handle keeps the ratio in the Markdown alt and the caption in the
+  title (`![0.79](u "说明")`); an unresized image keeps its real alt (#84).
+  The read takes the ratio back from that spelling — with a title any
+  number, without one only the written `\d+.\d\d`. It had required a title,
+  so resizing an image with neither alt nor title (every pasted WeChat
+  image) could not be verified (「富文本与源码不一致」) and a saved one
+  reopened full size captioned「0.79」. Any other numeric alt
+  (`![2024](…)`) is alt text at its own size (the ratio had applied to any
+  number). An image with both an alt and a different title loses the alt
+  when resized (the spelling has room for one). The handle sets the ratio
+  on release, and an edit counts only within 8 s of the press that marked
+  it (`markUserEdit`): a resize held longer never synced, the tab stayed
+  clean and a save lost it (Windows test, 1 frame/s). Releasing a press that
+  began in the editor renews the mark (`editor-dom-interactions.js`, window
+  capture `pointerup`, before Crepe's window listener). The sync report
+  logs a press on the handle (`press image-resize-handle`): it prevents the
+  mouse events, so a resize left no event. Locked by `test:image-resize-ui`
+  (real drags on the handle, one held 9 s; save, cold reopen; Windows too).
 - **Table paste** (`editor-table-paste.js`, #152): a GFM table is a plain
   grid with one paragraph per cell, so anything else fails the save gate
   closed. Merged cells (colspan/rowspan from Excel/WPS/web) are split by a

@@ -368,12 +368,25 @@ export function mountEditorInteractionBindings({
     event.preventDefault()
     event.stopImmediatePropagation()
   }
+  let pressInEditor = false
   const onPointerDown = (event) => {
     view.dom.__horsemdLastPointerDown = { left: event.clientX, top: event.clientY, at: Date.now() }
     noteUserInteraction()
+    pressInEditor = true
     // Preview-side pointer interactions may select/copy or establish scroll
     // ownership, but they are not edits and must never produce a dirty state.
     if (!isReadOnly?.()) markUserEdit(undefined, { pointer: true })
+  }
+  // A press that edits on its release — Crepe's image resize handle sets the
+  // ratio in its window pointerup — can outlast the mark the press made
+  // (8 s): a resize held longer was not taken for an edit, so it never
+  // synced, the tab stayed clean and a save lost it (Windows test,
+  // 2026-11-29). The release renews the mark. Window capture: before Crepe's
+  // own window listener, wherever the pointer is let go.
+  const onPointerUp = (event) => {
+    if (!pressInEditor) return
+    if (event.type !== 'pointercancel' && !isReadOnly?.()) markUserEdit(undefined, { pointer: true })
+    pressInEditor = false
   }
 
   view.dom.addEventListener('keydown', onKeydown, true)
@@ -393,6 +406,8 @@ export function mountEditorInteractionBindings({
   // attribute transactions enter the same markdownUpdated/save path as typing.
   view.dom.addEventListener('pointerdown', onPointerDown, true)
   view.dom.addEventListener('mousedown', onPointerDown, true)
+  window.addEventListener('pointerup', onPointerUp, true)
+  window.addEventListener('pointercancel', onPointerUp, true)
   view.dom.addEventListener('contextmenu', onContextMenu)
   cleanups.push(() => view.dom.removeEventListener('keydown', onKeydown, true))
   cleanups.push(() => view.dom.removeEventListener('beforeinput', onReadOnlyInput, true))
@@ -408,6 +423,8 @@ export function mountEditorInteractionBindings({
   cleanups.push(() => view.dom.removeEventListener('compositionend', onUserEditIntent, true))
   cleanups.push(() => view.dom.removeEventListener('pointerdown', onPointerDown, true))
   cleanups.push(() => view.dom.removeEventListener('mousedown', onPointerDown, true))
+  cleanups.push(() => window.removeEventListener('pointerup', onPointerUp, true))
+  cleanups.push(() => window.removeEventListener('pointercancel', onPointerUp, true))
   cleanups.push(() => view.dom.removeEventListener('contextmenu', onContextMenu))
 
   document.addEventListener('selectionchange', onSelectionChange)

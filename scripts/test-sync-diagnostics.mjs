@@ -60,6 +60,8 @@ for (let i = 0; i < 5; i += 1) log.push({ type: 'key', key: `K${i}`, block: 'par
 assert.deepEqual(log.entries().map((e) => e.key), ['K2', 'K3', 'K4'], 'the log keeps the last N')
 assert.equal(formatSyncEvent({ ms: 20, type: 'input', inputType: 'insertText', data: 'x'.repeat(30), block: 'list_item>paragraph' }),
   `+20ms input insertText "${'x'.repeat(24)}…(30)" @ list_item>paragraph`)
+// A press on an editor control (image resize handle) names it.
+assert.equal(formatSyncEvent({ ms: 5, type: 'press', target: 'image-resize-handle', block: 'paragraph' }), '+5ms press image-resize-handle @ paragraph')
 const report = buildSyncReport({ version: '0.13.259', platform: 'win32', userAgent: 'UA', where: 'save', reason: 'unmapped-source-change', at: 'T', source, region: { ...region, before: 'a\tb\r\nc ```' }, events: log.entries() })
 assert.match(report, /- 版本：0\.13\.259/)
 assert.match(report, /- 系统：win32（UA）/)

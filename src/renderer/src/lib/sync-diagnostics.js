@@ -44,6 +44,7 @@ export function formatSyncEvent(event) {
   if (event.data) parts.push(shortData(event.data))
   if (event.length != null) parts.push(`len=${event.length}`)
   if (event.mime) parts.push(event.mime)
+  if (event.target) parts.push(event.target)
   if (event.block) parts.push(`@ ${event.block}`)
   return parts.join(' ')
 }

@@ -19,6 +19,9 @@ const blockPath = (view) => {
   }
 }
 
+// Editor controls that are not text (image resize handle, caption button).
+const CONTROLS = '.image-resize-handle, .operation-item, .caption-input'
+
 // Keys that produce no beforeinput, or whose handling decides structure.
 const NAMED = new Set(['Enter', 'Tab', 'Backspace', 'Delete', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'])
 
@@ -45,10 +48,16 @@ export function mountSyncEventLog({ view, log, cleanups }) {
   }
   const onDrop = (event) => push({ type: 'drop', mime: [...(event.dataTransfer?.types || [])].join(',') })
   const onPointer = () => push({ type: 'click' })
+  // Crepe's image controls prevent their pointerdown, so no mouseup follows:
+  // an image resize left the report with no event at all (Air 2026-11-29).
+  const onPress = (event) => {
+    const control = event.target.closest?.(CONTROLS)
+    if (control) push({ type: 'press', target: control.classList[0] || control.tagName.toLowerCase() })
+  }
   const listeners = [
     ['keydown', onKeyDown], ['beforeinput', onBeforeInput], ['compositionstart', onComposition],
     ['compositionend', onComposition], ['paste', onClipboard], ['cut', onClipboard], ['drop', onDrop],
-    ['mouseup', onPointer]
+    ['mouseup', onPointer], ['pointerdown', onPress]
   ]
   // Only events inside this editor (the parent also holds widgets around it).
   const inEditor = (fn) => (event) => { if (event.target instanceof Node && dom.contains(event.target)) fn(event) }

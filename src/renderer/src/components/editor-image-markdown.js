@@ -1,6 +1,8 @@
 import { imageBlockSchema } from '@milkdown/kit/component/image-block'
 
 const ratioPattern = /^(?:0|[1-9]\d*)(?:\.\d+)?$/
+// What the serializer writes for a resized image (`ratio.toFixed(2)`).
+const writtenRatioPattern = /^(?:0|[1-9]\d*)\.\d{2}$/
 
 function parseLegacyRatio(value) {
   if (typeof value !== 'string' || !ratioPattern.test(value)) return null
@@ -32,13 +34,21 @@ export const imageBlockMarkdownSchema = imageBlockSchema.extendSchema((prev) => 
         const alt = imageText(node.alt)
         const title = imageText(node.title)
         const legacyRatio = parseLegacyRatio(alt)
-        const isLegacyImage = legacyRatio !== null && Boolean(title)
+        // A resized image with no caption is written `![0.79](url)` (no
+        // title): read the ratio back, or the write and the read disagree —
+        // every resize of such an image (a pasted WeChat article's `![](…)`)
+        // ended in「富文本与源码不一致」(Air 2026-11-29), and a saved one
+        // reopened full size with「0.79」as its caption. Without a title only
+        // the written spelling counts, so alt text like `![2024](…)` stays
+        // alt text at its own size (the ratio used to apply to any number:
+        // that image was drawn 2024 times taller).
+        const isLegacyImage = legacyRatio !== null && (Boolean(title) || writtenRatioPattern.test(alt))
 
         state.addNode(type, {
           src: imageText(node.url),
           alt: isLegacyImage ? '' : alt,
           caption: isLegacyImage ? title : title || alt,
-          ratio: legacyRatio ?? 1
+          ratio: isLegacyImage ? legacyRatio : 1
         })
       }
     },

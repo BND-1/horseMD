@@ -213,6 +213,10 @@ const standalone = [
     script: 'scripts/test-image-mark-ui.mjs'
   },
   {
+    name: 'Image resize: bare / alt / titled images resized by the handle sync, save and reopen at their size; numeric alt text stays alt text',
+    script: 'scripts/test-image-resize-ui.mjs'
+  },
+  {
     name: '云同步 services: gallery, service forms, older connections shown as their services',
     script: 'scripts/test-sync-providers-ui.mjs'
   },
