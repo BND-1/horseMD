@@ -6,6 +6,10 @@
 // them (user report 2026-11-15). Text with Markdown structure keeps its
 // Markdown meaning; HTML clipboards keep the HTML path.
 //
+// One whole SVG on several lines (AI chats, an .svg file; user report
+// 2026-11-29) is the exception: a ```svg block showing the picture, every
+// byte kept; one line stays the inline SVG, a table cell joins the lines.
+//
 // Each case: a real Ctrl/Cmd+V (system clipboard + webContents.paste()), the
 // expected top-level blocks, no mismatch warning, and the source parses to
 // the editor's document.
@@ -170,5 +174,104 @@ await session('table-cell', async ({ clickEndOf, systemPaste, check }) => {
   assert.match(source, /\| 策略 \| 外部选定甲<br\s*\/?>乙 \|/, source)
 })
 
+// 7–11: SVG source. AI output has blank lines, whitespace-only lines,
+// gradients referenced by id and a percentage size (fills the line).
+const SVG = [
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" width="100%" height="100%">',
+  '  <defs>',
+  '    ',
+  '    <linearGradient id="sky" x1="0%" y1="0%" x2="0%" y2="100%">',
+  '      <stop offset="0%" stop-color="#1a2a6c" />',
+  '      <stop offset="100%" stop-color="#fdbb2d" />',
+  '    </linearGradient>',
+  '  </defs>',
+  '',
+  '  ',
+  '  <rect width="400" height="200" fill="url(#sky)" />',
+  '',
+  '  <circle cx="200" cy="130" r="40" fill="#fff7ae" />',
+  '</svg>'
+].join('\n')
+const svgBlock = (evaluate) => evaluate(`(async () => {
+  const view = ${pm}
+  const out = []
+  view.pmViewDesc.node.forEach((n) => out.push({ type: n.type.name, language: n.attrs?.language || null, text: n.textContent }))
+  let picture = null
+  for (let i = 0; i < 30 && !picture; i += 1) {
+    const img = view.querySelector('.milkdown-code-block img.hm-svg-code-image')
+    if (img && img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().width > 100) picture = { natural: img.naturalWidth, shown: Math.round(img.getBoundingClientRect().width) }
+    else await new Promise((r) => setTimeout(r, 100))
+  }
+  return { blocks: out, picture }
+})()`)
+
+// 7. On an empty line: one svg block, the picture drawn, the bytes as pasted
+//    (leading blank line dropped) inside a ```svg fence.
+await session('svg-multiline', async ({ clickEndOf, systemPaste, check, key, evaluate }) => {
+  await clickEndOf('正文。')
+  await key('Enter', { text: '\r' })
+  await sleep(300)
+  await systemPaste({ text: `\n${SVG}\n` })
+  const got = await svgBlock(evaluate)
+  assert.deepEqual(got.blocks.slice(0, 3).map((b) => b.type + (b.language ? `[${b.language}]` : '')), ['heading', 'paragraph', 'code_block[svg]'], JSON.stringify(got.blocks))
+  assert.equal(got.blocks[2].text, SVG, 'the block holds the pasted SVG')
+  assert.ok(got.picture, 'the svg block shows the picture')
+  assert.deepEqual(got.blocks.slice(-1).map((b) => `${b.type}:${b.text}`), AFTER)
+  const source = await check('multi-line SVG')
+  assert.ok(source.includes(`正文。\n\n\`\`\`svg\n${SVG}\n\`\`\`\n\n| 对比`), source)
+})
+
+// 8. An .svg file from a code editor on Windows: XML declaration, CRLF, and
+//    the code also as styled HTML (VS Code) — still the svg block.
+await session('svg-file-vscode-crlf', async ({ clickEndOf, systemPaste, check, key, evaluate }) => {
+  await clickEndOf('尾段')
+  await key('Enter', { text: '\r' })
+  await sleep(300)
+  const file = `<?xml version="1.0" encoding="UTF-8"?>\n${SVG}`
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const html = `<meta charset="utf-8"><div style="background-color: #1f1f1f; font-family: Menlo, monospace; white-space: pre;">${file.split('\n').map((l) => l.trim() ? `<div><span style="color: #569cd6;">${esc(l)}</span></div>` : '<br>').join('')}</div>`
+  await systemPaste({ text: file.replace(/\n/g, '\r\n'), html })
+  const got = await svgBlock(evaluate)
+  const block = got.blocks.find((b) => b.type === 'code_block')
+  assert.equal(block?.language, 'svg', JSON.stringify(got.blocks))
+  assert.equal(block.text, file, 'declaration kept, LF in the editor')
+  assert.ok(got.picture, 'the picture is drawn past the XML declaration')
+  await check('SVG file, CRLF, VS Code HTML')
+})
+
+// 9. One line stays the inline SVG it parses as (#162), unchanged.
+await session('svg-one-line', async ({ clickEndOf, systemPaste, check, key, evaluate }) => {
+  await clickEndOf('正文。')
+  await key('Enter', { text: '\r' })
+  await sleep(300)
+  const line = SVG.replace(/\n\s*/g, '')
+  await systemPaste({ text: line })
+  const got = await evaluate(`(() => { const p = (${pm}).pmViewDesc.node.child(2); const kids = []; p.forEach((n) => kids.push(n.type.name)); return { type: p.type.name, kids, img: !!(${pm}).querySelector('img[src^="data:image/svg+xml"]') } })()`)
+  assert.deepEqual(got, { type: 'paragraph', kids: ['html'], img: true }, JSON.stringify(got))
+  const source = await check('one-line SVG')
+  assert.ok(source.includes(`正文。\n\n${line}\n\n| 对比`), source)
+})
+
+// 10. In a table cell: no block (a cell holds none); the table stays.
+await session('svg-table-cell', async ({ clickEndOf, systemPaste, check, evaluate }) => {
+  await clickEndOf('外部选定')
+  await systemPaste({ text: SVG })
+  const types = await evaluate(`(() => { const out = []; (${pm}).pmViewDesc.node.forEach((n) => out.push(n.type.name)); return out })()`)
+  assert.deepEqual(types, ['heading', 'paragraph', 'table', 'paragraph'], types.join(','))
+  await check('SVG pasted into a table cell')
+})
+
+// 11. An SVG with prose around it is not one SVG: one paragraph per line.
+await session('svg-with-prose', async ({ clickEndOf, systemPaste, blocks, check, key }) => {
+  await clickEndOf('正文。')
+  await key('Enter', { text: '\r' })
+  await sleep(300)
+  await systemPaste({ text: `这是图：\n${SVG}` })
+  const got = await blocks()
+  assert.ok(!got.some((b) => b.startsWith('code_block')), got.join('\n'))
+  assert.equal(got[2], 'paragraph:这是图：', got.join('\n'))
+  await check('SVG with prose')
+})
+
 await fs.rm(root, { recursive: true, force: true })
-console.log('PASS plain text paste UI: WeChat-style lines (LF / CRLF) → one paragraph each, inside a paragraph the ends join, inline Markdown kept, block syntax literal, one line can become a heading alone, Markdown text unchanged, table cell joins with <br>; no warning, source = editor')
+console.log('PASS plain text paste UI: WeChat-style lines (LF / CRLF) → one paragraph each, inside a paragraph the ends join, inline Markdown kept, block syntax literal, one line can become a heading alone, Markdown text unchanged, table cell joins with <br>; one whole SVG on several lines → ```svg block with the picture (LF / CRLF + VS Code HTML + XML declaration), one-line SVG inline, SVG in a cell joins, SVG + prose stays lines; no warning, source = editor')

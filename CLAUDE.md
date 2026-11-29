@@ -690,7 +690,14 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   the first / last lines join the text around the caret (`Slice.maxOpen`);
   in a table cell the lines join with `<br>`. Markdown-looking text and HTML
   clipboards are unchanged (macOS native apps put RTF, which Chromium turns
-  into one `<p>` per line). Locked by `test:plain-text-paste-ui`.
+  into one `<p>` per line). One whole SVG on several lines (AI output, an
+  .svg file; XML declaration / doctype / comments allowed, `svgCodeImage`)
+  is the exception (user report 2026-11-29: it had become escaped text
+  lines): `svgPaste` makes a ```` ```svg ```` block (#166) with the pasted
+  bytes, checked before the HTML test (VS Code also puts styled HTML); read
+  as raw HTML a blank line inside it would end the HTML block. One line
+  stays the #162 inline SVG; a table cell joins the lines as before.
+  Locked by `test:plain-text-paste-ui`.
 - **Source + preview scroll link** (`hooks/useSplitScrollSync.js`,
   `lib/split-scroll-map.js`; user report 2026-11-19, Windows: a table- and
   code-heavy document drifted by whole sections, rich → source by up to two

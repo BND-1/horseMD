@@ -8,6 +8,7 @@
 // text/plain. When the payload clearly IS Markdown, it runs through Milkdown's
 // own remark parser so it renders with full fidelity. Scoped triggers:
 //   (1) raw mermaid code that starts with a diagram header → a mermaid block;
+//   (1b) one whole SVG on several lines → an svg block (picture, #166);
 //   (2) any strong Markdown block marker → parse the whole clipboard as Markdown.
 // Never takes over when pasting INTO a code block (append code there).
 import { planPastedImages, resolvePastedImages } from './editor-pasted-images.js'
@@ -16,6 +17,7 @@ import { startsAsMermaid } from './editor-mermaid.js'
 import { normalizeDisplayMath } from './editor-math.js'
 import { hasStructuredWebHtml, normalizeWebPasteHtml } from './editor-web-paste.js'
 import { pasteIntoTableCell } from './editor-table-paste.js'
+import { svgCodeImage } from './editor-html.js'
 
 const lf = (text) => String(text).replace(/\r\n?/g, '\n')
 
@@ -50,6 +52,30 @@ const mermaidPaste = (text) => {
     body,
     markdown: `${fence}mermaid\n${body}\n${fence}`
   }
+}
+
+// SVG source copied as text (AI chats, an .svg file in a code editor; user
+// report 2026-11-29): one <svg> element on several lines, an XML declaration,
+// doctype and comments around it allowed (`svgCodeImage`). Pasted as one
+// paragraph per line (plainTextParagraphs) it became escaped text, and read
+// as raw HTML a blank line inside it (AI output has them) would end the HTML
+// block half way. As a ```svg block (#166) it shows the picture and keeps
+// every byte. One line is left alone: it already parses as the inline SVG of
+// #162 and may sit inside text.
+const svgPaste = (text) => {
+  const body = String(text || '').replace(/^\s*\n/, '').replace(/\s+$/, '')
+  if (!body.includes('\n') || !svgCodeImage(body)) return null
+  const longest = Math.max(0, ...(body.match(/^ {0,3}`{3,}/gm) || []).map((run) => run.trim().length))
+  const fence = '`'.repeat(Math.max(3, longest + 1))
+  return { body, markdown: `${fence}svg\n${body}\n${fence}` }
+}
+
+const inTableCell = ($pos) => {
+  for (let depth = $pos.depth; depth > 0; depth -= 1) {
+    const name = $pos.node(depth).type.name
+    if (name === 'table_cell' || name === 'table_header') return true
+  }
+  return false
 }
 
 const codeBlockAtDom = (view, element) => {
@@ -197,6 +223,27 @@ export function attachMdPasteHandler(view, parse, prepareRawMarkdownPaste, markU
 
     // Other code blocks retain normal CodeMirror paste semantics.
     if (targetCodeBlock || view.state.selection.$from.parent.type.name === 'code_block') return
+
+    // Before the HTML check: code editors (VS Code) put the code on the
+    // clipboard as styled HTML too. A table cell holds no block: the lines
+    // join the cell as before.
+    const pastedSvg = svgPaste(text)
+    if (pastedSvg && !inTableCell(view.state.selection.$from)) {
+      const schema = view.state.schema
+      const node = schema.nodes.code_block.create({ language: 'svg' }, schema.text(pastedSvg.body))
+      const cancelRawPaste = prepareRawMarkdownPaste?.({
+        markdown: pastedSvg.markdown,
+        from: view.state.selection.from,
+        to: view.state.selection.to
+      })
+      if (insert(view, Fragment.from(node))) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      } else {
+        cancelRawPaste?.()
+      }
+      return
+    }
 
     const structuredHtml = hasStructuredWebHtml(html)
     const shouldHandleRawMarkdown = text && looksLikeMarkdown(text) &&
