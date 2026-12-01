@@ -13,7 +13,9 @@ description: 处理 HorseMD 在 Windows、macOS 和 Android 上的常见安装�
 
 ## macOS 提示无法验证或已损坏
 
-先在“应用程序”中 Control 点击 HorseMD，选择“打开”。仍失败时执行：
+v0.14.8 起的 macOS 安装包已签名并经过 Apple 公证，正常双击即可打开。出现这个提示，通常是装的还是 v0.14.7 及更早的未签名版本，或者下载不完整：从官网或 GitHub Release 重新下载最新版。
+
+要打开旧版本时，先在“应用程序”中 Control 点击 HorseMD，选择“打开”。仍失败时执行：
 
 ```bash
 xattr -cr /Applications/HorseMD.app

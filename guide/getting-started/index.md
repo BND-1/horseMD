@@ -7,7 +7,7 @@ description: 下载、安装并第一次打开 HorseMD。
 
 <span class="version-badge">适用于 HorseMD v0.13.29（桌面版）</span>
 
-从下载到创建第一篇文档，通常只需要几分钟。由于当前桌面安装包尚未购买代码签名，Windows 和 macOS 第一次打开时会显示系统安全提示；Linux 用户应确认 `.deb` 来自 HorseMD 官方 GitHub Release。请按照对应教程操作。
+从下载到创建第一篇文档，通常只需要几分钟。macOS 安装包已签名并经过 Apple 公证，双击即可打开；Windows 安装包尚未购买代码签名，第一次打开时会显示系统安全提示；Linux 用户应确认 `.deb` 来自 HorseMD 官方 GitHub Release。请按照对应教程操作。
 
 ## 选择你的平台
 
@@ -18,8 +18,9 @@ description: 下载、安装并第一次打开 HorseMD。
 | Intel Mac | `HorseMD-0.13.29.dmg` | [macOS 安装](/getting-started/install-macos) |
 | Linux（Ubuntu/Debian） | `horse_0.13.29_amd64.deb` | [Linux 安装](/getting-started/install-linux) |
 | Android | `HorseMD-0.12.10.apk` | [Android 安装](/getting-started/install-android) |
+| iPhone / iPad | App Store | [App Store 下载](https://apps.apple.com/app/id6834731820)（中国大陆区暂未上架） |
 
-如果不确定 Mac 使用哪种芯片，请先阅读[下载正确的版本](/getting-started/download)。Android 公开 APK 目前仍是 `0.12.10`，不包含桌面 `0.13.29` 的源码 + 预览、拖入文件夹等能力；iPhone 和 iPad 当前需要通过 Xcode 安装开发版本，不提供面向普通用户的公开安装包。
+如果不确定 Mac 使用哪种芯片，请先阅读[下载正确的版本](/getting-started/download)。Android 公开 APK 目前仍是 `0.12.10`，不包含桌面 `0.13.29` 的源码 + 预览、拖入文件夹等能力；iPhone 和 iPad 版在 App Store 免费下载（中国大陆区暂未上架）。
 
 ## 安装之后
 

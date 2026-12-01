@@ -127,15 +127,17 @@ a { color: inherit; text-decoration: none; }
 }
 .hero-sub strong { font-weight: 500; }
 
-/* 下载区 — 桌面三张卡片横排，手机端缩小纵排 */
+/* 下载区 — 上排电脑（Windows / macOS / Linux），下排手机（Android / iOS）居中；
+   手机端缩小纵排，访客自己的系统排第一 */
 .dl-platforms {
   margin-top: 48px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 14px;
   justify-items: stretch;
 }
 .dl-item {
+  grid-column: span 2;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -192,6 +194,16 @@ a { color: inherit; text-decoration: none; }
   transition: color .3s;
 }
 .dl-mirror:hover { color: var(--red); }
+/* 卡片下方的说明文字（不是链接）— 与加速链接同位置同字号 */
+.dl-note {
+  display: block;
+  margin-top: 7px;
+  text-align: right;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.dl-item:nth-child(4) { grid-column: 2 / span 2; }
 
 /* 手机端：卡片缩小，横排变纵排 */
 @media (max-width: 640px) {
@@ -202,12 +214,13 @@ a { color: inherit; text-decoration: none; }
     margin-left: auto;
     margin-right: auto;
   }
-  .dl-item { width: 100%; }
+  .dl-item, .dl-item:nth-child(4) { width: 100%; grid-column: auto; }
+  .dl-item-primary { order: -1; }
   .dl-card { padding: 13px 16px; gap: 11px; }
   .dl-os-icon { width: 19px; height: 19px; }
   .dl-os-name { font-size: 13.5px; letter-spacing: 0.1em; }
   .dl-arrow { width: 14px; height: 14px; }
-  .dl-mirror { font-size: 10px; margin-top: 5px; }
+  .dl-mirror, .dl-note { font-size: 10px; margin-top: 5px; }
 }
 
 .hero-note {

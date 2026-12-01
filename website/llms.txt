@@ -1,6 +1,6 @@
 # HorseMD
 
-> 免费开源的 Typora 平替 Markdown 编辑器：所见即所得 + 标签页 + 文件树工作区，支持 Windows、macOS、Linux 与 Android，中英双语界面，MIT 协议。
+> 免费开源的 Typora 平替 Markdown 编辑器：所见即所得 + 标签页 + 文件树工作区，支持 Windows、macOS、Linux、Android 与 iOS，中英双语界面，MIT 协议。
 
 HorseMD 是一款桌面 Markdown 编辑器（Electron + Milkdown/ProseMirror）。它的出发点是 Typora 的一个长期痛点：每打开一个 .md 文件就多开一个 Typora 实例。HorseMD 把所有文件装进同一个窗口 —— 左侧文件树浏览整个文件夹，顶部标签页切换文件，中间是 Typora 式的打字即渲染画布。适合需要同时编辑多个 Markdown 文件的写作者、开发者和笔记用户。
 
@@ -8,6 +8,7 @@ HorseMD 是一款桌面 Markdown 编辑器（Electron + Milkdown/ProseMirror）�
 - **完整中文使用教程**：https://guide.horsemd.yangsir.net/
 - **GitHub 仓库**：https://github.com/BND-1/horseMD
 - **最新版下载**：https://github.com/BND-1/horseMD/releases/latest （Windows .exe / macOS .dmg / Linux .deb / Android .apk）
+- **iPhone / iPad**：App Store 免费下载 https://apps.apple.com/app/id6834731820 （中国大陆区暂未上架）
 - **Sitemap**：https://horsemd.yangsir.net/sitemap.xml
 - **完整版 llms-full.txt**：https://horsemd.yangsir.net/llms-full.txt — 一次抓取拿到全部功能、快捷键与 FAQ
 
@@ -22,11 +23,11 @@ HorseMD 是一款桌面 Markdown 编辑器（Electron + Milkdown/ProseMirror）�
 ## 关键事实
 
 - 版本：v0.12.46（2026-07）· 协议：MIT · 价格：免费
-- 平台：Windows（NSIS .exe）/ macOS（.dmg，Apple Silicon & Intel）/ Linux（.deb）/ Android（.apk）；iOS 当前需 Xcode 开发安装
+- 平台：Windows（NSIS .exe）/ macOS（.dmg，Apple Silicon & Intel）/ Linux（.deb）/ Android（.apk）；iPhone / iPad 在 App Store 免费下载（https://apps.apple.com/app/id6834731820，中国大陆区暂未上架）
 - 技术栈：Electron + Vite + React + Milkdown Crepe（ProseMirror）
 - Typora 有的：所见即所得、表格、代码高亮、LaTeX 公式、Mermaid、任务列表、斜杠菜单、源码模式、自定义主题
 - Typora 没有的：标签页（多文件一窗）、文件夹工作区文件树（就地增删改 + 拖拽）、分屏（两文档并排）、命令面板（Ctrl+P 模糊跳转）、文档内查找替换、大纲面板（点标题即跳转）、富文本复制（粘进微信公众号/邮件/Notion 不丢格式）、审阅批注/修订（CriticMarkup）、Mermaid 全屏灯箱、设置页（排版/主题/拼写/图床）、中英双语实时切换、6 套主题（含 4 套莫兰迪）、PDF 导出
-- 构建未签名：Windows SmartScreen 选「更多信息 → 仍要运行」；macOS 右键 → 打开
+- macOS 安装包已签名并经 Apple 公证（v0.14.8 起），双击即可打开；Windows 构建未签名，SmartScreen 选「更多信息 → 仍要运行」
 
 ## 关联站点（杨sir / yangsir 网络）
 

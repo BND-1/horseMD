@@ -37,9 +37,20 @@ a deb must pass `dpkg-deb --info` on Linux. If the
 electron-builder binaries download slowly:
 `ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/`.
 
-Builds are **unsigned**: Windows shows SmartScreen ("更多信息 → 仍要运行");
-macOS Gatekeeper blocks first launch (right-click → Open, or
-`xattr -dr com.apple.quarantine /Applications/HorseMD.app`). Linux users should
+Windows builds are **unsigned**: Windows shows SmartScreen ("更多信息 →
+仍要运行"). macOS release builds are signed with the Developer ID
+certificate and notarized (2026-11-28; user decision: the website / GitHub
+dmg, not the Mac App Store — its sandbox would cost the updater, Pandoc,
+image-host commands and session reopening; Typora and Obsidian ship the
+same way). They are built on the Mac mini, where the key lives
+(`~/.horsemd-signing/developer-id.p12`, its password in the keychain item
+`horsemd-developer-id-p12`, notarization with the App Store Connect team
+key): `scripts/release-mac-signed.sh vX.Y.Z [--upload]` builds the tag in a
+clean worktree, signs (hardened runtime), notarizes and staples both
+architectures, checks every app as a quarantined download (`spctl`,
+`stapler`), then with `--upload` replaces the mac assets and their
+SHA256SUMS lines. `release.yml` no longer builds mac. Local `npm run dist`
+stays unsigned (`CSC_IDENTITY_AUTO_DISCOVERY=false`). Linux users should
 install only the `.deb` (or, on Arch, the `.pkg.tar.xz`) from the official
 GitHub Release. Its postinst is our
 `build/linux/after-install.tpl` (`deb.afterInstall`), which always installs
@@ -315,8 +326,9 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   been distributed for testing: do not publish a lower "clean" version after
   internal builds such as `0.5.29`, because auto-update compares semver and will
   treat `0.5.5` as older than `0.5.29`.
-  Build full set: mac dmg+zip (arm64+x64) + win nsis x64 + Linux amd64 deb + Arch x86_64 pacman
-  (`CSC_IDENTITY_AUTO_DISCOVERY=false` for unsigned Apple builds). Linux must be
+  Build full set: mac dmg+zip (arm64+x64, signed + notarized on the mini:
+  `scripts/release-mac-signed.sh vX.Y.Z --upload` after CI made the draft) +
+  win nsis x64 + Linux amd64 deb + Arch x86_64 pacman. Linux must be
   built on Ubuntu, pass `dpkg-deb --info`, and be uploaded with
   `gh release upload "$TAG" dist/*.deb --clobber` after validation.
   `gh release create` sometimes leaves a draft (proxy flakiness) — check + `gh release edit --draft=false` to publish.

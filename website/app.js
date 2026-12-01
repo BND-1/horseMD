@@ -11,7 +11,7 @@ const I18N = {
     'hero.sub': '一个免费的 Typora 平替，但不止于此。',
     'cta.win': '下载 Windows 版', 'cta.mac': 'macOS 下载 & 安装', 'cta.android': '下载安卓 APK', 'cta.linux': '下载 Linux .deb',
     'cta.mirror': '国内加速 ↓', 'cta.arch': 'Arch Linux 包 ↓', 'cta.mirrorAlt': '海外 GitHub ↓',
-    'hero.note': '构建未签名 — Windows：更多信息 → 仍要运行 · macOS（Apple 芯片 / Intel 均可）：右键 → 打开 · Linux：.deb 用 sudo dpkg -i 安装，Arch 用 sudo pacman -U 安装 · 安卓：安装 APK 时允许"未知来源"',
+    'hero.note': 'macOS（Apple 芯片 / Intel 均可）：已签名并经 Apple 公证，双击即可打开 · Windows 构建未签名：更多信息 → 仍要运行 · Linux：.deb 用 sudo dpkg -i 安装，Arch 用 sudo pacman -U 安装 · 安卓：安装 APK 时允许"未知来源" · iPhone / iPad：App Store 免费下载（中国大陆区暂未上架）',
     'hero.caption': 'HORSEMD · 文件树 / 标签页 / 所见即所得',
     'strip.tabs': '标签页', 'strip.tree': '文件树', 'strip.i18n': 'EN / 中文', 'strip.themes': '6 套主题',
     'features.title': '它能做什么',
@@ -32,7 +32,7 @@ const I18N = {
     'hero.sub': 'A free Typora alternative, and then some.',
     'cta.win': 'Download for Windows', 'cta.mac': 'macOS — download & install', 'cta.android': 'Download Android APK', 'cta.linux': 'Download Linux .deb',
     'cta.mirror': 'CN mirror ↓', 'cta.arch': 'Arch Linux package ↓', 'cta.mirrorAlt': 'GitHub ↓',
-    'hero.note': 'Unsigned builds — Windows: More info → Run anyway · macOS (Apple Silicon / Intel): right-click → Open · Linux: install the .deb with sudo dpkg -i, or the Arch package with sudo pacman -U · Android: allow "unknown sources" when installing the APK',
+    'hero.note': 'macOS (Apple Silicon / Intel): signed and notarized by Apple, opens with a double-click · Windows builds are unsigned: More info → Run anyway · Linux: install the .deb with sudo dpkg -i, or the Arch package with sudo pacman -U · Android: allow "unknown sources" when installing the APK · iPhone / iPad: free on the App Store (not yet in mainland China)',
     'hero.caption': 'HORSEMD · FILE TREE / TABS / WYSIWYG',
     'strip.tabs': 'Tabs', 'strip.tree': 'File tree', 'strip.i18n': 'EN / 中文', 'strip.themes': '6 themes',
     'features.title': 'What it does',
@@ -130,12 +130,18 @@ document.querySelectorAll('.swatch').forEach(btn => {
 // 当前系统的卡置顶强调，其它平台降为次要。
 const ua = navigator.userAgent
 let primaryOs = 'windows'
-if (/Macintosh|Mac OS X/i.test(ua)) primaryOs = 'macos'
+// iPhone / iPad first: their UA also says "like Mac OS X", and iPadOS 13+
+// reports a Mac UA (told apart by touch points).
+if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) primaryOs = 'ios'
+else if (/Macintosh|Mac OS X/i.test(ua)) primaryOs = 'macos'
 else if (/Android/i.test(ua)) primaryOs = 'android'
 else if (/Linux/i.test(ua)) primaryOs = 'linux'
-const OS_OF = { dlWin: 'windows', dlMac: 'macos', dlAndroid: 'android', dlLinux: 'linux' }
+const OS_OF = { dlWin: 'windows', dlMac: 'macos', dlAndroid: 'android', dlIos: 'ios', dlLinux: 'linux' }
 for (const [id, os] of Object.entries(OS_OF)) {
-  document.getElementById(id).classList.add(os === primaryOs ? 'dl-primary' : 'dl-secondary')
+  const card = document.getElementById(id)
+  card.classList.add(os === primaryOs ? 'dl-primary' : 'dl-secondary')
+  // 手机端纵排时把访客自己的系统排第一（styles.css .dl-item-primary）
+  if (os === primaryOs) card.closest('.dl-item').classList.add('dl-item-primary')
 }
 
 /* ── GitHub Releases：填充版本号与安装包直链 + 国内加速镜像 ── */
@@ -143,7 +149,7 @@ for (const [id, os] of Object.entries(OS_OF)) {
 // "国内加速" 走 ghfast.top 公益前缀包一层 GitHub 链接，国内下载不转圈。
 //   - Windows / macOS: GitHub 直链 + ghfast 加速
 //   - Android: 最新 release 里的 APK 直链 + ghfast 加速（见下方 setAndroid）
-// 注：macOS 主按钮 + 加速都指向安装指南页（未签名需右键打开说明）。
+// 注：macOS 主按钮 + 加速都指向安装说明（先选 Apple 芯片 / Intel 安装包）。
 const CN = 'https://ghfast.top/'
 fetch('https://api.github.com/repos/BND-1/horseMD/releases/latest')
   .then(r => (r.ok ? r.json() : null))
@@ -175,7 +181,7 @@ fetch('https://api.github.com/repos/BND-1/horseMD/releases/latest')
     // Android: 最新 release 带 APK 时用它，否则保留下方固定版本
     const apk = assets.find(a => /\.apk$/i.test(a.name))
     if (apk) setAndroid(apk.browser_download_url)
-    // macOS: 主按钮 + 国内加速都指向安装指南页（未签名构建需说明）
+    // macOS: 主按钮 + 国内加速都指向安装说明（先选 Apple 芯片 / Intel）
     const macGuide = 'https://github.com/BND-1/horseMD#%E5%AE%89%E8%A3%85'
     document.getElementById('dlMacCn').href = CN + macGuide
   })

@@ -115,7 +115,9 @@ Most application shortcuts can be customized in **Settings → Keyboard**. Text-
 
 Grab the latest installer from the [**Releases page**](https://github.com/BND-1/horseMD/releases/latest).
 
-> ℹ️ Builds aren't code-signed yet, so Windows / macOS will warn on first launch — it's **not malware and not actually damaged**. Follow the steps below to allow it. The source is fully open; build it yourself if you prefer.
+📱 **iPhone / iPad**: free on the [**App Store**](https://apps.apple.com/app/id6834731820) (not yet available in mainland China).
+
+> ℹ️ Since v0.14.8 the macOS builds are signed with an Apple Developer ID and notarized by Apple, so they open with a double-click. Windows builds aren't code-signed yet, so SmartScreen warns on first launch — it's **not malware**. Follow the steps below to allow it. The source is fully open; build it yourself if you prefer.
 
 ### 🍎 macOS (step by step)
 
@@ -123,18 +125,9 @@ Grab the latest installer from the [**Releases page**](https://github.com/BND-1/
    - **"Apple M1 / M2 / M3…"** (Apple Silicon) → download **`HorseMD-x.x.x-arm64.dmg`**.
    - **"Intel"** → download **`HorseMD-x.x.x.dmg`** (the one without the `-arm64` suffix).
 2. Double-click the `.dmg` and **drag the HorseMD icon into the Applications folder**.
-3. **First launch** (important): double-clicking usually shows **"damaged and can't be opened"** or **"can't verify the developer"** — that's just the missing signature. Use either:
+3. Open **Applications** and double-click HorseMD. On first launch macOS asks "HorseMD is an app downloaded from the Internet. Are you sure you want to open it?" — click **Open**.
 
-   - **Option A (easiest, recommended)**: in Finder → **Applications**, **Control-click (or right-click) HorseMD → Open**, then click **Open** in the dialog. After this it opens normally by double-click.
-   - **Option B (if A still says "damaged")**: open **Terminal** (Launchpad → Other → Terminal), paste this line and press Return:
-
-     ```bash
-     xattr -cr /Applications/HorseMD.app
-     ```
-
-     then double-click HorseMD again.
-
-> You only need to do this **once per Mac**; updates generally won't require it again.
+> If it says **"damaged"** or **"can't verify the developer"**, you have v0.14.7 or older (unsigned). Download the latest release and replace it.
 
 ### 🪟 Windows
 

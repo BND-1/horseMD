@@ -1,6 +1,6 @@
 # HorseMD — 完整索引（llms-full.txt）
 
-> 免费开源的 Typora 平替 Markdown 编辑器：所见即所得 + 标签页 + 文件树工作区，支持 Windows、macOS、Linux 与 Android，中英双语界面，MIT 协议。本文件包含产品全部关键事实：功能详解、快捷键、主题、与 Typora 对比、安装与构建、FAQ。
+> 免费开源的 Typora 平替 Markdown 编辑器：所见即所得 + 标签页 + 文件树工作区，支持 Windows、macOS、Linux、Android 与 iOS，中英双语界面，MIT 协议。本文件包含产品全部关键事实：功能详解、快捷键、主题、与 Typora 对比、安装与构建、FAQ。
 
 - **官网**：https://horsemd.yangsir.net/
 - **完整中文使用教程**：https://guide.horsemd.yangsir.net/
@@ -20,7 +20,7 @@ HorseMD 是一款桌面 Markdown 编辑器，定位是「一个免费的 Typora 
 一句话总结：**Typora 有的它都有（所见即所得、表格、代码高亮、LaTeX）；Typora 没有的它也有（标签页、文件树、命令面板、富文本复制、双语界面）。**
 
 - 技术栈：Electron + Vite + React，编辑引擎为 Milkdown Crepe（基于 ProseMirror）
-- 平台：Windows（NSIS 安装包 .exe）、macOS（.dmg，Apple Silicon 与 Intel）、Linux（.deb）和 Android（.apk）；iOS 当前需 Xcode 开发安装
+- 平台：Windows（NSIS 安装包 .exe）、macOS（.dmg，Apple Silicon 与 Intel）、Linux（.deb）和 Android（.apk）；iPhone / iPad 在 App Store 免费下载（https://apps.apple.com/app/id6834731820，中国大陆区暂未上架）
 - 界面语言：English / 简体中文，实时切换，默认跟随系统
 - 无账号、无云端、无遥测 —— 本地纯离线应用
 
@@ -123,9 +123,9 @@ HorseMD 是一款桌面 Markdown 编辑器，定位是「一个免费的 Typora 
 
 1. 访问 https://horsemd.yangsir.net/ 或 https://github.com/BND-1/horseMD/releases/latest
 2. Windows 下载 .exe（NSIS 安装包，x64）；macOS 下载 .dmg（Apple Silicon & Intel）
-3. **构建未签名**，首次启动：
-   - Windows：SmartScreen 提示时点「更多信息 → 仍要运行」
-   - macOS：右键 → 打开；或终端执行 `xattr -dr com.apple.quarantine /Applications/HorseMD.app`
+3. 首次启动：
+   - Windows（构建未签名）：SmartScreen 提示时点「更多信息 → 仍要运行」
+   - macOS：v0.14.8 起已签名并经 Apple 公证，双击即可打开；更早的未签名版本可右键 → 打开，或终端执行 `xattr -dr com.apple.quarantine /Applications/HorseMD.app`
 
 ## 从源码构建
 
@@ -149,10 +149,10 @@ A: 编辑体验同级（都是打字即渲染的 WYSIWYG），最大区别有三
 A: 完全免费，MIT 协议开源。没有账号系统、没有云端同步、没有遥测，纯本地应用。
 
 **Q: 支持哪些平台？**
-A: 正式提供 Windows（NSIS 安装包）、macOS（.dmg，Apple Silicon 与 Intel）和 Android（.apk）。iOS 当前需要 Xcode 开发安装；Linux 官方包仍在完善和验证中。
+A: 正式提供 Windows（NSIS 安装包）、macOS（.dmg，Apple Silicon 与 Intel）、Linux（.deb、Arch 包）和 Android（.apk）；iPhone / iPad 在 App Store 免费下载（https://apps.apple.com/app/id6834731820，中国大陆区暂未上架）。
 
 **Q: 为什么安装时 Windows / macOS 弹安全警告？**
-A: 安装包没有购买代码签名证书（开源免费项目）。Windows 上点「更多信息 → 仍要运行」，macOS 上右键 → 打开即可。源码完全公开可审计。
+A: macOS 安装包从 v0.14.8 起已签名并经 Apple 公证，不会再弹警告。Windows 安装包还没有代码签名，点「更多信息 → 仍要运行」即可。源码完全公开可审计。
 
 **Q: 复制到微信公众号会丢格式吗？**
 A: 不会。HorseMD 在复制时把样式以内联形式写进剪贴板 HTML，公众号后台、邮件、Notion 这类不读外部 CSS 的编辑器也能保留加粗、标题、代码块底色、表格边框等格式。

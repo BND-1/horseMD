@@ -40,11 +40,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # No mac here: the macOS assets are signed with the Developer ID
+        # certificate and notarized on the Mac mini, where the signing key
+        # lives (scripts/release-mac-signed.sh vX.Y.Z --upload).
         include:
           - os: windows-latest
             platform: win
-          - os: macos-latest
-            platform: mac
           - os: ubuntu-latest
             platform: linux
     runs-on: ${{ matrix.os }}
