@@ -34,6 +34,9 @@ export default function Tabs({
   onTransferred,
   onMoveToNewWindow,
   onMoveToMain,
+  // 窗口置顶 of this window (the item acts on the window, not the tab).
+  alwaysOnTop = false,
+  onToggleAlwaysOnTop,
   isSecondary = false
 }) {
   const { t } = useI18n()
@@ -273,9 +276,11 @@ export default function Tabs({
                 !!window.api?.moveTabToNewWindow && (isSecondary ? tabs.length >= 2 : tabs.length >= 1)
               const canMoveToMain = !isMobile && isSecondary && tab.kind !== 'settings' && !!onMoveToMain &&
                 !!window.api?.moveTabToMain
+              // Also with one tab, and for any tab: it pins the window.
+              const canPin = !isMobile && !!onToggleAlwaysOnTop && window.api.capabilities?.alwaysOnTop === true
               return (
                 <>
-                  {(canMoveOut || canMoveToMain) && (
+                  {(canMoveOut || canMoveToMain || canPin) && (
                     <>
                       {canMoveOut && (
                         <button className="tab-menu-item" onClick={run(() => onMoveToNewWindow(tab.id))}>
@@ -285,6 +290,15 @@ export default function Tabs({
                       {canMoveToMain && (
                         <button className="tab-menu-item" onClick={run(() => onMoveToMain(tab.id))}>
                           {t('tab.moveToMain')}
+                        </button>
+                      )}
+                      {canPin && (
+                        <button
+                          className="tab-menu-item"
+                          data-tab-menu-always-on-top={alwaysOnTop ? 'on' : 'off'}
+                          onClick={run(() => onToggleAlwaysOnTop())}
+                        >
+                          {t(alwaysOnTop ? 'tab.alwaysOnTopOff' : 'tab.alwaysOnTop')}
                         </button>
                       )}
                       <div className="tab-menu-sep" />

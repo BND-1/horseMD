@@ -26,6 +26,8 @@ import {
 import { applyCustomTheme, applyUserCss } from '../customThemes.js'
 import { useSystemColorScheme } from './useSystemColorScheme.js'
 import { LS } from '../paths.js'
+import { setLatexDelimitersEnabled } from '../lib/latex-delimiters.js'
+import { setImageSavePrefs } from '../lib/image-folder.js'
 
 // Multi-window (tab tear-off): a secondary window that changes theme / custom
 // theme / language says so here; the main window (and other secondaries)
@@ -79,13 +81,22 @@ export function useSharedPrefs({ session, isSecondary }) {
   useEffect(() => {
     applySoftBreakDisplay(settings.preserveSoftBreaks)
   }, [settings.preserveSoftBreaks])
-  const markdownSyntax = useMemo(() => ({
-    subscript: settings.markdownSubscript === true,
-    superscript: settings.markdownSuperscript === true
-  }), [settings.markdownSubscript, settings.markdownSuperscript])
+  const markdownSyntax = useMemo(() => {
+    // Read live by the micromark syntax (lib/latex-delimiters.js): set here,
+    // during render, so it is in place before any editor below parses.
+    setLatexDelimitersEnabled(settings.markdownLatexDelimiters === true)
+    return {
+      subscript: settings.markdownSubscript === true,
+      superscript: settings.markdownSuperscript === true,
+      latexDelimiters: settings.markdownLatexDelimiters === true
+    }
+  }, [settings.markdownSubscript, settings.markdownSuperscript, settings.markdownLatexDelimiters])
   useEffect(() => {
     applyUserCss(settings.userCssSnippets)
   }, [settings.userCssSnippets])
+  // Read live at paste / drop / save time (lib/image-folder.js); set during
+  // render like the LaTeX flag above.
+  setImageSavePrefs(settings.imageSaveMode, settings.imageSaveFolder)
   // Settings adopted from another window (storage event below) are already
   // saved: writing them back would only echo.
   const adoptedSettingsRef = useRef(null)

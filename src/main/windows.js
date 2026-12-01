@@ -174,7 +174,11 @@ export function createWindowManager({
   traceQuit = () => {},
   trace = () => {},
   backgroundTestMode = false,
-  onSessionEnd = () => {}
+  onSessionEnd = () => {},
+  // Every app window once registered (main, secondary, settings): per-window
+  // features that listen to the window (always-on-top.js). `{ from }`: the
+  // window a secondary was torn / moved out of.
+  onWindowCreated = () => {}
 }) {
   // webContents id → { win, wcId, role, wid, ready, allowClose, userClosed,
   //   openPaths, session, bounds, maximized, initial, pendingReceive }
@@ -239,6 +243,7 @@ export function createWindowManager({
       const settings = settingsEntry()
       if (settings) try { settings.win.close() } catch { /* already closing */ }
     })
+    onWindowCreated(entry)
     return entry
   }
 
@@ -414,7 +419,7 @@ export function createWindowManager({
   }
 
   // ---- secondary windows -----------------------------------------------------
-  function createSecondary({ tabs = [], activeIndex = 0, bounds = null, maximized = false, focus = true } = {}) {
+  function createSecondary({ tabs = [], activeIndex = 0, bounds = null, maximized = false, focus = true, from = null } = {}) {
     const extra = bounds ? { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height } : {}
     const win = new BrowserWindow(windowOptions(extra))
     const wcId = win.webContents.id
@@ -503,6 +508,7 @@ export function createWindowManager({
       else schedulePersist()
     })
 
+    onWindowCreated(entry, { from })
     loadRenderer(win, { hmWindow: 'secondary', wid: String(entry.wid) })
     trace('window-created', { wid: entry.wid, tabs: tabs.length })
     schedulePersist()
@@ -690,7 +696,8 @@ export function createWindowManager({
         tabs: [drag.payload],
         activeIndex: 0,
         bounds: boundsAt(topLeft, sizeOf(source)),
-        focus: true
+        focus: true,
+        from: source
       })
       removeOpenPath(source, cleanPath(drag.payload?.path))
       trace('tab-torn', { from: source.wid, to: created.wid })
@@ -737,7 +744,7 @@ export function createWindowManager({
       const b = source.win.getNormalBounds()
       corner = { x: b.x + 32, y: b.y + 32 }
     } catch { /* default corner */ }
-    const created = createSecondary({ tabs: [payload], activeIndex: 0, bounds: boundsAt(corner, sizeOf(source)), focus: true })
+    const created = createSecondary({ tabs: [payload], activeIndex: 0, bounds: boundsAt(corner, sizeOf(source)), focus: true, from: source })
     removeOpenPath(source, cleanPath(payload.path))
     trace('tab-to-new-window', { from: source.wid, to: created.wid })
     return { ok: true }
@@ -834,6 +841,7 @@ export function createWindowManager({
       trayHidden.delete(wcId)
       trace('settings-window-closed')
     })
+    onWindowCreated(entry)
     loadRenderer(win, wanted ? { hmWindow: 'settings', section: wanted } : { hmWindow: 'settings' })
     trace('settings-window-created', { section: wanted })
     return entry

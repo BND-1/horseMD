@@ -1698,6 +1698,18 @@ button:focus-visible,
   color: var(--accent);
   background: var(--accent-soft);
 }
+/* 窗口置顶: the top bar's pin (user feedback 2026-12-01: always there, but
+   barely). Off: a tilted outline pin, faint, a little clearer while the
+   pointer is over the top bar, full on its own hover. On: upright and
+   filled — pushed in — at full strength. Same colour, size and hover as
+   its neighbours (Chrome's toolbar pin, VS Code's pinned tab). */
+.icon-btn.hm-pin-btn svg { transform: rotate(45deg); transition: transform 0.2s var(--ease-out); }
+.icon-btn.hm-pin-btn:not(.pinned) { opacity: 0.4; }
+.topbar:hover .icon-btn.hm-pin-btn:not(.pinned) { opacity: 0.7; }
+.topbar .icon-btn.hm-pin-btn:hover,
+.icon-btn.hm-pin-btn:focus-visible { opacity: 1; }
+.icon-btn.hm-pin-btn.pinned svg { transform: none; }
+.icon-btn.hm-pin-btn.pinned svg path { fill: currentColor; }
 
 /* Body */
 .body {
@@ -4502,6 +4514,38 @@ body.hm-full-width .source-editor {
 .settings-system-theme-field select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+/* 文件与图片 › 插入图片时: the same field look as the theme selects above. */
+.settings-select {
+  width: 100%;
+  max-width: 420px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--bg-editor);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.settings-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.settings-image-folder-custom {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+.settings-image-folder-custom .settings-input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.settings-image-folder-custom .settings-action-btn {
+  flex: none;
 }
 .settings-system-theme-note {
   grid-column: 1 / -1;

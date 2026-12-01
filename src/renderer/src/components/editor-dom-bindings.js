@@ -11,6 +11,7 @@ export function mountEditorDomBindings({
   viewRef,
   host,
   docPath,
+  getDocPath = () => docPath,
   crepe,
   liveEditors,
   self,
@@ -63,7 +64,7 @@ export function mountEditorDomBindings({
 
   mountEditorContentBindings({
     view,
-    docPath,
+    getDocPath,
     crepe,
     cleanups,
     markUserEdit,

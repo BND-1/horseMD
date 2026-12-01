@@ -2,10 +2,11 @@
 // lib/pasted-image-refs.js). Each relative url is read against the SOURCE
 // document's folder; the result is what the target writes instead:
 //   - the file lies inside the target's folder → a relative path to it;
-//   - else, saved target → a copy in the target's ./assets (the rule for any
-//     image inserted from a local file), reusing an identical file there;
+//   - else, saved target → a copy in the target's image folder (`folder`,
+//     default ./assets — main/image-folder.js; the rule for any image
+//     inserted from a local file), reusing an identical file there;
 //   - unsaved target → a copy in the paste folder as a file:// URL, which
-//     the first save moves into ./assets (image:inlineForSave).
+//     the first save moves into the image folder (image:inlineForSave).
 // Only image files are touched (the source path comes from the clipboard,
 // which other programs can write). A url that cannot be resolved is left out
 // of the result, so the paste keeps it as written.
@@ -13,6 +14,7 @@ import { pathToFileURL } from 'node:url'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import fs from 'node:fs/promises'
 import { realpathSync, constants as fsConstants } from 'node:fs'
+import { imageDirFor, linkForFile } from './image-folder.js'
 
 const IMAGE_EXT_RE = /\.(?:png|jpe?g|gif|webp|svg|bmp|avif|ico|tiff?|heic|heif|jxl)$/i
 const MAX_BYTES = 64 * 1024 * 1024
@@ -74,7 +76,7 @@ async function sourceFileFor(srcDir, url) {
   return null
 }
 
-export async function importPastedImages({ sourceDocPath, targetDocPath, urls, pasteDir }) {
+export async function importPastedImages({ sourceDocPath, targetDocPath, urls, pasteDir, folder }) {
   const results = {}
   if (typeof sourceDocPath !== 'string' || !isAbsolute(sourceDocPath) || !Array.isArray(urls)) return results
   if (targetDocPath != null && (typeof targetDocPath !== 'string' || !isAbsolute(targetDocPath))) return results
@@ -90,8 +92,8 @@ export async function importPastedImages({ sourceDocPath, targetDocPath, urls, p
       if (targetReal && real.startsWith(targetReal.endsWith(sep) ? targetReal : targetReal + sep)) {
         results[url] = relative(targetReal, real).split(sep).join('/')
       } else if (targetDir) {
-        const file = await copyInto(join(targetDir, 'assets'), real, found.size)
-        results[url] = 'assets/' + basename(file)
+        const file = await copyInto(imageDirFor(targetDocPath, folder), real, found.size)
+        results[url] = linkForFile(targetDocPath, file)
       } else if (pasteDir) {
         results[url] = pathToFileURL(await copyInto(pasteDir, real, found.size)).href
       }

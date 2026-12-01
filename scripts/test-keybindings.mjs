@@ -150,10 +150,22 @@ assert.deepEqual(saveKeybindingState({
 
 const commandsWithDefaults = COMMAND_DEFINITIONS.filter((command) => command.defaultKeybindings?.length)
 assert.ok(commandsWithDefaults.length >= 15)
-// app.settings (Settings…, Mod+,; 2026-11-28) is the 57th, in the palette.
-assert.equal(COMMAND_DEFINITIONS.length, 57)
+// app.settings (Settings…, Mod+,; 2026-11-28) is the 57th, in the palette;
+// window.alwaysOnTop (窗口置顶, 2026-11-30) the 58th.
+assert.equal(COMMAND_DEFINITIONS.length, 58)
 assert.equal(COMMAND_DEFINITIONS.filter((command) => command.configurable === false).length, 4)
-assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 42)
+assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 43)
+// 窗口置顶: in the palette, no default shortcut (Typora / Obsidian ship
+// none), renderer-only (useAlwaysOnTop.js), desktop only.
+const alwaysOnTopCommand = COMMAND_DEFINITIONS.find((command) => command.id === 'window.alwaysOnTop')
+assert.ok(alwaysOnTopCommand)
+assert.equal(alwaysOnTopCommand.palette, true)
+assert.deepEqual(alwaysOnTopCommand.defaultKeybindings, [])
+assert.equal(alwaysOnTopCommand.handler, 'toggleAlwaysOnTop')
+assert.equal(alwaysOnTopCommand.capability, 'alwaysOnTop')
+assert.equal(Boolean(alwaysOnTopCommand.electronAccelerator), false)
+assert.equal(resolveCommandId('toggleAlwaysOnTop'), 'window.alwaysOnTop')
+assert.equal(getEffectiveKeybindingMap()['window.alwaysOnTop']?.length || 0, 0)
 // Full-screen reading/editing mode: renderer-only shortcut, in the palette.
 const immersiveCommand = COMMAND_DEFINITIONS.find((command) => command.id === 'view.immersive')
 assert.ok(immersiveCommand)

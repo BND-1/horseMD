@@ -13,6 +13,7 @@ import { headingFoldContext } from './editor-heading-fold.js'
 import { tableMenuContext } from './editor-table-insert.js'
 import { htmlSpanMenuContext } from './editor-html-span-commands.js'
 import { readMermaidCodeSource, refreshMermaidPreviewFromCodeBlock } from './editor-mermaid.js'
+import { imageMenuContext } from './editor-image-menu.js'
 
 export function mountEditorInteractionBindings({
   view,
@@ -175,6 +176,8 @@ export function mountEditorInteractionBindings({
   const onContextMenu = (event) => {
     if (window.api?.platform === 'ios' || window.api?.platform === 'android') return
     const copySelection = captureEditorContextCopy(viewRef.current || view, event.target)
+    // An image under the pointer adds the image group (editor-image-menu.js).
+    const image = imageMenuContext(event.target, (viewRef.current || view).dom)
     // Preview remains read-only. CodeMirror owns non-empty code selections:
     // do not collapse them into a neighbouring ProseMirror caret to open a menu.
     if (isReadOnly?.() || copySelection?.kind === 'code') {
@@ -183,8 +186,8 @@ export function mountEditorInteractionBindings({
       const readView = viewRef.current || view
       const at = copySelection?.kind === 'code' ? null : readView.posAtCoords({ left: event.clientX, top: event.clientY })
       const headingFold = at ? headingFoldContext(readView.state, at.pos) : null
-      setCtxMenu(copySelection || headingFold ? {
-        x: event.clientX, y: event.clientY, copySelection, copyOnly: true, headingFold
+      setCtxMenu(copySelection || headingFold || image ? {
+        x: event.clientX, y: event.clientY, copySelection, copyOnly: true, headingFold, image
       } : null)
       return
     }
@@ -311,16 +314,17 @@ export function mountEditorInteractionBindings({
           blockPos,
           blockListConvertible,
           copySelection,
+          image,
           showTextFormatting,
           selection: showTextFormatting
             ? { anchor: activeSelection.anchor, head: activeSelection.head }
             : null
         })
       } else {
-        setCtxMenu({ x: event.clientX, y: event.clientY, listConversion, blockPos, blockListConvertible, copySelection, showTextFormatting: false, selection: null })
+        setCtxMenu({ x: event.clientX, y: event.clientY, listConversion, blockPos, blockListConvertible, copySelection, image, showTextFormatting: false, selection: null })
       }
     } else {
-      setCtxMenu({ x: event.clientX, y: event.clientY, listConversion, blockPos, blockListConvertible, copySelection, showTextFormatting: false, selection: null })
+      setCtxMenu({ x: event.clientX, y: event.clientY, listConversion, blockPos, blockListConvertible, copySelection, image, showTextFormatting: false, selection: null })
     }
     // The view update and its node-view DOM work can span two animation frames.
     // Restore twice rather than using a fixed timeout, and only for the table

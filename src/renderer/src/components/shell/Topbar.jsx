@@ -40,6 +40,10 @@ export default function Topbar({
   onTransferred,
   onMoveToNewWindow,
   onMoveToMain,
+  // 窗口置顶: this window's state and its toggle (tab menu + the top-bar
+  // pin; desktop windows that support it only).
+  alwaysOnTop = false,
+  onToggleAlwaysOnTop,
   isSecondary = false
 }) {
   return (
@@ -76,9 +80,25 @@ export default function Topbar({
         onTransferred={onTransferred}
         onMoveToNewWindow={onMoveToNewWindow}
         onMoveToMain={onMoveToMain}
+        alwaysOnTop={alwaysOnTop}
+        onToggleAlwaysOnTop={onToggleAlwaysOnTop}
         isSecondary={isSecondary}
       />
       <div className="topbar-spacer" />
+      {/* 窗口置顶: always here on the desktop, but faint while off (a tilted
+          pin); kept on top = the pin upright and filled. A click toggles. */}
+      {!isMobile && onToggleAlwaysOnTop && (
+        <button
+          className={`icon-btn drag-no hm-pin-btn${alwaysOnTop ? ' pinned' : ''}`}
+          title={labelWithShortcut(t(alwaysOnTop ? 'tab.alwaysOnTopOff' : 'tab.alwaysOnTop'), 'window.alwaysOnTop', effectiveKeybindings)}
+          aria-label={t(alwaysOnTop ? 'tab.alwaysOnTopOff' : 'tab.alwaysOnTop')}
+          aria-pressed={alwaysOnTop}
+          data-always-on-top-button={alwaysOnTop ? 'on' : 'off'}
+          onClick={onToggleAlwaysOnTop}
+        >
+          <Icon name="pin" size={16} />
+        </button>
+      )}
       {/* The lock is about the open document: not on Home or Settings. */}
       {isMobile && docActive && (
         <button

@@ -726,7 +726,9 @@ const capabilities = {
   // Phase 1 syncs the library folder only (docs/mobile-cloud-sync-architecture.md);
   // needs the native HTTP client and the Keychain / Keystore store.
   cloudSync: Capacitor.isPluginAvailable('HorseHttp') && Capacitor.isPluginAvailable('HorseSecureStore'),
-  nativeDropOpen: false
+  nativeDropOpen: false,
+  // No windows to keep on top (窗口置顶 is desktop-only).
+  alwaysOnTop: false
 }
 
 // Android's back button / gesture. With no listener Capacitor finishes the
@@ -1020,6 +1022,8 @@ export function makeCapacitorApi() {
     windowToggleMaximize: async () => {},
     windowClose: async () => {},
     windowIsMaximized: async () => false,
+    windowSetAlwaysOnTop: async () => false,
+    windowIsAlwaysOnTop: async () => false,
     windowToggleDevTools: async () => false,
     setCloseToTray: async () => ({ ok: false, closeToTray: false }),
     toggleWindowVisibility: async () => ({ ok: false }),
@@ -1042,6 +1046,7 @@ export function makeCapacitorApi() {
     onWatchChanged,
     onFileChanged,
     onWindowMaximized: noopOff,
+    onWindowAlwaysOnTop: noopOff,
     onAppCloseRequest: noopOff,
 
     platform,

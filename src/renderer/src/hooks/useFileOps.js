@@ -31,6 +31,7 @@ import { getSavedDocPosition } from '../lib/doc-positions.js'
 import { mapOffsetThroughChange } from '../lib/offset-through-change.js'
 import { mergeText } from '../lib/three-way-merge.js'
 import { saveSourceSyncRecovery } from '../lib/source-sync-recovery.js'
+import { imageFolderFor } from '../lib/image-folder.js'
 import { useWorkspace } from './useWorkspace.js'
 
 // Every successful save → automatic sync of its folder (hooks/useAutoSync.js).
@@ -554,10 +555,10 @@ export function useFileOps({
   const writeTab = useCallback(async (tab, targetPath, { auto = false, expectedMtimeMs, keepVersion = false } = {}) => {
     try {
       // Move pasted images (base64 blobs / global paste-folder files) into the
-      // doc's ./assets and rewrite links to relative paths, so the saved file is
+      // doc's image folder (./assets by default, lib/image-folder.js) and rewrite links to relative paths, so the saved file is
       // clean and portable (Typora-style). No-op when there are none / on mobile.
       const { content: written, changed } = !auto && window.api.inlineForSave
-        ? await window.api.inlineForSave(tab.content, targetPath)
+        ? await window.api.inlineForSave(tab.content, targetPath, imageFolderFor({ markdown: tab.content }))
         : { content: tab.content, changed: false }
       const result = await window.api.writeFile(
         targetPath,

@@ -49,6 +49,7 @@ export const LEGACY_COMMAND_ALIASES = {
   toggleSidebar: 'view.toggleSidebar',
   toggleImmersive: 'view.immersive',
   toggleReadingMode: 'view.readingMode',
+  toggleAlwaysOnTop: 'window.alwaysOnTop',
   toggleFiles: 'view.showFiles',
   toggleOutline: 'view.showOutline',
   headingFoldToggle: 'editor.fold.toggle',
@@ -411,6 +412,21 @@ export const COMMAND_DEFINITIONS = [
     defaultKeybindings: ['Alt+M'],
     globalAccelerator: true,
     capability: 'globalShortcuts',
+    palette: true
+  },
+  {
+    // 窗口置顶 (Always on Top) of the window it runs in (main or secondary).
+    // No default shortcut (Typora and Obsidian ship none). Renderer-only like
+    // view.immersive / view.readingMode (useAlwaysOnTop.js listens in every
+    // document window); the View menu checkbox acts in main directly.
+    id: 'window.alwaysOnTop',
+    handler: 'toggleAlwaysOnTop',
+    titleKey: 'cmd.alwaysOnTop',
+    fallbackTitle: 'Keep Window on Top',
+    category: COMMAND_CATEGORIES.VIEW,
+    context: COMMAND_CONTEXTS.APP,
+    defaultKeybindings: [],
+    capability: 'alwaysOnTop',
     palette: true
   },
   {

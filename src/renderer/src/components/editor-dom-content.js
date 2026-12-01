@@ -15,10 +15,12 @@ import {
 } from './editor-copy.js'
 import { attachMdPasteHandler } from './editor-md-paste.js'
 import { markClipboardSource } from './editor-pasted-images.js'
+import { imageFolderFor } from '../lib/image-folder.js'
 import { attachPlainTextDropHandler } from './editor-drop-text.js'
 import { hasStructuredWebHtml } from './editor-web-paste.js'
 import { foldedSelectionRange } from './editor-heading-fold.js'
 import { mountLinkCard } from './editor-link-card.js'
+import { readMermaidCodeSource, renderMermaidForExport } from './editor-mermaid.js'
 
 const decodeLinkText = (value) => {
   try { return decodeURI(value) } catch { return value }
@@ -26,7 +28,7 @@ const decodeLinkText = (value) => {
 
 export function mountEditorContentBindings({
   view,
-  docPath,
+  getDocPath,
   crepe,
   cleanups,
   markUserEdit,
@@ -53,7 +55,7 @@ export function mountEditorContentBindings({
       else fireToast(String(getT('link.noHeading')).replace('{name}', hash))
       return true
     }
-    const fileUrl = resolveLocalLinkToFileUrl(target, docPath)
+    const fileUrl = resolveLocalLinkToFileUrl(target, getDocPath())
     if (!fileUrl || !window.api.openFileUrl) return false
     window.api.openFileUrl(fileUrl, { markdownInApp: true }).then((result) => {
       if (result?.inApp && result.path) {
@@ -198,7 +200,9 @@ export function mountEditorContentBindings({
       const $pos = view.state.doc.resolve(at.pos)
       view.dispatch(view.state.tr.setSelection(TextSelection.near($pos)))
     }
-    files.forEach(insertUploadedImage)
+    // Dropped files keep their own names (only clipboard images get a
+    // timestamp); forEach's index used to arrive as `fromClipboard`.
+    files.forEach((file) => insertUploadedImage(file, false))
   }
 
   // Typora-style: a dropped video/audio file becomes `<video src="…" controls>`
@@ -212,7 +216,7 @@ export function mountEditorContentBindings({
       try { path = window.api.getPathForDroppedFile(file) || '' } catch {}
       if (!path) return ''
       const tag = mediaKindOf(file)
-      return `<${tag} src="${mediaSrcFor(path, docPath).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" controls></${tag}>`
+      return `<${tag} src="${mediaSrcFor(path, getDocPath()).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" controls></${tag}>`
     }).filter(Boolean)
     if (!tags.length) return false
     const markdown = tags.join('\n\n')
@@ -315,20 +319,54 @@ export function mountEditorContentBindings({
     setTimeout(() => button.classList.remove('hm-copied'), 1100)
   }
 
-  const onMermaidClick = (event) => {
-    const svg = event.target.closest?.('.milkdown-code-block .preview svg')
-    if (!svg || !view.dom.contains(svg)) return
-    const clone = svg.cloneNode(true)
-    const viewBox = svg.viewBox?.baseVal
-    const rendered = svg.getBoundingClientRect()
-    const width = viewBox?.width || svg.width?.baseVal?.value || rendered.width
-    const height = viewBox?.height || svg.height?.baseVal?.value || rendered.height
+  const svgZoom = (clone, size) => {
+    const { width, height } = size
     clone.removeAttribute('width')
     clone.removeAttribute('height')
     clone.style.cssText = ''
     if (width > 0) clone.setAttribute('width', String(width))
     if (height > 0) clone.setAttribute('height', String(height))
-    setZoom({ type: 'svg', html: clone.outerHTML, width, height })
+    return { type: 'svg', html: clone.outerHTML, width, height }
+  }
+  const drawnZoom = (svg) => {
+    const viewBox = svg.viewBox?.baseVal
+    const rendered = svg.getBoundingClientRect()
+    return svgZoom(svg.cloneNode(true), {
+      width: viewBox?.width || svg.width?.baseVal?.value || rendered.width,
+      height: viewBox?.height || svg.height?.baseVal?.value || rendered.height
+    })
+  }
+  // The lightbox is a white box: a Mermaid diagram opens in Mermaid's own
+  // colours drawn for white (the export rendering), not the copy drawn for
+  // the page — a diagram drawn for a dark theme had light text on the white
+  // box (user report 2026-12-01). The source is the code_block node
+  // (CodeMirror's DOM holds only the visible lines).
+  let mermaidZoomSeq = 0
+  const onMermaidClick = (event) => {
+    const svg = event.target.closest?.('.milkdown-code-block .preview svg')
+    if (!svg || !view.dom.contains(svg)) return
+    const diagram = svg.closest('svg[id^="hm-mermaid-"]')
+    const source = diagram ? readMermaidCodeSource(diagram, view) : ''
+    const seq = ++mermaidZoomSeq
+    if (!source.trim()) {
+      setZoom(drawnZoom(svg))
+      return
+    }
+    const stale = () => seq !== mermaidZoomSeq || isDestroyed?.() || !diagram.isConnected
+    renderMermaidForExport(source).then((svgText) => {
+      if (stale()) return
+      const holder = document.createElement('template')
+      holder.innerHTML = svgText || ''
+      const original = holder.content.querySelector('svg')
+      const box = String(original?.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number)
+      if (!original || box.length !== 4 || !(box[2] > 0) || !(box[3] > 0)) {
+        setZoom(drawnZoom(diagram))
+        return
+      }
+      setZoom(svgZoom(original, { width: box[2], height: box[3] }))
+    }, () => {
+      if (!stale()) setZoom(drawnZoom(diagram))
+    })
   }
 
   view.dom.addEventListener('mousedown', onLinkPress, true)
@@ -349,13 +387,21 @@ export function mountEditorContentBindings({
       } catch {
         return null
       }
-    }, prepareRawMarkdownPaste, markUserEdit, { getDocPath: () => docPath, isDestroyed })
+    }, prepareRawMarkdownPaste, markUserEdit, {
+      getDocPath,
+      // Where images pasted from another folder are copied (lib/image-folder.js).
+      getImageFolder: () => {
+        const first = view.state.doc.firstChild
+        return imageFolderFor({ yaml: first?.type.name === 'frontmatter' ? first.attrs.value || '' : '' })
+      },
+      isDestroyed
+    })
   )
   // Copies name their document, so a paste into another folder can bring the
   // images along (editor-pasted-images.js). Bubble phase: after ProseMirror's
   // own cut / copy handler and after fillClipboard.
   const onCopySource = (event) => {
-    if (!view.dom.__hmPlainCopy) markClipboardSource(event, docPath)
+    if (!view.dom.__hmPlainCopy) markClipboardSource(event, getDocPath())
   }
   view.dom.addEventListener('copy', onCopySource)
   view.dom.addEventListener('cut', onCopySource)
@@ -379,17 +425,19 @@ export function mountEditorContentBindings({
   cleanups.push(() => view.dom.removeEventListener('paste', onPasteImage, true))
   cleanups.push(() => view.dom.removeEventListener('drop', onDropImage, true))
 
-  const baseDir = dirOf(docPath)
-  if (!baseDir) return
+  // Read per image: an untitled document saved for the first time keeps this
+  // editor, and the relative images inserted after that resolve against it.
   // Also <video>/<audio>/<source> (and a video's poster) from raw-HTML embeds.
   const fixImage = (image) => {
     if (image.dataset.hmResolved) return
+    const baseDir = dirOf(getDocPath())
     // Mark only once something was resolved: an <img> whose src is still a
     // data:/blob: URL may later be switched to a relative path.
     for (const attr of image.tagName === 'VIDEO' ? ['src', 'poster'] : ['src']) {
       const raw = image.getAttribute(attr) || ''
       const winAbsolute = image.tagName !== 'IMG' && /^[a-zA-Z]:[\\/]/.test(raw)
       if (!winAbsolute && !isRelativePath(raw)) continue
+      if (!winAbsolute && !baseDir) continue
       image.dataset.hmResolved = '1'
       const fileUrl = winAbsolute ? resolveToFileUrl(raw, '') : resolveToFileUrl(baseDir, raw)
       // Phones: a file URL is not loadable in the web view (capacitor-api.js).

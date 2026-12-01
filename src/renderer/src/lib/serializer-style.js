@@ -23,6 +23,7 @@
 //      dominant authored spelling.
 
 import { defaultHandlers } from 'mdast-util-to-markdown'
+import { escapeLoneOpenBracketLine, latexDelimitersEnabled, LATEX_BLOCK_CLOSE_LINE, LATEX_BLOCK_OPEN_LINE } from './latex-delimiters.js'
 
 const defaultHardBreak = defaultHandlers.break
 const BULLETS = ['-', '*', '+']
@@ -76,7 +77,7 @@ export const detectMarkdownListStyle = (markdown) => {
   // Lines of fenced code and $$ math are content: a LaTeX `\\` there is not
   // a hard break.
   const syntaxLines = []
-  mapSyntaxLines(String(markdown || ''), (line) => { syntaxLines.push(line); return line })
+  mapSyntaxLines(String(markdown || ''), (line) => { syntaxLines.push(line); return line }, { latexBlocks: latexDelimitersEnabled() })
   const fenceStripped = syntaxLines.join('\n') + '\n'
   const twoSpaceBreaks = (fenceStripped.match(/[ \t][ \t]\r?\n/g) || []).length
   const backslashBreaks = (fenceStripped.match(/(?<!\\)(?:\\\\)*\\\r?\n/g) || []).length
@@ -237,10 +238,11 @@ export const serializerStyleStringifyOptions = {
 // serialization (the sync check then refused it: 富文本与源码不一致).
 // A `$$` line that is not closed keeps the rest literal (no rewrite: still
 // valid Markdown, only the authored break spelling is not applied).
+// `latexBlocks`: `\[` … `\]` blocks are math too (LaTeX delimiters on, #124).
 const FENCE_LINE = /^\s{0,3}(`{3,}|~{3,})/
-function mapSyntaxLines(markdown, map) {
+function mapSyntaxLines(markdown, map, { latexBlocks = false } = {}) {
   const parts = String(markdown).split(/(\r?\n)/)
-  let open = null // { kind: 'fence', char, size } | { kind: 'math' }
+  let open = null // { kind: 'fence', char, size } | { kind: 'math' } | { kind: 'latex' }
   for (let index = 0; index < parts.length; index += 2) {
     const line = parts[index]
     const fence = line.match(FENCE_LINE)
@@ -252,11 +254,20 @@ function mapSyntaxLines(markdown, map) {
       if (/\$\$\s*$/.test(line)) open = null
       continue
     }
+    if (open?.kind === 'latex') {
+      if (LATEX_BLOCK_CLOSE_LINE.test(line.replace(/^(?:[ \t]*>)*/, ''))) open = null
+      continue
+    }
     if (fence) {
       open = { kind: 'fence', char: fence[1][0], size: fence[1].length }
       continue
     }
     const trimmed = line.trim()
+    if (latexBlocks && trimmed.startsWith('\\[')) {
+      // `\[ x \]` on one line opens and closes.
+      if (LATEX_BLOCK_OPEN_LINE.test(trimmed)) { open = { kind: 'latex' }; continue }
+      if (/^\\\[.*\S.*\\\][ \t]*$/.test(trimmed)) continue
+    }
     if (trimmed.startsWith('$$')) {
       // `$$ x $$` on one line opens and closes.
       if (!(trimmed.length > 4 && trimmed.endsWith('$$'))) open = { kind: 'math' }
@@ -284,7 +295,12 @@ export const applySerializerStyleToRemark = (remark, styleHolder) => {
     const previous = activeStyle
     activeStyle = styleHolder.style
     try {
-      return originalStringify(tree, ...rest)
+      const output = originalStringify(tree, ...rest)
+      // LaTeX delimiters on (#124): a `[` alone on its line is written
+      // `&#91;` — `\[` would open a math block (latex-delimiters.js).
+      return latexDelimitersEnabled() && typeof output === 'string' && output.includes('\\[')
+        ? mapSyntaxLines(output, escapeLoneOpenBracketLine)
+        : output
     } finally {
       activeStyle = previous
     }

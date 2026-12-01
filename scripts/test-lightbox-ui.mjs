@@ -55,6 +55,11 @@ async function main() {
   }
   if (!mermaidPoint) throw new Error('Mermaid preview did not render')
   await clickPoint(send, mermaidPoint)
+  // The lightbox draws the diagram in Mermaid's own colours first (async).
+  for (let i = 0; i < 50; i++) {
+    if (await evaluate(`Boolean(document.querySelector('.hm-lightbox-svg svg'))`)) break
+    await sleep(100)
+  }
   await sleep(300)
 
   const mermaid = await evaluate(`(() => {

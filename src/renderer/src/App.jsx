@@ -47,6 +47,7 @@ import { useDrawerSwipe } from './hooks/useDrawerSwipe.js'
 import { useMobileBarsAutoHide } from './hooks/useMobileBarsAutoHide.js'
 import { useImmersiveMode } from './hooks/useImmersiveMode.js'
 import { useReadingMode } from './hooks/useReadingMode.js'
+import { useAlwaysOnTop } from './hooks/useAlwaysOnTop.js'
 import { useSourceModeSwitch } from './hooks/useSourceModeSwitch.js'
 import { useDocPositions } from './hooks/useDocPositions.js'
 import { useSplitSourceRichSync } from './hooks/useSplitSourceRichSync.js'
@@ -1002,6 +1003,12 @@ export default function App() {
     // Touch screens have no hover edge.
     revealEdges: !isMobile
   })
+  // 窗口置顶 of this window (main or secondary, each its own; desktop only).
+  const { alwaysOnTop, toggleAlwaysOnTop, supported: alwaysOnTopSupported } = useAlwaysOnTop({
+    enabled: !isMobile,
+    effectiveKeybindings,
+    platform: window.api.platform
+  })
   useEffect(() => {
     if (isSecondary) return
     window.api.setMenuKeybindings?.(buildElectronAcceleratorPayload(effectiveKeybindings))
@@ -1032,6 +1039,7 @@ export default function App() {
     setPaletteOpen,
     toggleImmersive,
     toggleReadingMode: isMobile ? undefined : toggleReadingMode,
+    toggleAlwaysOnTop: isMobile ? undefined : toggleAlwaysOnTop,
     isReadOnly: () => readOnlyRef.current,
     onReadOnlyBlocked: () => {
       if (isMobile) fireToast(t('mobile.readOnlyBlocked'))
@@ -1531,6 +1539,8 @@ export default function App() {
         // Phones: no full-screen button — scrolling down is full screen.
         onToggleImmersive={isMobile || home || !activeTab || activeTab.kind === 'settings' ? undefined : toggleImmersive}
         docActive={!home && !!activeTab && activeTab.kind !== 'settings'}
+        alwaysOnTop={alwaysOnTop}
+        onToggleAlwaysOnTop={isMobile || !alwaysOnTopSupported ? undefined : toggleAlwaysOnTop}
         isSecondary={isSecondary}
         onBuildTransfer={tabTransferSupported ? buildTabPayload : undefined}
         onTransferred={tabTransferSupported ? removeTransferredTab : undefined}

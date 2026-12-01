@@ -6,6 +6,7 @@
 // through the normal paste path (a re-dispatched paste event).
 import { SOURCE_DOC_MIME, collectRelativeImageRefs, readSourceDocPath, rewriteImageRefs, sameDocumentFolder } from '../lib/pasted-image-refs.js'
 import { dirOf, isRelativePath, resolveToFileUrl } from './editor-images.js'
+import { imageFolderFor } from '../lib/image-folder.js'
 
 const ABSOLUTE_PATH_RE = /^(?:[a-zA-Z]:[\\/]|\/)/
 
@@ -31,7 +32,8 @@ const htmlImageUrls = (html) => {
 }
 
 // null when nothing has to change (same folder, no relative image, no API).
-export function planPastedImages(clipboardData, targetDocPath) {
+// `folder`: the target's image folder (lib/image-folder.js) for the copies.
+export function planPastedImages(clipboardData, targetDocPath, folder) {
   if (!window.api?.importPastedImages || !clipboardData) return null
   const sourceDocPath = readSourceDocPath(clipboardData)
   if (!sourceDocPath || !ABSOLUTE_PATH_RE.test(sourceDocPath)) return null
@@ -47,7 +49,7 @@ export function planPastedImages(clipboardData, targetDocPath) {
   if (!urls.size) return null
   const types = [...(clipboardData.types || [])].filter((t) => t !== 'Files' && t !== SOURCE_DOC_MIME)
   const other = Object.fromEntries(types.map((t) => [t, clipboardData.getData(t)]))
-  return { sourceDocPath, targetDocPath: targetDocPath || null, texts, refs, urls: [...urls], other }
+  return { sourceDocPath, targetDocPath: targetDocPath || null, folder, texts, refs, urls: [...urls], other }
 }
 
 // The rendered copy shows each image by its file:// URL in the source folder
@@ -74,7 +76,7 @@ function rewriteHtml(html, mapping, sourceDir) {
 export async function resolvePastedImages(plan) {
   let mapping = {}
   try {
-    const res = await window.api.importPastedImages(plan.sourceDocPath, plan.targetDocPath, plan.urls)
+    const res = await window.api.importPastedImages(plan.sourceDocPath, plan.targetDocPath, plan.urls, plan.folder)
     mapping = res?.results || {}
   } catch {}
   const data = new DataTransfer()
@@ -106,7 +108,7 @@ export function copySourceSelection(event, docPath, cut = false) {
 // paste was aimed (execCommand keeps the textarea's undo and fires input).
 export function pasteSourceWithImages(event, docPath) {
   const ta = event.currentTarget
-  const plan = planPastedImages(event.clipboardData, docPath)
+  const plan = ta && planPastedImages(event.clipboardData, docPath, imageFolderFor({ markdown: ta.value }))
   if (!plan || !plan.refs.plain.length || !ta) return
   event.preventDefault()
   const value = ta.value

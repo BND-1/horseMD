@@ -3,6 +3,8 @@
 // the image-host upload command. Kept small and self-contained so the Settings
 // modal and App can share one source of truth.
 
+import { IMAGE_SAVE_MODES } from './lib/image-folder.js'
+
 export const SETTINGS_KEY = 'horsemd.settings.v1'
 
 // Page-width slider bounds (px). 'full' (a preset, not a slider value) fills the
@@ -195,6 +197,14 @@ export const DEFAULT_SETTINGS = {
   // the image file path is appended as an argument and the command prints the
   // resulting URL to stdout.
   imageUploadCommand: '',
+  // Where pasted / dropped / inserted images and attached files are copied
+  // (Typora: Preferences › Image › When Insert…; lib/image-folder.js):
+  // 'assets' (./assets, default), 'filename-assets' (./${filename}.assets),
+  // 'same' (the document's folder) or 'custom' (imageSaveFolder: relative to
+  // the document, or absolute; `${filename}` allowed). A document's own
+  // `typora-copy-images-to` front matter wins.
+  imageSaveMode: 'assets',
+  imageSaveFolder: '',
   // English spell-check (red wavy underline) in the rich editor. Default OFF
   // (cleaner for Chinese-first writing). Editor.jsx applies it as the `spellcheck`
   // attribute on the Crepe `.ProseMirror` contenteditable; other surfaces (the
@@ -205,6 +215,9 @@ export const DEFAULT_SETTINGS = {
   // Read when an editor is created (applies to documents opened afterwards).
   markdownSubscript: false,
   markdownSuperscript: false,
+  // LaTeX math delimiters `\( x \)` / `\[ … \]` (#124; Typora 1.11, off by
+  // default there too: with it on, an escaped `\(` is no longer a bracket).
+  markdownLatexDelimiters: false,
   // Last-chosen PDF export density preset (comfort/standard/compact). Persisted
   // so the user's "compact format" choice survives across exports.
   lastPdfDensityPreset: 'standard',
@@ -346,9 +359,12 @@ export function loadSettings() {
       ),
       imageUploadCommand:
         typeof raw.imageUploadCommand === 'string' ? raw.imageUploadCommand : '',
+      imageSaveMode: IMAGE_SAVE_MODES.includes(raw.imageSaveMode) ? raw.imageSaveMode : 'assets',
+      imageSaveFolder: typeof raw.imageSaveFolder === 'string' ? raw.imageSaveFolder : '',
       spellcheck: raw.spellcheck === true,
       markdownSubscript: raw.markdownSubscript === true,
       markdownSuperscript: raw.markdownSuperscript === true,
+      markdownLatexDelimiters: raw.markdownLatexDelimiters === true,
       inlineMathDeleteMode: raw.inlineMathDeleteMode === 'fast' ? 'fast' : 'protect',
       selectionToolbar: selectionToolbarFor(raw),
       selectionToolbarSize: SELECTION_TOOLBAR_SIZES.includes(raw.selectionToolbarSize) ? raw.selectionToolbarSize : 'medium',

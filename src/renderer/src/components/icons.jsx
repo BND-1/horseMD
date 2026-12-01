@@ -64,7 +64,8 @@ const paths = {
   refresh: 'M20 11a8.1 8.1 0 0 0-15.5-2M4 5v4h4 M4 13a8.1 8.1 0 0 0 15.5 2M20 19v-4h-4',
   upload: 'M12 19V5 M7 10l5-5 5 5 M5 19v2h14v-2',
   download: 'M12 5v14 M7 14l5 5 5-5 M5 19v2h14v-2',
-  pin: 'M12 17v5 M9 3h6l-1 6 4 4H6l4-4z',
+  // Lucide's pin (ISC): the same line weight as the other top-bar icons.
+  pin: 'M12 17v5 M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z',
   history: 'M3 12a9 9 0 1 0 2.6-6.4L3 8 M3 3v5h5 M12 7v5l3 2',
   trash: 'M4 7h16 M10 11v6 M14 11v6 M9 7V4h6v3 M6 7l1 14h10l1-14',
   list: 'M9 6h12 M9 12h12 M9 18h12 M4 6h.01 M4 12h.01 M4 18h.01',

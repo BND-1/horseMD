@@ -24,6 +24,7 @@ import { createAngleAutolinkInputPlugin, remarkUnwrapNonAsciiAutolinks } from '.
 import { remarkPreserveLiteralTripleBacktickTextBlocks } from './editor-literal-backticks.js'
 import { createMermaidPreviewRenderer, createMermaidSplitPlugin } from './editor-mermaid.js'
 import { remarkMathBlockWithPosition, remarkSingleLineDisplayMath } from '../lib/remark-math-block-position.js'
+import { remarkLatexDelimiters } from '../lib/latex-delimiters.js'
 import { isSvgCodeLanguage, requestSvgCodeBlockScan, svgCodePreviewHtml } from './editor-svg-codeblock.js'
 import {
   tableBreakKeymap,
@@ -372,6 +373,9 @@ export function createConfiguredCrepe({
       // Before Milkdown's remark-image-block (registered later and appended):
       // the same conversion, but the image block keeps its source position.
       { plugin: remarkImageBlockWithPosition, options: undefined },
+      // `\( x \)` / `\[ … \]` math when Settings › Markdown 语法 › LaTeX
+      // 公式写法 is on (#124); remark-math builds the nodes. Off: no effect.
+      { plugin: remarkLatexDelimiters, options: undefined },
       // A line that is exactly `$$…$$` is a math block, positioned.
       { plugin: remarkSingleLineDisplayMath, options: undefined },
       // Same for `$$` math blocks (Crepe's remarkMathBlock drops the position).

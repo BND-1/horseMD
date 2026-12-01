@@ -18,6 +18,7 @@ import { normalizeDisplayMath } from './editor-math.js'
 import { hasStructuredWebHtml, normalizeWebPasteHtml } from './editor-web-paste.js'
 import { pasteIntoTableCell } from './editor-table-paste.js'
 import { svgCodeImage } from './editor-html.js'
+import { latexDelimitersEnabled } from '../lib/latex-delimiters.js'
 
 const lf = (text) => String(text).replace(/\r\n?/g, '\n')
 
@@ -28,6 +29,9 @@ function looksLikeMarkdown(text) {
   if (/^\|.*\|.*\n/m.test(text)) return true
   if (/^([-*+]\s|\d+\.\s)/m.test(text)) return true
   if (/\$\$/.test(text)) return true
+  // A `\[` math block (LaTeX delimiters on, #124: AI answers); one line by
+  // line would be literal text. Inline `\( \)` is kept by either path.
+  if (latexDelimitersEnabled() && /^[ \t]*\\\[/m.test(text)) return true
   if (/^(\*\*\*|---)\s*$/m.test(text)) return true // hr / front-matter fence
   return false
 }
@@ -150,7 +154,7 @@ function rawMarkdownCoversStructuredHtml(text, html) {
 }
 
 // Attach a capture-phase paste listener on the editor DOM. Returns a cleanup fn.
-export function attachMdPasteHandler(view, parse, prepareRawMarkdownPaste, markUserEdit, { getDocPath, isDestroyed } = {}) {
+export function attachMdPasteHandler(view, parse, prepareRawMarkdownPaste, markUserEdit, { getDocPath, getImageFolder, isDestroyed } = {}) {
   const onPaste = (event) => {
     // Relative images copied from a document in another folder: let main make
     // them valid here first, then paste the rewritten clipboard
@@ -158,7 +162,7 @@ export function attachMdPasteHandler(view, parse, prepareRawMarkdownPaste, markU
     if (getDocPath && !event.__hmPastedImagesResolved && view.editable &&
       !event.target.closest?.('.milkdown-code-block') &&
       view.state.selection.$from.parent.type.name !== 'code_block') {
-      const plan = planPastedImages(event.clipboardData, getDocPath())
+      const plan = planPastedImages(event.clipboardData, getDocPath(), getImageFolder?.())
       if (plan) {
         event.preventDefault()
         event.stopImmediatePropagation()

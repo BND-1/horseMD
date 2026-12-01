@@ -281,12 +281,36 @@ const standalone = [
     script: 'scripts/test-copy-images-between-docs-ui.mjs'
   },
   {
+    name: 'Image folder: ${filename} / ~ expansion, relative links, settings, typora-copy-images-to (pure)',
+    script: 'scripts/test-image-folder.mjs'
+  },
+  {
+    name: 'Where inserted images go (Typora When Insert…): ./assets, ./${filename}.assets, ./, custom, front matter, untitled first save, drop names',
+    script: 'scripts/test-image-save-location-ui.mjs'
+  },
+  {
+    name: 'Image context menu (Typora): copy image / path / open location / default app / save as; local, missing, web, inline svg; reading mode',
+    script: 'scripts/test-image-context-menu-ui.mjs'
+  },
+  {
     name: 'Multi-window: move / drag a tab into a new window or another window, OS open routing, close and quit confirms, restore',
     script: 'scripts/test-multi-window-ui.mjs'
   },
   {
     name: 'Settings in their own window: appearance, live sliders, CSS, theme and hovered font reach the document; sync across windows; Esc / Close Tab; off = tab',
     script: 'scripts/test-settings-window-ui.mjs'
+  },
+  {
+    name: '窗口置顶 (Always on Top) per window: palette / tab menu / top-bar pin (faint off, pressed on) / View menu / user shortcut, secondary on its own, settings window floats with a pinned window',
+    script: 'scripts/test-always-on-top-ui.mjs'
+  },
+  {
+    name: 'Mermaid colours follow the theme (pure): contrast, readable ink, light / dark look, sections / charts, Typora --mermaid-theme, own-theme diagrams',
+    script: 'scripts/test-mermaid-palette.mjs'
+  },
+  {
+    name: 'Mermaid in every theme: 22 diagram types × 6 built-in + 2 custom themes redraw on a switch; labels 4.5:1, connectors / arrowheads 3:1, none outside its diagram',
+    script: 'scripts/test-mermaid-theme-contrast-ui.mjs'
   },
   {
     name: 'Window position / size memory rules (missing monitor, oversized, minimized, full screen)',
@@ -596,6 +620,14 @@ const standalone = [
   {
     name: 'Table math pipes: parse / write round trip (pure)',
     script: 'scripts/test-table-math-pipes.mjs'
+  },
+  {
+    name: 'LaTeX delimiters \\( \\) / \\[ \\]: off = unchanged on the spec corpus; on = math nodes (pure)',
+    script: 'scripts/test-latex-delimiters.mjs'
+  },
+  {
+    name: 'LaTeX delimiters: turned on live, edits keep \\( \\) / \\[ \\] byte for byte, reopen, off again',
+    script: 'scripts/test-latex-delimiters-ui.mjs'
   },
   {
     name: 'Pinch zoom: a trackpad pinch magnifies the page (Typora), back to 1x',

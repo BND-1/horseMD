@@ -32,7 +32,8 @@ const tableState = (app) => app.evaluate(`(() => {
     cells: rows.map((row) => row.querySelectorAll('th,td').length),
     maths: rows.map((row) => [...row.querySelectorAll('[data-type="math_inline"]')].map((m) => m.dataset.value)),
     errors: (${editor})?.querySelectorAll('.katex-error').length ?? -1,
-    toasts: [...document.querySelectorAll('[class*="toast"]')].filter((n) => n.offsetParent).map((n) => n.textContent || '').join(' | ')
+    // The update prompt (a packaged install on Windows) quotes release notes.
+    toasts: [...document.querySelectorAll('[class*="toast"]')].filter((n) => n.offsetParent && !n.closest('.update-toast')).map((n) => n.textContent || '').join(' | ')
   }
 })()`)
 const open = async (profile) => {

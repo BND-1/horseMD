@@ -93,7 +93,7 @@ src/renderer/src/
   components/SaveFab.jsx       floating Save button (shown only while the active tab is dirty)
   components/SettingsView.jsx  full-tab Settings page (typography + live preview · spell-check · theme · language · image host · about)
   components/ui/{Toggle,AdjustGroup}.jsx  shared switch + segmented/slider adjuster (reused by SettingsView + LayoutControl)
-  components/{Welcome,WindowControls,UpdateToast,RenameModal,ImageHostButton}.jsx  leaf views split out of App
+  components/{Welcome,WindowControls,UpdateToast,RenameModal}.jsx  leaf views split out of App
   components/editor-crepe-setup.js     Crepe featureConfigs + Milkdown ctx + remark/prose plugins + HTML/frontmatter node views + Mermaid/LaTeX/code-block/review/highlight/table-break wiring; neutralizes Crepe's built-in slash + wires the self-built one
   components/editor-slash-menu.js      Feishu-style slash menu: raw ProseMirror plugin (prosePluginsCtx) + SlashProvider; keyword filtering + keyboard nav (see "Slash menu" convention)
   components/editor-dom-bindings.js    ProseMirror DOM behavior: shortcuts, context menu, selection sync, rich-copy, image paste/drop + relative-path resolve, lightbox trigger, caption focus, code-block copy feedback, selection-toolbar scan, slash-menu bounds
@@ -383,6 +383,31 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   written for the tab keep it (`HORSEMD_TEST_SETTINGS_TAB`, set by
   `launchBuiltElectron` unless `settingsWindow: true`). Locked by
   `test:settings-window-ui`.
+- **Always on top (窗口置顶, 2026-11-30; user request: no new permanent
+  top-bar button, but it should read as "pinned"; Typora View › Always on
+  Top, Obsidian "Toggle window always on top")**: per document window
+  (main / secondary), `main/always-on-top.js` (IPC `window:setAlwaysOnTop` /
+  `window:isAlwaysOnTop`, push `window:alwaysOnTop`; macOS level
+  'floating'). The window's `always-on-top-changed` event is the truth (set
+  also reads back, deduplicated). Entry points: tab context menu 窗口置顶 /
+  取消窗口置顶 (every window, also a single torn-off tab), command
+  `window.alwaysOnTop` (palette; no default shortcut — a user binding is a
+  renderer capture listener, `hooks/useAlwaysOnTop.js`, like
+  `view.immersive`), View › Keep Window on Top (checkbox following the
+  focused window; disabled for the settings window), and a pin button
+  left-most in the top bar's right group (`data-always-on-top-button`
+  on/off; user feedback 2026-12-01: the tab menu alone was too hidden, but
+  it should stay barely there): off = a tilted outline pin at 0.4 opacity
+  (0.7 while the pointer is over the top bar, 1 on its own hover), on =
+  upright and filled at full strength, same colour as its neighbours (the
+  first version showed only while pinned, in the accent colour, and did not
+  match the other icons). Hidden windows run no CSS transitions: tests read
+  the end state with `transition: none`. Not persisted (PowerToys / Obsidian), except a window torn /
+  moved out of a pinned one opens pinned (it lands over its source). The
+  settings window floats (macOS one level higher) while any document window
+  is pinned, so it never opens behind one; it cannot pin itself. Traced
+  (kind `window`, step `always-on-top`). Linux Wayland: Electron cannot.
+  Locked by `test:always-on-top-ui`, `test:keybindings` (palette count).
 - **Window position memory** (`main/window-state.js`, pure
   `window-state-core.js`; Windows 10 report 2026-11-22 — the main window was
   never remembered, on any OS: every start was 1280×820 centred): the main
@@ -444,6 +469,41 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   use a custom widget decoration for this — `previewToggleText` must be set on the
   **feature** config (`featureConfigs[CrepeFeature.CodeMirror]`), not
   `codeBlockConfig`, because the feature reads it to build the toggle button.
+  Colours follow the theme (user report 2026-12-01: a sequence diagram was
+  nearly invisible on a dark theme; Obsidian's forum has years of the same):
+  the old code chose Mermaid's 'dark' / 'default' by `body.dark` once per
+  render and never redrew, and a diagram rendered before the theme applied
+  stayed light. Now `lib/mermaid-palette.js` (pure) turns the colours on
+  screen (the first opaque background behind the visible editor content,
+  its text colour, `--accent`) into Mermaid's `base` theme + variables
+  (darkMode by luminance; Gantt / pie / architecture / quadrant hard-codes
+  replaced; categorical colours for pie / mind map / timeline / xychart;
+  `packet` and `xyChart` objects are replaced WHOLE by Mermaid, so every
+  key); a custom theme's `--mermaid-theme` / `--mermaid-font-family` are
+  kept (Typora); a diagram with its own `%%{init theme}%%` / front matter
+  theme renders with plain defaults. After each render
+  (`editor-mermaid-contrast.js`, in an off-screen host — opacity 0, never
+  visibility hidden) every label reaches 4.5:1 on what most of it sits on
+  (its HTML box, else the last filled shape painted before it, via
+  `isPointInFill` — Chromium takes an SVGPoint only, a DOMPoint throws —
+  else the page), connectors / arrowheads 3:1 on the page (grid / tick
+  excepted), `multiply` blending off on dark pages (sankey); only label /
+  line colours change, never a diagram's own fills. Cache key = look; SVGs
+  carry `data-hm-mermaid-look`; a MutationObserver on body class + head
+  redraws every diagram drawn for another look, and a live render uses the
+  look current when its queue turn comes. Milkdown's preview panel
+  sanitizes with DOMPurify, which drops `dominant-baseline` (the only
+  attribute of Mermaid 11's output it drops): quadrant / xychart text was
+  misplaced on first open only — the value in effect is written inline.
+  Exports keep Mermaid's 'default' on white (+ the contrast pass), and so
+  does the lightbox (user report 2026-12-01: it is a white box and showed a
+  clone of the copy drawn for a dark page — light text on white; the click
+  renders the code_block's source with `renderMermaidForExport`, cached,
+  ≤ 200 ms the first time; a non-Mermaid preview svg is still cloned). Locked
+  by `test:mermaid-palette`, `test:mermaid-theme-contrast-ui` (22 diagram
+  types × 6 built-in + 2 custom themes, plus every diagram's lightbox on
+  the dark theme; backdrop by `document.elementsFromPoint`;
+  `SHOTS=<dir>`, `HM_MERMAID_LOOKS=`).
 - **Code-block eager mount** (`editor-codeblock-eager.js`, #25 root-fix): Milkdown's
   `CodeMirrorBlock` node view lazy-mounts its CodeMirror editor via an
   IntersectionObserver(200px) + 5s teardown — a plain placeholder while off-screen,
@@ -771,7 +831,8 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `<img src>`, found with mdast positions) waits for main
   (`image:importPasted`, `main/pasted-images.js`): a file inside the
   target's folder → a relative path to it; else a copy in the target's
-  `./assets` (same name, `-1`… on a clash, an identical file is reused) —
+  image folder (see Image folder; `./assets` by default; same name, `-1`…
+  on a clash, an identical file is reused) —
   the rule for any image inserted from a local file, and it keeps a synced
   folder self-contained; an unsaved target → the paste folder (moved into
   ./assets on first save). Image extensions only (the clipboard can be
@@ -781,6 +842,49 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   synchronous. Not handled: links / attachments, an image host upload.
   Locked by `test:pasted-images`, `test:copy-images-between-docs-ui` (real
   system clipboard).
+- **Image folder** (Typora: Preferences › Image › When Insert…; user request
+  2026-11-30 from a Typora user, #119): Settings › 文件与图片 › 插入图片时 =
+  `settings.imageSaveMode` ∈ `assets` (default, `./assets`) /
+  `filename-assets` (`./${filename}.assets`) / `same` (`./`) / `custom`
+  (`imageSaveFolder`: relative to the document or absolute, `${filename}` =
+  the document name without its extension, `~`; empty = ./assets). A
+  document's front matter `typora-copy-images-to` wins (`upload` / `ipic`
+  are ignored: the image-host command decides uploads). The renderer
+  (`lib/image-folder.js`, prefs set live by useSharedPrefs like the LaTeX
+  flag) sends the folder AS WRITTEN with every `image:save`,
+  `image:inlineForSave`, `image:importPasted` and `attachment:save`
+  (attachments follow images, Obsidian); main (`main/image-folder.js`)
+  expands and resolves it and returns the link relative to the document
+  with `/` (a file:// URL when there is none: another Windows drive);
+  inlineForSave writes it as raw text, so a path with a blank is `<…>`. The
+  editor reads its document path live (`docPathRef` → persister,
+  `getDocPath` in the DOM bindings): an untitled document saved without
+  images keeps its editor, and its next image used to be parked in the paste
+  folder and a relative src had no folder to resolve against. Dropped files
+  keep their names (forEach passed the index as `fromClipboard`). Phones
+  keep data: URLs (no setting). Locked by `test:image-folder`,
+  `test:image-save-location-ui`.
+- **Image context menu** (`editor-image-menu.js` + `main/image-actions.js`;
+  user request 2026-12-01, a Typora user: "right-click an image to jump to
+  where it is stored"): a right-click on an editor `<img>` (image block,
+  inline image, raw `<img>`, inline SVG; not the caption / resize handle /
+  toolbar) puts an image group at the top of the editor context menu:
+  复制图片 (`image:copyAt` → `webContents.copyImageAt` at a visible point
+  of the image after the menu is gone — Chromium's own Copy image: any
+  loaded image, remote and SVG included, full size; disabled until it
+  loaded), 复制图片路径 / 复制图片链接 (native path from the file: URL /
+  the URL), 打开图片位置 (Typora's Open Image Location;
+  `shell.showItemInFolder`, local only, a missing file toasts), 用默认应用
+  打开 / 在浏览器中打开 (`openFileUrl` / `openExternal`), 图片另存为…
+  (Typora's Save Resources As…: save dialog in Downloads — then the last
+  folder — with the image's own name, `image.svg` for an inline SVG; copy /
+  `net.fetch` download / data: decode). Nothing changes the document, so
+  the group shows in reading mode too (the `copyOnly` menu). Desktop only
+  (phones have no context menu). Not done yet (Typora has them): Move /
+  Copy Image to… with the path rewritten, Upload Image, Delete Image (with
+  the file), Zoom Image. Locked by `test:image-context-menu-ui` (real
+  right-clicks, the system clipboard read in main, dialog / shell stubbed
+  through the inspector).
 - **Image size** (`editor-image-markdown.js`; Air 2026-11-29): Crepe's
   resize handle keeps the ratio in the Markdown alt and the caption in the
   title (`![0.79](u "说明")`); an unresized image keeps its real alt (#84).
@@ -1395,6 +1499,25 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   writes `<sub>…</sub>`, which reads back as the subscript mark. Marks always exist; parseDOM
   (own `.hm-sub/.hm-sup` copies) and input rules only when on; `^`/`~` added
   to stringify `unsafe` when on. Locked by `test:subsup-ui`.
+- **LaTeX delimiters** (`lib/latex-delimiters.js`, #124, Typora 1.11):
+  `\( x \)` inline and `\[ … \]` block math behind
+  `settings.markdownLatexDelimiters` (default OFF: `\(` is an escaped
+  bracket in CommonMark), read live (a module flag set in `useSharedPrefs`;
+  the editor re-parses open documents like sub/sup). micromark constructs on
+  `\` that emit remark-math's own tokens (`mathText` / `mathFlow`), so every
+  consumer sees ordinary `inlineMath` / `math` nodes; off, they decline at
+  once (`test:latex-delimiters` checks the 676 spec examples parse
+  identically). `\[` is a block only (its own lines, or one whole line
+  `\[ x \]`; it interrupts a paragraph like `$$`): the serializer writes
+  every literal `[` as `\[` and a `]` in link text as `\]`, so inline `\[…\]`
+  would turn link text into math; a `[` alone on its line is written `&#91;`
+  (serializer-style stringify wrapper). The reprint keeps the spelling: an
+  edited `\( \)` formula rewrites only its content (step 0a), `\[` blocks
+  patch like `$$` (`patchCodeBlock`, `fenceLeftOpen`); the list-slot parser,
+  the style scan and the chunk splitter know `\[` blocks; a plain-text
+  paste with a `\[` line takes the Markdown path. Pandoc's gfm reader has no
+  `tex_math_single_backslash`: exports keep them as text. Locked by
+  `test:latex-delimiters`, `test:latex-delimiters-ui`.
 - **Input-rule anchoring** (`lib/input-rule-guards.js`): Milkdown's underscore
   emphasis rule `/\b_(?![_\s])(.*?[^_\s])_\b/` had no `$`, so `_x_` anywhere
   before the caret (inline code `_<font>…</font>_`) fired on every keystroke,
@@ -1926,7 +2049,7 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   history version (Sketch: ⌘S = a version), and the first two times the
   toast says saving by hand is not needed (`horsemd.autosaveHint.v1`).
   Locked by `npm run test:autosave-ui`.
-- **Image host** (`ImageHostButton` + `image:upload` IPC): a Typora-style custom
+- **Image host** (Settings › 文件与图片 + `image:upload` IPC): a Typora-style custom
   command. Renderer reads the file bytes and calls main, which writes a temp file,
   runs `<command> "<file>"`, and returns the last http(s) URL it prints. Empty
   command ⇒ paste/drop isn't intercepted (no dead blob: URLs). PicGo-Core

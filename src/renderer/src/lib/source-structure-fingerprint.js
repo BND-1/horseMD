@@ -17,6 +17,7 @@ import { math } from 'micromark-extension-math'
 import { mathFromMarkdown } from 'mdast-util-math'
 import { frontmatter } from 'micromark-extension-frontmatter'
 import { frontmatterFromMarkdown } from 'mdast-util-frontmatter'
+import { latexDelimitersGeneration, latexDelimitersSyntax } from './latex-delimiters.js'
 
 const markerPattern = /^([-+*]|\d{1,9}[.)])([ \t]+)(.*)$/
 const fenceLinePattern = /^ {0,3}(`{3,}|~{3,})([^\r\n]*)$/
@@ -463,6 +464,7 @@ const slotsEquivalent = (
 const EXACT_LIMIT = 400000
 let parseOptions = null
 const exactCache = new Map()
+let exactCacheGeneration = 0
 
 const placeholderHtml = (node) => node?.type === 'html' && /^\s*<br\s*\/?>\s*$/i.test(node.value || '')
 const blankInline = (node) =>
@@ -475,11 +477,17 @@ const transparent = (node) => node?.type === 'definition' || placeholderHtml(nod
 
 function exactFingerprint(markdown) {
   const text = String(markdown || '')
+  // `\[ … \]` blocks follow the LaTeX-delimiters setting (#124; the syntax
+  // reads it live): a cached result is for one setting.
+  if (exactCacheGeneration !== latexDelimitersGeneration()) {
+    exactCache.clear()
+    exactCacheGeneration = latexDelimitersGeneration()
+  }
   const cached = exactCache.get(text)
   if (cached) return cached
   if (!parseOptions) {
     parseOptions = {
-      extensions: [gfm(), math(), frontmatter()],
+      extensions: [gfm(), math(), frontmatter(), latexDelimitersSyntax],
       mdastExtensions: [gfmFromMarkdown(), mathFromMarkdown(), frontmatterFromMarkdown()]
     }
   }

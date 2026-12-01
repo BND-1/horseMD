@@ -46,6 +46,17 @@ export default function EditorSettings({
             label={t('settings.superscript')}
           />
         </div>
+        <div className="settings-row">
+          <div className="settings-row-text">
+            <div className="settings-row-label">{t('settings.latexDelimiters')}</div>
+            <div className="settings-row-desc">{t('settings.latexDelimitersDesc')}</div>
+          </div>
+          <Toggle
+            checked={settings.markdownLatexDelimiters === true}
+            onChange={(markdownLatexDelimiters) => onUpdateSettings({ markdownLatexDelimiters })}
+            label={t('settings.latexDelimiters')}
+          />
+        </div>
       </section>
       <section className="settings-block">
         <h2 className="settings-block-title">{t('settings.editing')}</h2>

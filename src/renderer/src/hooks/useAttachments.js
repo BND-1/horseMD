@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { baseName, isHeavyDoc } from '../paths.js'
 import { fireToast } from '../ui.js'
 import { updateTextareaSourceFromDom } from '../source-text-fidelity.js'
+import { imageFolderFor } from '../lib/image-folder.js'
 
 const escapeLinkLabel = (text) =>
   String(text || 'attachment').replace(/([\[\]])/g, '\\$1')
@@ -82,7 +83,9 @@ export function useAttachments({
     if (!picked?.length) return
     const links = []
     for (const path of picked) {
-      const result = await window.api.saveAttachment(tab.path, path)
+      // Attachments go where images go (Obsidian: one attachment folder).
+      const latest = tabsRef.current.find((candidate) => candidate.id === id) || tab
+      const result = await window.api.saveAttachment(tab.path, path, imageFolderFor({ markdown: latest.content }))
       if (!result?.ok) {
         fireToast(tRef.current('attach.failed', { msg: result?.error || baseName(path) }), { sticky: true })
         return

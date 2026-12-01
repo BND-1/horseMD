@@ -12,6 +12,8 @@
 // `appending` (the onChange-suppression flag) is NOT managed here — the caller
 // owns it, so it can be read by the editor's markdownUpdated handler.
 
+import { latexDelimitersEnabled, LATEX_BLOCK_CLOSE_LINE, LATEX_BLOCK_OPEN_LINE } from '../lib/latex-delimiters.js'
+
 export const CHUNK_THRESHOLD = 120000 // above this, parse incrementally
 export const CHUNK_SIZE = 40000 // chars per chunk (first chunk renders in ~one frame)
 
@@ -27,15 +29,23 @@ export function splitMarkdown(md, target) {
   let len = 0
   let inFence = false
   let fence = null
+  // A `\[ … \]` math block (LaTeX delimiters on, #124) may hold blank lines.
+  const latex = latexDelimitersEnabled()
+  let inLatex = false
   for (const line of lines) {
     const m = line.match(/^\s*(```|~~~)/)
-    if (m) {
+    if (m && !inLatex) {
       if (!inFence) { inFence = true; fence = m[1] }
       else if (fence && line.includes(fence)) { inFence = false; fence = null }
     }
+    if (latex && !inFence) {
+      const bare = line.replace(/^(?:[ \t]*>)*/, '').replace(/\r$/, '')
+      if (!inLatex && LATEX_BLOCK_OPEN_LINE.test(bare)) inLatex = true
+      else if (inLatex && LATEX_BLOCK_CLOSE_LINE.test(bare)) inLatex = false
+    }
     cur.push(line)
     len += line.length + 1
-    if (!inFence && len >= target && /^\s*$/.test(line)) {
+    if (!inFence && !inLatex && len >= target && /^\s*$/.test(line)) {
       chunks.push(cur.join('\n'))
       cur = []
       len = 0

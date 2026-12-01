@@ -34,6 +34,7 @@ import { normalizeReviewMarkupMarkdown } from '../reviewMarkup.js'
 import { REVIEW_KINDS } from './editor-review.js'
 import { createEditorApi } from './editor-api.js'
 import { useEditorLightboxControls } from './editor-lightbox.js'
+import { imageMenuItems, runImageMenuAction } from './editor-image-menu.js'
 import { applyImageText, createConfiguredCrepe } from './editor-crepe-setup.js'
 import { mountEditorDomBindings } from './editor-dom-bindings.js'
 import { mountEditorInputTrace, traceEditorEvent } from './editor-input-trace.js'
@@ -164,6 +165,11 @@ export default function Editor({
   // onUpload callback is registered once at create but always uses the latest).
   const uploadCmdRef = useRef(imageUploadCommand)
   uploadCmdRef.current = imageUploadCommand
+  // Live document path: an untitled document saved for the first time (or
+  // saved under another name) keeps this editor; images pasted next, and
+  // relative images shown next, belong to the new path.
+  const docPathRef = useRef(docPath)
+  docPathRef.current = docPath
   // Live mirror of the spell-check pref: applied to view.dom on mount (below) and
   // re-applied by the effect when the pref changes.
   const spellcheckRef = useRef(spellcheck)
@@ -206,7 +212,7 @@ export default function Editor({
   // Settings › Markdown syntax changed: the same Markdown now parses
   // differently, so drop every cached parse and re-render the document from
   // its current source (nothing is written; the source is unchanged).
-  const syntaxKey = `${markdownSyntax?.subscript === true}|${markdownSyntax?.superscript === true}`
+  const syntaxKey = `${markdownSyntax?.subscript === true}|${markdownSyntax?.superscript === true}|${markdownSyntax?.latexDelimiters === true}`
   const syntaxKeyRef = useRef(syntaxKey)
   useEffect(() => {
     if (syntaxKeyRef.current === syntaxKey) return
@@ -380,7 +386,11 @@ export default function Editor({
     cleanups.push(() => liveEditors.delete(self))
 
     const persistImage = createImagePersister({
-      docPath,
+      getDocPath: () => docPathRef.current,
+      getFrontmatter: () => {
+        const first = viewRef.current?.state.doc.firstChild
+        return first?.type.name === 'frontmatter' ? first.attrs.value || '' : ''
+      },
       getUploadCommand: () => uploadCmdRef.current,
       getT: (key, vars) => tRef.current(key, vars),
       notify: fireToast
@@ -1691,6 +1701,7 @@ export default function Editor({
           viewRef,
           host,
           docPath,
+          getDocPath: () => docPathRef.current,
           crepe,
           liveEditors,
           self,
@@ -2349,7 +2360,35 @@ export default function Editor({
           <div className={`block-ctxmenu${ctxMenu.x > window.innerWidth - 410 ? ' block-ctxmenu-submenus-left' : ''}`} style={{
             left: Math.min(ctxMenu.x, window.innerWidth - 210),
             top: Math.max(8, Math.min(ctxMenu.y, window.innerHeight - 360))
+          }} ref={(el) => {
+            // The image group makes the menu taller than the 360 px the
+            // position assumes: keep its bottom inside the window.
+            if (!el) return
+            const r = el.getBoundingClientRect()
+            if (r.bottom > window.innerHeight - 8) el.style.top = Math.max(8, window.innerHeight - 8 - r.height) + 'px'
           }}>
+            {ctxMenu.image && (
+              <>
+                {imageMenuItems(ctxMenu.image).map(([action, short, label, enabled]) => (
+                  <button
+                    key={action}
+                    className="block-menu-item"
+                    data-image-menu={action}
+                    disabled={!enabled}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      const context = ctxMenu.image
+                      setCtxMenu(null)
+                      void runImageMenuAction(action, context, t)
+                    }}
+                  >
+                    <span className="block-menu-short" aria-hidden="true">{short}</span>
+                    <span className="block-menu-name">{t(label)}</span>
+                  </button>
+                ))}
+                <div className="block-menu-divider" />
+              </>
+            )}
             <button
               className="block-menu-item"
               data-context-copy

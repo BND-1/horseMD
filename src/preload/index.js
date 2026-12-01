@@ -120,6 +120,11 @@ const api = {
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
   openFileUrl: (url, options) => ipcRenderer.invoke('shell:openFileUrl', url, options),
   showInFolder: (path) => ipcRenderer.invoke('shell:showInFolder', path),
+  // Image context menu (main/image-actions.js): url = the image's displayed URL.
+  imageCopyAt: (x, y) => ipcRenderer.invoke('image:copyAt', x, y),
+  imageFilePath: (url) => ipcRenderer.invoke('image:filePath', url),
+  imageReveal: (url) => ipcRenderer.invoke('image:reveal', url),
+  imageSaveAs: (url) => ipcRenderer.invoke('image:saveAs', url),
   copyText: (text) => ipcRenderer.invoke('clipboard:writeText', String(text ?? '')),
 
   // image host: write the bytes to a temp file, run the user's upload command on
@@ -127,24 +132,25 @@ const api = {
   uploadImage: (command, name, bytes) =>
     ipcRenderer.invoke('image:upload', command, name, bytes),
 
-  // save a pasted/dropped image into the document's assets/ folder (no image
-  // host); returns { ok, path } with a relative path to insert into Markdown.
-  saveImage: (docPath, name, bytes) =>
-    ipcRenderer.invoke('image:save', docPath, name, bytes),
+  // save a pasted/dropped image into the document's image folder (`folder`,
+  // default ./assets; no image host); returns { ok, path } with a relative
+  // path to insert into Markdown.
+  saveImage: (docPath, name, bytes, folder) =>
+    ipcRenderer.invoke('image:save', docPath, name, bytes, folder),
   // save an image pasted into an UNSAVED doc to the global paste folder; returns
   // { ok, url } (a file:// URL) so it shows as a real path, not a base64 blob.
   savePaste: (name, bytes) => ipcRenderer.invoke('image:savePaste', name, bytes),
   // images in content pasted from another document: { ok, results: { url: newUrl } }
-  importPastedImages: (sourceDocPath, targetDocPath, urls) =>
-    ipcRenderer.invoke('image:importPasted', sourceDocPath, targetDocPath, urls),
-  // at save time, move base64 / paste-folder images into the doc's assets/ and
-  // rewrite the Markdown to relative paths; returns { content, changed }.
-  inlineForSave: (content, targetPath) =>
-    ipcRenderer.invoke('image:inlineForSave', content, targetPath),
-  // copy arbitrary files into the document's assets/ folder and return a
+  importPastedImages: (sourceDocPath, targetDocPath, urls, folder) =>
+    ipcRenderer.invoke('image:importPasted', sourceDocPath, targetDocPath, urls, folder),
+  // at save time, move base64 / paste-folder images into the doc's image
+  // folder and rewrite the Markdown to relative paths; returns { content, changed }.
+  inlineForSave: (content, targetPath, folder) =>
+    ipcRenderer.invoke('image:inlineForSave', content, targetPath, folder),
+  // copy arbitrary files into the document's image folder and return a
   // relative Markdown link target.
-  saveAttachment: (docPath, sourcePath) =>
-    ipcRenderer.invoke('attachment:save', docPath, sourcePath),
+  saveAttachment: (docPath, sourcePath, folder) =>
+    ipcRenderer.invoke('attachment:save', docPath, sourcePath, folder),
 
   // custom themes (user CSS files in userData/themes)
   themesList: () => ipcRenderer.invoke('themes:list'),
@@ -156,6 +162,10 @@ const api = {
   windowToggleMaximize: () => ipcRenderer.invoke('window:toggleMaximize'),
   windowClose: () => ipcRenderer.invoke('window:close'),
   windowIsMaximized: () => ipcRenderer.invoke('window:isMaximized'),
+  // 窗口置顶 (Always on Top) of THIS window (main or secondary; refused for
+  // the settings window). Resolves to the window's state afterwards.
+  windowSetAlwaysOnTop: (on) => ipcRenderer.invoke('window:setAlwaysOnTop', { on: on === true }),
+  windowIsAlwaysOnTop: () => ipcRenderer.invoke('window:isAlwaysOnTop'),
   windowToggleDevTools: () => ipcRenderer.invoke('window:toggleDevTools'),
   // Settings › General: with close-to-tray on, closing the window hides it to
   // the tray instead of quitting (tray icon / the show-hide shortcut bring it
@@ -259,6 +269,8 @@ const api = {
   onWatchChanged: on('watch:changed'),
   onFileChanged: on('file:changed'),
   onWindowMaximized: on('window:maximized'),
+  // This window's always-on-top state changed (menu, shortcut, window manager).
+  onWindowAlwaysOnTop: on('window:alwaysOnTop'),
   onAppCloseRequest: on('app-close-request'),
 
   platform: process.platform,
@@ -290,7 +302,9 @@ const api = {
     cloudSync: true,
     nativeDropOpen: true,
     // Tabs can be torn off into secondary windows and moved between them.
-    multiWindow: true
+    multiWindow: true,
+    // 窗口置顶: each document window can be kept above other windows.
+    alwaysOnTop: true
   }
 }
 

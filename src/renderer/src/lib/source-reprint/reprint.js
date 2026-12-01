@@ -17,6 +17,7 @@ import { Fragment } from '@milkdown/prose/model'
 import { buildInlineMap, pmInlineUnits } from './inline-map.js'
 import { cachedParse, parseMarkdownCached, rememberParse } from './incremental-parse.js'
 import { textblockMeaning } from '../source-sync/projection.js'
+import { isLatexInlineSpelling, LATEX_BLOCK_CLOSE_LINE } from '../latex-delimiters.js'
 
 const SENTINEL = '​'
 // The leading-space sentinel reads back only at the start of a text node
@@ -1096,6 +1097,41 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
       }
     }
 
+    // 0a. A `\( … \)` formula edited (LaTeX delimiters, #124): only the
+    // formula between the delimiters is rewritten, so the authored spelling
+    // stays (the segment printer would write `$…$`). One padding blank each
+    // side (read as not content) stays too. Anything the scan could read
+    // differently — an unpaired `\)` inside, a trailing backslash that
+    // would pair with the closing one, an empty formula — is left to the
+    // printers below; the verifier checks the result either way.
+    if (!segmentOnly && oldWindow.length === 1 && newWindow.length === 1 &&
+        oldWindow[0].kind !== 'char' && newWindow[0].kind !== 'char' &&
+        oldWindow[0].node?.type?.name === 'math_inline' && newWindow[0].node?.type === oldWindow[0].node.type &&
+        sameMarkSet(oldWindow[0].marks, newWindow[0].marks)) {
+      const unit = map.units[p]
+      const raw = unit ? body.slice(unit.from, unit.to) : ''
+      const oldValue = String(oldWindow[0].node.attrs?.value ?? '')
+      const newValue = String(newWindow[0].node.attrs?.value ?? '')
+      if (isLatexInlineSpelling(raw) && !(cell && /\|/.test(raw + newValue))) {
+        const inner = raw.slice(2, -2)
+        const padded = inner.length >= 2 && /^[ \n]/.test(inner) && /[ \n]$/.test(inner) && inner.slice(1, -1) === oldValue
+        const plain = inner === oldValue
+        let unpairedClose = false
+        for (let at = 0; at < newValue.length; at += 1) {
+          if (newValue[at] !== '\\') continue
+          if (newValue[at + 1] === ')') { unpairedClose = true; break }
+          at += 1
+        }
+        const trailingBackslash = /(?:^|[^\\])(?:\\\\)*\\$/.test(newValue)
+        if ((padded || plain) && newValue.trim() && !unpairedClose && !(trailingBackslash && !padded) && !/\r/.test(newValue)) {
+          const lead = padded ? 1 : 0
+          replace(unit.from + 2 + lead, unit.to - 2 - lead, newValue, null)
+          notes.push({ level: 'inline-math', at: unit.from })
+          return true
+        }
+      }
+    }
+
     // 0b. Deletion across formatting: a selection over plain text and whole
     // bold/italic/link runs deleted (`前段。* **输入设备：** 内容` → `前段。* `).
     // The raw bytes of the deleted runs, delimiters included, are removed and
@@ -1462,6 +1498,12 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
   const fenceLeftOpen = (mdNode, node) => {
     if (node?.type.name !== 'code_block' || !mdNode) return false
     const lines = body.slice(startOf(mdNode), endOf(mdNode)).split(/\r?\n/)
+    // A `\[` math block (#124) is closed by a `\]` line, or by `\]` at the
+    // end of its only line (`\[ x \]`).
+    if (mdNode.lang === 'LaTeX' && /^[ \t]*\\\[/.test(lines[0])) {
+      if (lines.length < 2) return !/\\\][ \t]*$/.test(lines[0])
+      return !LATEX_BLOCK_CLOSE_LINE.test(lines[lines.length - 1].replace(/^[ \t>]*/, ''))
+    }
     const open = /^[ \t]*(`{3,}|~{3,}|\${2,})/.exec(lines[0])
     if (!open) return false
     if (lines.length < 2) return true
@@ -1478,7 +1520,7 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
     // `$$` math blocks (lang LaTeX, remark-math) are fenced like code: the
     // content lines sit between the `$$` lines, which stay authored.
     const open = mdNode?.lang === 'LaTeX'
-      ? /^([ \t]*)(`{3,}|~{3,}|\${2,})/.exec(lines[0])
+      ? /^([ \t]*)(`{3,}|~{3,}|\${2,}|\\\[)/.exec(lines[0])
       : /^([ \t]*)(`{3,}|~{3,})/.exec(lines[0])
     // Only the language changed (the code block's language picker): the
     // info string's first word is rewritten in the authored opening fence —
@@ -1587,11 +1629,30 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
       notes.push({ level: 'code', at: start })
       return true
     }
+    // `\[ x \]` alone on its line (#124): the same, between `\[` and `\]`.
+    if (lines.length === 1 && open && open[2] === '\\[' && mdNode?.lang === 'LaTeX') {
+      const one = /^([ \t]*\\\[[ \t]*)(.*\S)[ \t]*\\\][ \t]*$/.exec(lines[0])
+      const content = newNode.textContent
+      if (!one || !content || content !== content.trim() || /\n/.test(content)) return false
+      // A trailing unpaired backslash would pair with the closing one.
+      if (/(?:^|[^\\])(?:\\\\)*\\$/.test(content) && !/[ \t]\\\][ \t]*$/.test(lines[0])) return false
+      const at = start + one[1].length
+      replace(at, at + one[2].length, content)
+      notes.push({ level: 'code', at: start })
+      return true
+    }
     if (lines.length < 2) return false
     const fence = open[2]
     const last = lines[lines.length - 1].replace(/^[ \t>]*/, '')
-    if (!last.startsWith(fence[0].repeat(fence.length))) return false
-    if (newNode.textContent.split('\n').some((line) => line.trimStart().startsWith(fence))) return false
+    if (fence === '\\[') {
+      // A `\[` block (#124) ends at a `\]` line; a content line that is
+      // `\]` would end it early.
+      if (!LATEX_BLOCK_CLOSE_LINE.test(last)) return false
+      if (newNode.textContent.split('\n').some((line) => LATEX_BLOCK_CLOSE_LINE.test(line))) return false
+    } else {
+      if (!last.startsWith(fence[0].repeat(fence.length))) return false
+      if (newNode.textContent.split('\n').some((line) => line.trimStart().startsWith(fence))) return false
+    }
     // Content lines sit between the opening and closing fence lines; each
     // carries the container prefix. Fences and info string stay authored.
     // A fence indented by N spaces (` ```js`, `   ``` ` under `- `) has up

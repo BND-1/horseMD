@@ -48,6 +48,7 @@ const COMMAND_PALETTE_ICONS = {
   'view.toggleSource': 'code',
   'view.cycleTheme': 'moon',
   'window.toggleVisibility': 'monitor',
+  'window.alwaysOnTop': 'pin',
   'editor.find': 'search',
   'editor.replace': 'replace',
   'review.add': 'review',
@@ -120,6 +121,7 @@ export function createMenuHandlers({
   setPaletteOpen,
   toggleImmersive,
   toggleReadingMode,
+  toggleAlwaysOnTop,
   isReadOnly,
   onReadOnlyBlocked,
   outlineFolds,
@@ -232,6 +234,8 @@ export function createMenuHandlers({
     // Main owns the window: hiding/showing it from the renderer is a round trip
     // through the preload bridge (also used by the command palette).
     toggleWindowVisibility: () => window.api.toggleWindowVisibility?.(),
+    // 窗口置顶 of THIS window (main or secondary: each its own).
+    toggleAlwaysOnTop: () => toggleAlwaysOnTop?.(),
     find: () => {
       // Leave the Home page so find acts on the visible document, not a hidden one.
       // openFind pre-fills the search with the current selection (if any).

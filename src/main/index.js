@@ -16,12 +16,15 @@ import { registerUpdater } from './updater.js'
 import { registerDefaultApp } from './default-app.js'
 import { registerWatcherIpc } from './watchers.js'
 import { registerGlobalSearchIpc } from './globalsearch.js'
+import { registerImageActionIpc } from './image-actions.js'
 import { defaultMenuAcceleratorFor, menuAcceleratorFor, normalizeMenuKeybindingPayload } from './menu-keybindings.js'
 import { loadThemeCss } from './theme-css.js'
 import { userCommandEnv, userCommandPath } from './shell-path.js'
 import { createWindowManager } from './windows.js'
 import { createMainWindowState } from './window-state.js'
+import { ALWAYS_ON_TOP_MENU_ID, createAlwaysOnTop } from './always-on-top.js'
 import { importPastedImages } from './pasted-images.js'
+import { imageDirFor, isInside, linkForFile, markdownDestination } from './image-folder.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -123,9 +126,18 @@ const windows = createWindowManager({
   traceQuit,
   trace: (step, extra) => traceKind('window', step, extra),
   backgroundTestMode,
-  onSessionEnd: () => updater.markSessionEnding()
+  onSessionEnd: () => updater.markSessionEnding(),
+  onWindowCreated: (entry, options) => alwaysOnTop.attach(entry, options)
 })
 const isAppSender = (event) => windows.isAppWindowSender(event)
+// 窗口置顶 (Always on Top) per document window: IPC window:setAlwaysOnTop /
+// window:isAlwaysOnTop, the View menu checkbox, the settings window floating
+// with a pinned document window (always-on-top.js).
+const alwaysOnTop = createAlwaysOnTop({
+  ipcMain,
+  windows,
+  trace: (step, extra) => traceKind('window', step, extra)
+})
 // The main window's position / size / maximized state across launches.
 const mainWindowState = createMainWindowState({
   getUserDataPath: () => app.getPath('userData'),
@@ -756,6 +768,9 @@ registerHistoryIpc(ipcMain)
 // search scope is exactly what the sidebar tree shows.
 registerGlobalSearchIpc(ipcMain, { markdownPattern: MD_RE })
 
+// The editor's image context menu (copy / path / reveal / save as).
+registerImageActionIpc(ipcMain, { isTrustedSender: isAppSender, getMainWindow: () => mainWindow })
+
 const syncService = new SyncService({
     getUserDataPath: () => app.getPath('userData'),
     safeStorage,
@@ -1057,13 +1072,15 @@ const uniqueAssetFile = (dir, name) => {
   return file
 }
 
-ipcMain.handle('attachment:save', async (_e, docPath, sourcePath) => {
+// `folder`: where inserted images / attachments go (main/image-folder.js;
+// Settings › 文件与图片 or the document's `typora-copy-images-to`).
+ipcMain.handle('attachment:save', async (_e, docPath, sourcePath, folder) => {
   try {
     if (!docPath) return { ok: false, error: 'Save the document before attaching files.' }
     if (!sourcePath) return { ok: false, error: 'No attachment selected.' }
     const st = await fs.stat(sourcePath)
     if (!st.isFile()) return { ok: false, error: 'Only files can be attached.' }
-    const assetsDir = join(dirname(docPath), 'assets')
+    const assetsDir = imageDirFor(docPath, folder)
     await fs.mkdir(assetsDir, { recursive: true })
 
     const sourceReal = realpathSync(sourcePath)
@@ -1073,12 +1090,12 @@ ipcMain.handle('attachment:save', async (_e, docPath, sourcePath) => {
     } catch {
       /* just created; resolve() fallback below is enough */
     }
-    const inAssets = sourceReal.startsWith(resolve(assetsReal) + sep)
-    if (inAssets) return { ok: true, path: 'assets/' + basename(sourcePath), name: basename(sourcePath) }
+    const inAssets = isInside(resolve(assetsReal), sourceReal)
+    if (inAssets) return { ok: true, path: linkForFile(docPath, join(assetsDir, basename(sourcePath))), name: basename(sourcePath) }
 
     const file = uniqueAssetFile(assetsDir, basename(sourcePath))
     await fs.copyFile(sourcePath, file, fsConstants.COPYFILE_EXCL)
-    return { ok: true, path: 'assets/' + basename(file), name: basename(sourcePath) }
+    return { ok: true, path: linkForFile(docPath, file), name: basename(sourcePath) }
   } catch (e) {
     return { ok: false, error: e?.message || String(e) }
   }
@@ -1089,19 +1106,19 @@ ipcMain.handle('attachment:save', async (_e, docPath, sourcePath) => {
 // the doc's first save they're moved into its ./assets (see image:inlineForSave).
 const pasteImagesDir = () => join(app.getPath('userData'), 'paste-images')
 
-// Save a pasted/dropped image next to the document, in an `assets/` subfolder,
-// and return the relative path to insert into the Markdown (Typora-style). This
-// is the no-image-host path for a SAVED doc; without it, pasted images become
+// Save a pasted/dropped image for a SAVED document into its image folder
+// (`folder`, default ./assets — main/image-folder.js) and return the path to
+// insert into the Markdown (Typora-style). Without it, pasted images become
 // in-memory blob: URLs that vanish on reload.
-ipcMain.handle('image:save', async (_e, docPath, name, bytes) => {
+ipcMain.handle('image:save', async (_e, docPath, name, bytes, folder) => {
   try {
     if (!docPath) return { ok: false, error: 'No document path.' }
-    const dir = join(dirname(docPath), 'assets')
+    const dir = imageDirFor(docPath, folder)
     await fs.mkdir(dir, { recursive: true })
     const file = uniqueImageFile(dir, name)
     await fs.writeFile(file, Buffer.from(bytes))
     // POSIX-relative link so it round-trips in Markdown on every OS.
-    return { ok: true, path: 'assets/' + basename(file) }
+    return { ok: true, path: linkForFile(docPath, file) }
   } catch (e) {
     return { ok: false, error: e?.message || String(e) }
   }
@@ -1124,9 +1141,9 @@ ipcMain.handle('image:savePaste', async (_e, name, bytes) => {
 
 // Images in content pasted from another document (main/pasted-images.js):
 // relative urls of the source document → paths valid for the target.
-ipcMain.handle('image:importPasted', async (_e, sourceDocPath, targetDocPath, urls) => {
+ipcMain.handle('image:importPasted', async (_e, sourceDocPath, targetDocPath, urls, folder) => {
   try {
-    return { ok: true, results: await importPastedImages({ sourceDocPath, targetDocPath: targetDocPath || null, urls, pasteDir: pasteImagesDir() }) }
+    return { ok: true, results: await importPastedImages({ sourceDocPath, targetDocPath: targetDocPath || null, urls, pasteDir: pasteImagesDir(), folder }) }
   } catch (e) {
     return { ok: false, results: {}, error: e?.message || String(e) }
   }
@@ -1134,14 +1151,15 @@ ipcMain.handle('image:importPasted', async (_e, sourceDocPath, targetDocPath, ur
 
 // At save time, rewrite a doc's Markdown so no image link is a giant base64 blob
 // or an absolute paste-folder path: base64 data URLs and file:// links in the
-// global paste folder are written/moved into the doc's ./assets and rewritten to
-// short relative paths (the Typora end-state). Other links are left untouched.
-ipcMain.handle('image:inlineForSave', async (_e, content, targetPath) => {
+// global paste folder are written/moved into the doc's image folder (`folder`,
+// default ./assets) and rewritten to short relative paths (the Typora
+// end-state). Other links are left untouched.
+ipcMain.handle('image:inlineForSave', async (_e, content, targetPath, folder) => {
   try {
     if (!content || !targetPath) return { content, changed: false }
     const matches = [...content.matchAll(/(!\[[^\]]*\]\()([^)\s]+)(\))/g)]
     if (!matches.length) return { content, changed: false }
-    const assetsDir = join(dirname(targetPath), 'assets')
+    const assetsDir = imageDirFor(targetPath, folder)
     // Real path so the startsWith test below survives symlinks (e.g. macOS
     // /tmp → /private/tmp), since the link's path and userData may differ.
     let pdir = pasteImagesDir()
@@ -1172,7 +1190,7 @@ ipcMain.handle('image:inlineForSave', async (_e, content, targetPath) => {
           const ext = dataM[1].toLowerCase() === 'jpeg' ? 'jpg' : dataM[1].toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
           const file = uniqueImageFile(assetsDir, `image.${ext}`)
           await fs.writeFile(file, Buffer.from(dataM[2], 'base64'))
-          replacement = pre + 'assets/' + basename(file) + ')'
+          replacement = pre + markdownDestination(linkForFile(targetPath, file)) + ')'
           changed = true
         } else if (/^file:\/\//i.test(url)) {
           const fsPath = fileURLToPath(url)
@@ -1187,7 +1205,7 @@ ipcMain.handle('image:inlineForSave', async (_e, content, targetPath) => {
             const file = uniqueImageFile(assetsDir, basename(fsPath))
             await fs.copyFile(fsPath, file)
             fs.rm(fsPath, { force: true }).catch(() => {})
-            replacement = pre + 'assets/' + basename(file) + ')'
+            replacement = pre + markdownDestination(linkForFile(targetPath, file)) + ')'
             changed = true
           }
         }
@@ -1394,6 +1412,7 @@ function serializeMenuItem(item) {
     role: item.role || '',
     type: item.type || '',
     accelerator: item.accelerator || '',
+    ...(item.type === 'checkbox' ? { checked: item.checked === true, enabled: item.enabled !== false } : {}),
     submenu: item.submenu ? item.submenu.items.map(serializeMenuItem) : []
   }
 }
@@ -1480,6 +1499,16 @@ function buildMenu() {
         // Ctrl/Cmd+B remains the editor's standard bold shortcut (#67).
         { label: 'Toggle Sidebar', click: menuCmd('toggleSidebar') },
         { label: 'Full Screen Mode', click: menuCmd('toggleImmersive') },
+        // 窗口置顶 of the window it is chosen in (main or secondary; disabled
+        // in the settings window). No default shortcut (Typora / Obsidian);
+        // a user-assigned one is a renderer shortcut (window.alwaysOnTop).
+        {
+          id: ALWAYS_ON_TOP_MENU_ID,
+          label: 'Keep Window on Top',
+          type: 'checkbox',
+          checked: false,
+          click: (_item, focusedWindow) => alwaysOnTop.toggleFromMenu(focusedWindow)
+        },
         { label: 'Toggle Outline', accelerator: menuAccelerator('view.showOutline'), click: menuCmd('toggleOutline') },
         { label: 'Global Search', accelerator: menuAccelerator('view.globalSearch'), click: menuCmd('globalSearch') },
         { label: 'Toggle Source Mode', accelerator: menuAccelerator('view.toggleSource'), click: menuCmd('toggleSource') },
@@ -1512,4 +1541,6 @@ function buildMenu() {
         }
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+  // The checkbox follows the focused window (also after a rebuild).
+  alwaysOnTop.refreshMenu()
 }
