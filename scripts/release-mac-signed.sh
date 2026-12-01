@@ -63,9 +63,13 @@ check() { if "$@"; then :; else echo "FAILED: $*"; fail=1; fi; }
 for app in dist/mac*/HorseMD.app; do
   echo "-- $app"
   check codesign --verify --deep --strict --verbose=1 "$app"
-  codesign -dv --verbose=2 "$app" 2>&1 | grep -E '^(Authority|TeamIdentifier|Runtime Version|Timestamp)=' | head -6
-  codesign -dv "$app" 2>&1 | grep -q "TeamIdentifier=$TEAM" || { echo "FAILED: team id"; fail=1; }
-  codesign -dv "$app" 2>&1 | grep -q 'flags=0x10000(runtime)' || { echo "FAILED: hardened runtime"; fail=1; }
+  # Read the output first: `codesign … | grep -q` under pipefail fails
+  # whenever grep exits on its match before codesign has finished writing
+  # (SIGPIPE) — v0.14.8's first run reported a signed, notarized app as failed.
+  info=$(codesign -dv --verbose=2 "$app" 2>&1)
+  grep -E '^(Authority|TeamIdentifier|Runtime Version|Timestamp)=|^CodeDirectory' <<<"$info" || true
+  grep -qF "TeamIdentifier=$TEAM" <<<"$info" || { echo "FAILED: team id"; fail=1; }
+  grep -qF 'flags=0x10000(runtime)' <<<"$info" || { echo "FAILED: hardened runtime"; fail=1; }
   check xcrun stapler validate "$app"
   check spctl --assess --type execute --verbose=4 "$app"
 done
