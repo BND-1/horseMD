@@ -12,6 +12,7 @@ import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import { svgCodeImage } from '../components/editor-html.js'
 import { renderMermaidForExport } from '../components/editor-mermaid.js'
+import { plainAlignedImages } from './aligned-image.js'
 
 // Formats whose files embed images (LaTeX: main writes them beside the .tex).
 export const PANDOC_FIGURE_FORMATS = new Set(['docx', 'odt', 'epub', 'rtf', 'latex'])
@@ -62,6 +63,18 @@ function resolveLocalPath(url, sourcePath) {
   return `${dir}${sep}${path.replace(/^\.[\\/]/, '')}`
 }
 
+const parse = (source) => unified().use(remarkParse).use(remarkGfm).use(remarkMath).parse(source)
+
+// The Markdown Pandoc gets: an aligned image as a plain one (its HTML would
+// be dropped, and the picture with it).
+export function pandocMarkdown(markdown) {
+  try {
+    return plainAlignedImages(markdown, parse)
+  } catch {
+    return markdown
+  }
+}
+
 /**
  * markdown → [{ start, end, alt, title, src, width, height }] in source order.
  * Figures that cannot be rendered (invalid Mermaid, unreadable file, not one
@@ -73,7 +86,7 @@ export async function collectPandocFigures(markdown, { format, sourcePath = null
   if (!/```|~~~|<svg|\.svg/i.test(source)) return []
   let tree
   try {
-    tree = unified().use(remarkParse).use(remarkGfm).use(remarkMath).parse(source)
+    tree = parse(source)
   } catch {
     return []
   }

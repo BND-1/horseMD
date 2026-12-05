@@ -823,9 +823,16 @@ export default function App() {
     () => sourceTextareas.current[outlineId] || null,
     [outlineId, sourceTextareas]
   )
+  // What the status bar's text counts read (hooks/useTextStats.js): refs only,
+  // so a selection or an edit never renders App for them.
+  const statsAccess = useMemo(
+    () => ({ editorApis, editorHosts, sourceTextareas, tabsRef }),
+    [editorApis, editorHosts, sourceTextareas, tabsRef]
+  )
   const {
     activeHeading,
     outlineHeadings,
+    richDocVersion,
     setRichDocVersion,
     refreshOutline,
     jumpToHeading
@@ -1775,6 +1782,10 @@ export default function App() {
       <StatusBar
         barHidden={mobileBars.scrollHidden || mobileBars.keyboardUp}
         tab={home || activeTab?.kind === 'settings' ? null : activeTab}
+        statsTab={home || activeTab?.kind === 'settings' ? null : split && focusedPane === 'right' ? splitTab : activeTab}
+        statsAccess={statsAccess}
+        statsVersion={richDocVersion}
+        markdownSyntax={markdownSyntax}
         isMobile={isMobile}
         onSave={() => handlers.current.save()}
         onShare={() => {

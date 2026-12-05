@@ -35,7 +35,8 @@ export async function connectCdp({
     request.resolve(message)
   })
   ws.addEventListener('close', () => {
-    for (const { reject } of pending.values()) reject(new Error('CDP connection closed'))
+    // What was still waiting: a window that closes before it answers.
+    for (const { reject, what } of pending.values()) reject(new Error(`CDP connection closed while waiting for ${what}`))
     pending.clear()
   })
   await new Promise((resolve, reject) => {
@@ -45,7 +46,7 @@ export async function connectCdp({
 
   const send = (method, params = {}) => new Promise((resolve, reject) => {
     const callId = ++id
-    pending.set(callId, { resolve, reject })
+    pending.set(callId, { resolve, reject, what: `${method} ${String(params.expression || '').slice(0, 200)}` })
     ws.send(JSON.stringify({ id: callId, method, params }))
   })
   const evaluate = async (expression) => {

@@ -8,7 +8,10 @@ export { isAbsoluteWatchPath, isRestrictedWatchRoot } from './workspace-watch-po
 export function registerWatcherIpc(ipcMain, {
   sendToRenderer,
   watcherFactory,
-  markdownExtensions = DEFAULT_WATCH_EXTENSIONS
+  markdownExtensions = DEFAULT_WATCH_EXTENSIONS,
+  // The app: the watcher process (workspace-watch-host.js). Tests without
+  // Electron: a worker thread per folder.
+  folderWatcher = createWorkspaceWatcher
 }) {
   const folderWatchers = new Map()
   const fileWatchers = new Map()
@@ -29,7 +32,7 @@ export function registerWatcherIpc(ipcMain, {
 
     const watcher = watcherFactory
       ? watcherFactory.watch(dir, workspaceWatchOptions(markdownExtensions))
-      : createWorkspaceWatcher(dir, markdownExtensions)
+      : folderWatcher(dir, markdownExtensions)
     const entry = { watcher, timer: null, owners: new Set([String(owner)]) }
     watcher.on('error', (error) => console.error('watch:start error (ignored):', error?.message || error))
     const ping = () => {

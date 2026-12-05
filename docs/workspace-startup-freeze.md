@@ -27,7 +27,7 @@
 
 ## 实现
 
-- `workspace-watcher-worker.js`：每个工作区使用 Node.js Worker，在独立线程执行 Chokidar 遍历和监听初始化。
+- `workspace-watcher-worker.js`：每个工作区使用 Node.js Worker，在独立线程执行 Chokidar 遍历和监听初始化。（2026-12-05 起应用里改为独立的监视进程 `workspace-watcher-host.js`，所有文件夹共用一个，崩了会自动重启；Worker 只留给纯 Node 测试。macOS 和 Windows 一样用一个递归监视。见 CLAUDE.md「File watcher must stay crash-proof」。）
 - `workspace-watcher.js`：主线程使用 EventEmitter 接收变化、错误与就绪通知；关闭时终止 Worker，取消初始化并屏蔽迟到通知。
 - `workspace-watch-policy.js`：共享根目录校验与过滤规则，保留目录，只监听 `.md`、`.markdown`、`.mdx`、`.txt` 文件；没有 stat 时不提前过滤路径。
 - `watchers.js`：工作区接入 Worker，停止时先移除注册记录，避免关闭与重新启动竞态；已打开文档的外部修改轮询保持原流程。

@@ -233,6 +233,10 @@ const standalone = [
     script: 'scripts/test-cloud-space-ui.mjs'
   },
   {
+    name: 'Folder watcher process killed (Air 2026-12-05 abort): HorseMD keeps running, the watcher restarts, missed files appear',
+    script: 'scripts/test-watch-host-crash-ui.mjs'
+  },
+  {
     name: 'Save over an external change (sync): merge different places, conflict copy for the same place',
     script: 'scripts/test-save-external-merge-ui.mjs'
   },
@@ -291,6 +295,26 @@ const standalone = [
   {
     name: 'Image context menu (Typora): copy image / path / open location / default app / save as; local, missing, web, inline svg; reading mode',
     script: 'scripts/test-image-context-menu-ui.mjs'
+  },
+  {
+    name: 'Aligned images (pure): <p align><img></p> read / written, other HTML left alone, Pandoc, export template',
+    script: 'scripts/test-aligned-image.mjs'
+  },
+  {
+    name: 'Image left / centre / right: hover buttons, context menu, bytes, undo, list / quote, save + reopen, clipboard, reading mode',
+    script: 'scripts/test-image-align-ui.mjs'
+  },
+  {
+    name: 'Status bar counts (pure, #186): words / characters, what is text in Markdown and HTML, parts = whole',
+    script: 'scripts/test-text-stats.mjs'
+  },
+  {
+    name: 'Status bar counts (#186): rich = source, selected / total by mouse, keyboard, cells, code, source, reading mode, split pane',
+    script: 'scripts/test-text-stats-ui.mjs'
+  },
+  {
+    name: 'Fold toggle (#187): none on a new document, an empty heading or a heading with only empty lines below',
+    script: 'scripts/test-fold-toggle-empty-ui.mjs'
   },
   {
     name: 'Multi-window: move / drag a tab into a new window or another window, OS open routing, close and quit confirms, restore',
@@ -435,6 +459,14 @@ const standalone = [
   {
     name: 'Typed HTML tags become HTML (span pair, void, inline, inside <font>), saved raw',
     script: 'scripts/test-html-tag-input-ui.mjs'
+  },
+  {
+    name: 'Editing beside a raw HTML block: typed / composed text, Backspace, Delete, bold, heading; always has Markdown',
+    script: 'scripts/test-html-block-edit-ui.mjs'
+  },
+  {
+    name: 'Session restore: a kill or a close during the restore loses no tab; untitled text reaches the disk within seconds',
+    script: 'scripts/test-session-restore-kill-ui.mjs'
   },
   {
     name: 'Cloud sync: an upload lock (数据胶囊-style 429) is waited out with progress shown',

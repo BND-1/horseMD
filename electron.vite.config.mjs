@@ -20,7 +20,8 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/main/index.js'),
-          'workspace-watcher-worker': resolve(__dirname, 'src/main/workspace-watcher-worker.js')
+          'workspace-watcher-worker': resolve(__dirname, 'src/main/workspace-watcher-worker.js'),
+          'workspace-watcher-host': resolve(__dirname, 'src/main/workspace-watcher-host.js')
         },
         output: {
           format: 'cjs',

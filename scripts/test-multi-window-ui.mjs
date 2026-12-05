@@ -117,6 +117,9 @@ try {
   await ready(app)
   await waitFor(async () => (await titles(app)).length === 4 && 1, 'four tabs in the main window')
 
+  // The window closes on this call, on a busy machine before it has answered.
+  const untilClosed = (call) => call.catch((error) => { if (!/CDP connection closed/.test(String(error))) throw error })
+
   // 1. Tab menu → new window.
   await tabMenu(app, '乙.md', /新窗口|New Window/)
   const s1 = await secondaryWith(app.port, '乙.md')
@@ -163,7 +166,7 @@ try {
   const key4 = await dragStart(s1, '乙.md')
   await sleep(200)
   await dropOnTab(s3, '丁.md', key4)
-  await dragEnd(s1)
+  await untilClosed(dragEnd(s1))
   await waitFor(async () => (await titles(s3)).join() === '乙.md,丁.md' && 1, 'inserted before 丁 in the target window')
   await waitFor(async () => (await secondaryCount(app.port)) === 2 && 1, 'the emptied secondary closed')
   assert.equal(await activeTitle(s3), '乙.md')
@@ -196,7 +199,7 @@ try {
 
   // 8. Close a secondary with an unsaved tab: one confirm with its count.
   await confirmStub(s2, true)
-  await s2.evaluate(`window.api.windowClose ? window.api.windowClose() : window.close()`)
+  await untilClosed(s2.evaluate(`window.api.windowClose ? window.api.windowClose() : window.close()`))
   await waitFor(async () => (await secondaryCount(app.port)) === 1 && 1, 'the secondary with 丙 closed after its confirm')
   const s2gone = await pageTargets(app.port)
   assert.equal(s2gone.some((t) => t.id === s2.targetId), false)
@@ -228,9 +231,13 @@ try {
   assert.equal(prepared.dirty, 1, 'the secondary reported its unsaved document')
   // Only the quit (step 8's secondary close asked its own confirm earlier).
   const quitStart = quitSteps.map((e) => e.step).lastIndexOf('quit-prepare-sent')
-  const shown = quitSteps.slice(quitStart).filter((e) => e.step === 'confirm-shown')
-  assert.equal(shown.length, 1, `one quit confirm: ${quitSteps.map((e) => e.step).join(', ')}`)
-  assert.equal(shown[0].dirty + (shown[0].extraDirty || 0), 2, `the confirm counts both windows: ${JSON.stringify(shown[0])}`)
+  // Main brings the window forward before each confirm and writes that at
+  // once; the page's own confirm-shown can be lost when the app exits first.
+  const inQuit = (step) => quitSteps.slice(quitStart).filter((e) => e.step === step)
+  const shown = inQuit('confirm-shown')
+  assert.equal(inQuit('window-shown-for-confirm').length, 1, `one quit confirm: ${quitSteps.map((e) => e.step).join(', ')}`)
+  assert.ok(shown.length <= 1, `one quit confirm: ${quitSteps.map((e) => e.step).join(', ')}`)
+  if (shown.length) assert.equal(shown[0].dirty + (shown[0].extraDirty || 0), 2, `the confirm counts both windows: ${JSON.stringify(shown[0])}`)
   await stopBuiltElectron(app).catch(() => {})
 
   // Next launch restores the secondary with 丁.

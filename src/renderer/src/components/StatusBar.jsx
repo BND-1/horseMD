@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react'
 import { Icon } from './icons.jsx'
 import { useI18n } from '../i18n.jsx'
 import { THEMES, themeById } from '../themes.js'
@@ -9,44 +8,38 @@ import { usePopover } from '../hooks/usePopover.js'
 import { labelWithShortcut } from '../lib/commands/shortcut-labels.js'
 import { isTabDirty } from '../lib/tab-state.js'
 import { syncSummary } from '../lib/sync-status.js'
-
-function stats(md) {
-  const text = (md || '')
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/`[^`]*`/g, ' ')
-    .replace(/[#>*_~\-\[\]()!]/g, ' ')
-  const words = (text.match(/[\p{L}\p{N}]+/gu) || []).length
-  const chars = (md || '').length
-  const charsNoSpace = (md || '').replace(/\s/g, '').length
-  const readMin = Math.max(1, Math.round(words / 220))
-  return { words, chars, charsNoSpace, readMin }
-}
+import { useTextStats } from '../hooks/useTextStats.js'
 
 // Small popover that closes on outside click.
 // usePopover is imported from ../hooks (shared with LayoutControl).
 
 
-// Document stats: one status-bar button showing the character count → popover
-// with the full breakdown (words, characters, characters w/o spaces, read time).
-function StatsControl({ stats }) {
+// Document stats (#186): one status-bar button with the visible characters —
+// "86 / 8,912" while text is selected (Typora, Word) — and a popover with the
+// breakdown. The source's own length (Markdown marks, link addresses, line
+// breaks) is listed there too: until v0.14.8 it was the number shown.
+function StatsControl({ stats, selection }) {
   const { t } = useI18n()
   const { open, setOpen, ref } = usePopover()
   const n = (x) => x.toLocaleString()
-  const rows = [
-    [t('status.statWords'), n(stats.words)],
-    [t('status.statChars'), n(stats.chars)],
-    [t('status.statCharsNoSpace'), n(stats.charsNoSpace)],
-    [t('status.statRead'), t('status.readValue', { n: stats.readMin })]
-  ]
+  const rows = stats ? [
+    ...(selection ? [['selected', t('status.statSelected'), t('status.selectedValue', { chars: n(selection.chars), words: n(selection.words) })]] : []),
+    ['words', t('status.statWords'), n(stats.words)],
+    ['chars', t('status.statChars'), n(stats.chars)],
+    ['charsNoSpace', t('status.statCharsNoSpace'), n(stats.charsNoSpace)],
+    ['source', t('status.statSource'), n(stats.sourceChars), t('status.statSourceTip')],
+    ['read', t('status.statRead'), t('status.readValue', { n: stats.readMin })]
+  ] : []
+  const shown = stats ? n(stats.chars) : '…'
   return (
     <div className="block-switch hm-stats" ref={ref}>
       <button className="status-btn" onClick={() => setOpen((v) => !v)} title={t('status.stats')}>
-        <Icon name="stats" size={14} /> {t('status.chars', { n: n(stats.chars) })}
+        <Icon name="stats" size={14} /> {t('status.chars', { n: selection ? `${n(selection.chars)} / ${shown}` : shown })}
       </button>
       {open && (
         <div className="hm-pop hm-stats-pop">
-          {rows.map(([label, value]) => (
-            <div className="hm-stat-row" key={label}>
+          {rows.map(([key, label, value, tip]) => (
+            <div className="hm-stat-row" key={key} data-stat={key} title={tip}>
               <span className="hm-stat-label">{label}</span>
               <span className="hm-stat-value">{value}</span>
             </div>
@@ -371,6 +364,12 @@ function MobileShare({ hasPath, onShare, onExportPdf, onExportHtml, onNeedsSave 
 
 export default function StatusBar({
   tab,
+  // Text counts (hooks/useTextStats.js): the document of the focused pane, the
+  // refs its editor is reached through, and what makes it count again.
+  statsTab = tab,
+  statsAccess,
+  statsVersion,
+  markdownSyntax,
   isMobile,
   onSave,
   onShare,
@@ -415,50 +414,11 @@ export default function StatusBar({
   barHidden = false
 }) {
   const { t } = useI18n()
-  // Debounce the (O(n) over the whole document) stats compute: recompute
-  // ~400ms after typing pauses instead of on every keystroke. On large docs the
-  // per-keystroke regex sweep was a real typing-lag source, especially on
-  // Windows. Update immediately on tab switch (different id) so the count tracks
-  // the active doc without the debounce delay; a trailing fire after the last
-  // edit keeps the final value correct.
-  // The count runs when the main thread is idle (a timer task could land in
-  // the middle of typing: ~15–25 ms per run on Windows for a 250 K-char
-  // document), and is cached per tab, so switching back to an unchanged tab
-  // shows it at once instead of recomputing inside the click.
-  const cacheRef = useRef(new Map())
-  const statsFor = (id, content) => {
-    const hit = cacheRef.current.get(id)
-    if (hit && hit.content === content) return hit.stats
-    const next = stats(content)
-    cacheRef.current.set(id, { content, stats: next })
-    return next
-  }
-  const [s, setS] = useState(() => statsFor(tab?.id, tab?.content))
-  const lastTabId = useRef(tab?.id)
-  useEffect(() => {
-    const id = tab?.id
-    const content = tab?.content
-    const switched = lastTabId.current !== id
-    lastTabId.current = id
-    const hit = cacheRef.current.get(id)
-    if (hit && hit.content === content) {
-      setS(hit.stats)
-      return
-    }
-    const run = () => setS(statsFor(id, content))
-    const idle = typeof window.requestIdleCallback === 'function'
-    let idleHandle = 0
-    const whenIdle = () => {
-      if (idle) idleHandle = window.requestIdleCallback(run, { timeout: 1000 })
-      else run()
-    }
-    // A switched-to tab updates soon; an edit waits for the typing pause.
-    const timer = setTimeout(whenIdle, switched ? 0 : 400)
-    return () => {
-      clearTimeout(timer)
-      if (idleHandle) window.cancelIdleCallback(idleHandle)
-    }
-  }, [tab?.id, tab?.content])
+  // Counted for the pane that has the focus; in a two-document split that can
+  // be the right one (its selection must not replace the left one's numbers).
+  const { total: s, selection } = useTextStats({
+    tab: statsTab, access: statsAccess, sourceMode, syntax: markdownSyntax, docVersion: statsVersion
+  })
   const dirty = isTabDirty(tab)
   // Phones: the bar is about the open document (counts, share, more); Home
   // and Settings show none (user review 2026-11-15: a lone 「就绪」 strip).
@@ -471,9 +431,10 @@ export default function StatusBar({
             <>
               <span className={`status-dot ${dirty ? 'mod' : 'ok'}`}>{dirty ? '●' : '✓'}</span>
               <span className="status-counts">
-                {t('status.words', { n: s.words })} · {t('status.chars', { n: s.chars })}
+                {selection && <>{t('status.selectedShort', { n: selection.chars })} · </>}
+                {s && <>{t('status.words', { n: s.words })} · {t('status.chars', { n: s.chars })}</>}
                 {/* An empty document is not "1 min read". */}
-                {s.words > 0 && <> · {t('status.read', { n: s.readMin })}</>}
+                {s?.words > 0 && <> · {t('status.read', { n: s.readMin })}</>}
               </span>
             </>
           ) : (
@@ -535,7 +496,7 @@ export default function StatusBar({
               </button>
             )}
             {showSync && <SyncStatusItem sync={sync} autoSync={autoSync} syncAuto={syncAuto} onOpen={onOpenSync} />}
-            {tab && <StatsControl stats={s} />}
+            {tab && <StatsControl stats={s} selection={selection} />}
             {onToggleReadingMode && (
               <button
                 className={`status-btn hm-reading-btn${readingMode ? ' active' : ''}`}

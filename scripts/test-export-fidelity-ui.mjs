@@ -23,6 +23,7 @@ const doc = join(docDir, 'fidelity.md')
 await fs.writeFile(doc, [
   '# 导出', '',
   '![图片说明文字](img/pic.svg)', '',
+  '<p align="right"><img src="img/pic.svg" alt="靠右"></p>', '',
   '```javascript', '// 注释', 'function sum(items) {', '  return items.length', '}', '```', '',
   '$$', 'x^2', '$$', ''
 ].join('\n'))
@@ -57,6 +58,8 @@ const openExport = async (label) => {
 const checkSnapshot = (html, where) => {
   assert.ok(!/<input/i.test(html), `${where}: no <input> (the caption box)`)
   assert.match(html, /<figure><img [^>]*><figcaption>图片说明文字<\/figcaption><\/figure>/, `${where}: image + caption as figure`)
+  // A right-aligned image (2026-12-04) keeps its side.
+  assert.match(html, /<figure data-hm-pdf-align="right"><img [^>]*><figcaption>靠右<\/figcaption><\/figure>/, `${where}: aligned image`)
   const rows = html.match(/class="hm-code-line"/g) || []
   assert.equal(rows.length, 4, `${where}: one row per code line`)
   assert.match(html, /<span style="color:#c678dd">function<\/span>/, `${where}: keyword coloured like the editor`)

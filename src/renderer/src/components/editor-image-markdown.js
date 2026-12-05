@@ -1,4 +1,7 @@
 import { imageBlockSchema } from '@milkdown/kit/component/image-block'
+import { alignedImageHtml, visitAlignedImages } from '../lib/aligned-image.js'
+
+export const IMAGE_ALIGNS = ['left', 'center', 'right']
 
 const ratioPattern = /^(?:0|[1-9]\d*)(?:\.\d+)?$/
 // What the serializer writes for a resized image (`ratio.toFixed(2)`).
@@ -26,8 +29,25 @@ export const imageBlockMarkdownSchema = imageBlockSchema.extendSchema((prev) => 
     ...schema,
     attrs: {
       ...schema.attrs,
-      alt: { default: '', validate: 'string' }
+      alt: { default: '', validate: 'string' },
+      // '' = no alignment written (shown centred), else left / center / right
+      // from `<p align="…"><img …></p>` (lib/aligned-image.js).
+      align: { default: '', validate: 'string' }
     },
+    // A copied image block keeps all of it. `data-align`: an `align` on the
+    // <img> itself would float it in the app it is pasted into.
+    toDOM: (node) => {
+      const { align, ...attrs } = node.attrs
+      return ['img', { 'data-type': 'image-block', ...attrs, ...(align ? { 'data-align': align } : {}) }]
+    },
+    parseDOM: schema.parseDOM.map((rule) => ({
+      ...rule,
+      getAttrs: (dom) => ({
+        ...rule.getAttrs(dom),
+        alt: dom.getAttribute('alt') || '',
+        align: IMAGE_ALIGNS.includes(dom.getAttribute('data-align')) ? dom.getAttribute('data-align') : ''
+      })
+    })),
     parseMarkdown: {
       match: ({ type }) => type === 'image-block',
       runner: (state, node, type) => {
@@ -48,7 +68,8 @@ export const imageBlockMarkdownSchema = imageBlockSchema.extendSchema((prev) => 
           src: imageText(node.url),
           alt: isLegacyImage ? '' : alt,
           caption: isLegacyImage ? title : title || alt,
-          ratio: isLegacyImage ? legacyRatio : 1
+          ratio: isLegacyImage ? legacyRatio : 1,
+          align: IMAGE_ALIGNS.includes(node.align) ? node.align : ''
         })
       }
     },
@@ -60,14 +81,20 @@ export const imageBlockMarkdownSchema = imageBlockSchema.extendSchema((prev) => 
         const ratio = Number(node.attrs.ratio)
         const resized = Number.isFinite(ratio) && ratio > 0 && Math.abs(ratio - 1) > 0.001
 
-        state.openNode('paragraph')
-        state.addNode('image', undefined, undefined, {
+        const image = {
           url: imageText(node.attrs.src),
           // Keep the historical numeric ratio only when a user has actually
           // resized an image. Default-size images use standard Markdown alt.
           alt: resized ? ratio.toFixed(2) : alt || caption,
           title: resized ? caption || undefined : caption && caption !== alt ? caption : undefined
-        })
+        }
+        // Not for an image still without a source (the upload box).
+        if (IMAGE_ALIGNS.includes(node.attrs.align) && image.url) {
+          state.addNode('html', undefined, alignedImageHtml({ ...image, align: node.attrs.align }))
+          return
+        }
+        state.openNode('paragraph')
+        state.addNode('image', undefined, undefined, image)
         state.closeNode()
       }
     }
@@ -94,5 +121,8 @@ export function remarkImageBlockWithPosition() {
       })
     }
     walk(tree)
+    visitAlignedImages(tree, (node, index, parent, image) => {
+      parent.children[index] = { type: 'image-block', ...image, position: node.position }
+    })
   }
 }

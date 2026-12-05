@@ -13,6 +13,7 @@ import {
   materializeCopiedSoftBreaks,
   restoreClonedTaskLabels
 } from './editor-copy.js'
+import { materializeCopiedImageBlocks } from './editor-image-align.js'
 import { attachMdPasteHandler } from './editor-md-paste.js'
 import { markClipboardSource } from './editor-pasted-images.js'
 import { imageFolderFor } from '../lib/image-folder.js'
@@ -116,6 +117,7 @@ export function mountEditorContentBindings({
         selection?.anchorNode?.parentElement?.closest('ol') ||
         selection?.focusNode?.parentElement?.closest('ol')
       )
+      materializeCopiedImageBlocks(wrapper)
       inlineRichStyles(wrapper, { selectionOrderedLists })
       // Plain text must be derived AFTER the clipboard transform: Milkdown's
       // in-item marker span ("1.") becomes its own line in the raw clone, so

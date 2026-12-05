@@ -11,10 +11,12 @@ export function usePandocExport() {
     try {
       // Mermaid / SVG figures go in as rendered images (lib/pandoc-figures.js).
       let figures = []
+      let markdown = payload.markdown
       try {
         // Loaded on demand: it pulls in the editor's SVG / Mermaid helpers.
-        const { collectPandocFigures } = await import('../lib/pandoc-figures.js')
-        figures = await collectPandocFigures(payload.markdown, {
+        const { collectPandocFigures, pandocMarkdown } = await import('../lib/pandoc-figures.js')
+        markdown = pandocMarkdown(markdown)
+        figures = await collectPandocFigures(markdown, {
           format: payload.format,
           sourcePath: payload.sourcePath,
           readFile: window.api.readFile
@@ -22,7 +24,7 @@ export function usePandocExport() {
       } catch {
         figures = []
       }
-      const result = await window.api.exportWithPandoc({ ...payload, figures })
+      const result = await window.api.exportWithPandoc({ ...payload, markdown, figures })
       runningRef.current = false
       if (result?.canceled) {
         setPandocExportState(null)

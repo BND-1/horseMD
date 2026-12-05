@@ -1,3 +1,5 @@
+import { parseAlignedImage } from '../lib/aligned-image.js'
+
 // unified/remark consumes a leading BOM before assigning AST offsets. Every
 // raw range returned by this module must still address the physical authored
 // Markdown, so restore that one byte centrally for blocks, text spans and atoms.
@@ -130,6 +132,13 @@ const collectMdBlocks = (markdown, tree) => {
       }
       const b = mdBlock(markdown, node, 'paragraph')
       if (b) blocks.push(b)
+      return
+    }
+    const aligned = node.type === 'html' ? parseAlignedImage(node.value) : null
+    if (aligned) {
+      // An image block in the editor (lib/aligned-image.js).
+      const b = mdBlock(markdown, node, 'image')
+      if (b) blocks.push({ ...b, text: aligned.alt, matchText: '', items: [{ rawStart: b.start, rawEnd: b.end, atom: true }] })
       return
     }
     if (node.type === 'heading' || node.type === 'code' || node.type === 'html' || node.type === 'yaml' || node.type === 'math') {

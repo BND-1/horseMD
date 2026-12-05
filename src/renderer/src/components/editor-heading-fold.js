@@ -44,6 +44,10 @@ const TOUCH = () => ['ios', 'android'].includes(globalThis.window?.api?.platform
 
 const isHeading = (node) => node?.type?.name === 'heading'
 const levelOf = (node) => Number(node.attrs.level) || 1
+// Empty paragraphs are not content to fold: a new document is an empty title
+// plus the empty line under it, and the toggle sat on the title's placeholder
+// (#187). Any document that ends in a heading has that empty line too.
+const isEmptyLine = (node) => node?.type?.name === 'paragraph' && node.content.size === 0
 
 // `folds`: [{ pos, end }] (or bare heading positions = fold to the natural
 // end). For every folded heading that hides at least one block: its section
@@ -85,6 +89,9 @@ export function computeFolds(doc, folds) {
     const to = remembered == null ? natural : Math.max(from, Math.min(snap(remembered), natural))
     const count = indexOf.get(to) - indexOf.get(from)
     if (!(count > 0)) continue
+    let content = false
+    for (let i = indexOf.get(from); i < indexOf.get(to) && !content; i += 1) content = !isEmptyLine(doc.child(i))
+    if (!content) continue
     sections.set(pos, { from, to, level: levelOf(node), count })
     ranges.push({ from, to })
   }
@@ -109,9 +116,12 @@ const foldsOf = (info) => info.positions.map((pos) => ({ pos, end: info.sections
 export function headingHasSection(doc, pos) {
   const node = doc.nodeAt(pos)
   if (!isHeading(node) || doc.resolve(pos).depth !== 0) return false
-  const next = doc.resolve(pos + node.nodeSize)
-  const after = next.index(0) < doc.childCount ? doc.child(next.index(0)) : null
-  return !!after && !(isHeading(after) && levelOf(after) <= levelOf(node))
+  for (let i = doc.resolve(pos + node.nodeSize).index(0); i < doc.childCount; i += 1) {
+    const after = doc.child(i)
+    if (isHeading(after) && levelOf(after) <= levelOf(node)) return false
+    if (!isEmptyLine(after)) return true
+  }
+  return false
 }
 
 const topLevelHeadingPositions = (doc, level = null) => {
@@ -467,7 +477,11 @@ export function createHeadingFoldPlugin(getT) {
           if (pos >= 0 && state.doc.resolve(state.selection.from).index(0) === state.doc.resolve(pos).index(0)) extra.push(pos)
         }
         for (const pos of extra) {
-          if (pos >= 0 && !targets.has(pos) && !hiddenSet.has(pos) && headingHasSection(state.doc, pos)) targets.set(pos, false)
+          // A heading without text has no end to put the toggle after: it
+          // would cover the placeholder (#187). The command and the context
+          // menu still fold it.
+          if (pos >= 0 && !targets.has(pos) && !hiddenSet.has(pos) && state.doc.nodeAt(pos).content.size &&
+            headingHasSection(state.doc, pos)) targets.set(pos, false)
         }
         for (const [pos, button] of buttons) {
           if (!targets.has(pos)) {
@@ -600,7 +614,7 @@ export function createHeadingFoldPlugin(getT) {
         update(view, prevState) {
           const now = headingFoldKey.getState(view.state)
           const before = headingFoldKey.getState(prevState)
-          if (now !== before || buttons.size || (view.state.selection !== prevState.selection && TOUCH())) schedule()
+          if (now !== before || buttons.size || (hoverEl && view.state.doc !== prevState.doc) || (view.state.selection !== prevState.selection && TOUCH())) schedule()
         },
         destroy() {
           destroyed = true

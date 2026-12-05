@@ -168,7 +168,7 @@ function pairEqualsHighlights(node, source) {
 // `<mark class="hm-hl-blue">a **b**</mark>`: the tags are separate html
 // siblings with the content between (coalesceMarkHtml takes only
 // plain text), so they wrap everything between them (#173).
-const OPEN_MARK_TAG_RE = /^<mark\s+class="hm-hl-(yellow|red|blue)"\s*>$/
+export const OPEN_MARK_TAG_RE = /^<mark\s+class="hm-hl-(yellow|red|blue)"\s*>$/
 
 function pairMarkTagsAcrossNodes(node) {
   if (!Array.isArray(node.children)) return
@@ -206,6 +206,9 @@ function coalesceMarkHtml(node) {
       while (j < kids.length) {
         const k = kids[j]
         if (k.type !== 'html' && k.type !== 'text') break
+        // HTML inside (`<mark …><img src="a.png"></mark>`) is not text:
+        // pairMarkTagsAcrossNodes wraps it.
+        if (k.type === 'html' && k !== c && !/^<\/mark/i.test(k.value)) break
         raw += k.value
         j += 1
         const m = raw.match(MARK_HTML_RE)

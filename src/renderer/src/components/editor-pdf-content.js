@@ -435,6 +435,8 @@ const materializeImageBlocksForExport = (clone, captions) => {
       return
     }
     const figure = doc.createElement('figure')
+    const align = block.getAttribute('data-hm-align')
+    if (align === 'left' || align === 'right') figure.setAttribute('data-hm-pdf-align', align)
     figure.appendChild(image)
     const caption = String(captions[index] ?? '').trim()
     if (caption) {

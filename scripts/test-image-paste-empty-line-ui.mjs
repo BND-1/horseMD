@@ -5,6 +5,10 @@
 //   change and kept the old source (without the image);
 // - Milkdown's remark-image-block drops the source position of a standalone
 //   image, so the reprint engine could not place the next edit beside it.
+// Since 2026-12-05 an image pasted on an empty line is an image block at once
+// (editor-image-insert.js: the node the file reopens as; it had no alignment
+// buttons until a reopen) and the caret goes on to an empty line below it, so
+// text typed after the paste is the next paragraph (Notion / Feishu).
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -67,7 +71,10 @@ for (const [index, testCase] of cases.entries()) {
       const data = new DataTransfer(); data.items.add(new File([bytes], 'image.png', { type: 'image/png' }))
       ;(document.activeElement || ${editor}).dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }))
     })()`)
-    await waitFor(() => app.evaluate(`Boolean((${editor}).querySelector('p img'))`), 'pasted image did not appear')
+    await waitFor(() => app.evaluate(`(${editor}).querySelectorAll('.milkdown-image-block').length === 2`), 'pasted image did not become an image block')
+    assert.equal(await app.evaluate(`Boolean((${editor}).querySelector('p img'))`), false, 'an inline image is left')
+    assert.equal(await app.evaluate(`(${editor}).querySelectorAll('.milkdown-image-block .caption-input').length`), 0, 'the file name shows as a caption')
+    assert.deepEqual(await app.evaluate(`(() => { const s = globalThis.__hmSourceReprintHarness.view().state.selection; return { empty: s.empty, parent: s.$from.parent.type.name, size: s.$from.parent.content.size } })()`), { empty: true, parent: 'paragraph', size: 0 }, 'the caret is not on an empty line below')
     await sleep(1200)
     if (testCase.type) { await typeTextLikeUser(send, testCase.type); await sleep(1000) }
     await waitFor(() => app.evaluate(`!!document.querySelector('.hm-save-fab')`), 'save button not shown')
@@ -79,7 +86,7 @@ for (const [index, testCase] of cases.entries()) {
     const toasts = await app.evaluate('window.__toasts.slice()')
     assert.equal(toasts.some((text) => warningPattern.test(text)), false, `warning: ${JSON.stringify(toasts)}`)
     assert.deepEqual(await app.evaluate('(globalThis.__hmSourceIntegrityTrace || []).filter(e => e && e.ok === false).map(e => e.preservationReason)'), [])
-    const image = `!\\[image\\.png\\]\\([^)\\n]+\\)${testCase.type ? testCase.type : ''}`
+    const image = `!\\[image\\.png\\]\\([^)\\n]+\\)${testCase.type ? `\\n\\n${testCase.type}` : ''}`
     const expected = testCase.at === 'start'
       ? new RegExp(`\\n\\n!\\[\\]\\(a\\.png\\)\\n\\n${image}\\n\\n如果显示的是`)
       : new RegExp(`往上滑能看到小地图。\\n\\n${image}\\n\\n!\\[\\]\\(a\\.png\\)`)

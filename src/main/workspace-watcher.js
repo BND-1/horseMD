@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events'
+import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import { DEFAULT_WATCH_EXTENSIONS } from './workspace-watch-policy.js'
 
@@ -10,6 +11,11 @@ const workerModuleUrl = new URL(
 // Node's worker entry point must also be a real file in packaged builds. The
 // builder unpacks this entry and its shared chunks beside app.asar.
 const workerUrl = new URL(workerModuleUrl.href.replace('/app.asar/', '/app.asar.unpacked/'))
+
+// The watcher process's entry (built only: out/main/workspace-watcher-host.cjs),
+// unpacked like the worker.
+export const watchHostModulePath = () =>
+  fileURLToPath(new URL('./workspace-watcher-host.cjs', import.meta.url).href.replace('/app.asar/', '/app.asar.unpacked/'))
 
 // native: one recursive fs.watch instead of chokidar (default on Windows;
 // tests force either mode).

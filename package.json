@@ -49,6 +49,8 @@
     "test:incremental-parse-ui": "node scripts/test-incremental-parse-ui.mjs",
     "test:subsup-ui": "node scripts/test-subsup-ui.mjs",
     "test:html-tag-input-ui": "node scripts/test-html-tag-input-ui.mjs",
+    "test:html-block-edit-ui": "node scripts/test-html-block-edit-ui.mjs",
+    "test:session-restore-kill-ui": "node scripts/test-session-restore-kill-ui.mjs",
     "test:single-tilde-ui": "node scripts/test-single-tilde-strike-ui.mjs",
     "test:url-typing-ui": "node scripts/test-url-typing-ui.mjs",
     "test:edge-hard-break-scratch-ui": "node scripts/test-edge-hard-break-scratch-ui.mjs",
@@ -398,6 +400,11 @@
     "test:multi-window-ui": "node scripts/test-multi-window-ui.mjs",
     "test:settings-window-ui": "node scripts/test-settings-window-ui.mjs",
     "test:always-on-top-ui": "node scripts/test-always-on-top-ui.mjs",
+    "test:text-stats": "node scripts/test-text-stats.mjs",
+    "test:text-stats-ui": "node scripts/test-text-stats-ui.mjs",
+    "test:aligned-image": "node scripts/test-aligned-image.mjs",
+    "test:image-align-ui": "node scripts/test-image-align-ui.mjs",
+    "test:fold-toggle-empty-ui": "node scripts/test-fold-toggle-empty-ui.mjs",
     "test:window-state": "node scripts/test-window-state.mjs",
     "test:token-edit-ui": "node scripts/test-token-edit-ui.mjs",
     "test:table-add-ui": "node scripts/test-table-add-ui.mjs",
@@ -432,6 +439,8 @@
     "test:adjacent-list-merge-fill-replay-ui": "node scripts/test-adjacent-list-merge-fill-replay-ui.mjs",
     "test:main-watchers": "node scripts/test-main-watchers.mjs",
     "test:workspace-watcher": "node scripts/test-workspace-watcher.mjs",
+    "test:workspace-watch-host": "node scripts/test-workspace-watch-host.mjs",
+    "test:watch-host-crash-ui": "node scripts/test-watch-host-crash-ui.mjs",
     "test:workspace-startup-ui": "node scripts/test-workspace-startup-ui.mjs",
     "test:offset-through-change": "node scripts/test-offset-through-change.mjs",
     "test:external-reload-position-ui": "node scripts/test-external-reload-position-ui.mjs",
@@ -640,6 +649,7 @@
     },
     "asarUnpack": [
       "out/main/workspace-watcher-worker.cjs",
+      "out/main/workspace-watcher-host.cjs",
       "out/main/chunks/**"
     ]
   }

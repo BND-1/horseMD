@@ -1,6 +1,7 @@
 // Raw-HTML rendering for Milkdown's `html` node + block-type conversion.
 import { loadKatex } from '../lib/katex-lazy.js'
 import { convertHtmlSpans } from './editor-html-span.js'
+import { OPEN_MARK_TAG_RE } from '../lib/remark-highlight-parse.js'
 
 // Tags we render as real DOM instead of escaped source. Split into block vs
 // inline so the node view returns the right wrapper element (a block <div> or an
@@ -364,7 +365,9 @@ function mergeInlineHtmlRuns(node) {
   let i = 0
   while (i < kids.length) {
     const c = kids[i]
-    if (c.type === 'html' && isOpeningInlineTag(c.value)) {
+    // A highlight's own tags stay apart: the highlight parse (later) wraps
+    // what is between them, HTML included.
+    if (c.type === 'html' && isOpeningInlineTag(c.value) && !OPEN_MARK_TAG_RE.test(c.value)) {
       let raw = ''
       let j = i
       let balanced = false

@@ -11,6 +11,7 @@ import {
   schemaCtx
 } from '@milkdown/kit/core'
 import { createHtmlTagInputPlugin } from './editor-html-input.js'
+import { htmlBlockPlugin } from './editor-html-block.js'
 import { imageBlockConfig } from '@milkdown/kit/component/image-block'
 import { inlineImageConfig } from '@milkdown/kit/component/image-inline'
 import { codeBlockConfig } from '@milkdown/kit/component/code-block'
@@ -50,6 +51,7 @@ import {
   getBlockHandlePosition
 } from './editor-block-handle-guard.js'
 import { createHeadingFoldPlugin } from './editor-heading-fold.js'
+import { createImageAlignPlugin } from './editor-image-align.js'
 import { createKatexDomPrunePlugin } from './editor-katex-dom-prune.js'
 import { createInlineCodeEditingPlugin } from './editor-inline-code.js'
 import { createHtmlTokenEditingPlugin } from './editor-html-token-editing.js'
@@ -282,11 +284,14 @@ export function createConfiguredCrepe({
       ...plugins,
       // View-only heading folds (decorations; never written to Markdown).
       createHeadingFoldPlugin(getT),
+      createImageAlignPlugin({ getT, onEdit: markUserEdit }),
       tableBreakKeymap(),
       // Mod+U: <u> on a selection / off the run at the caret (Typora).
       keymap({ 'Mod-u': toggleUnderline }),
       // Cells and headings are one line: no soft breaks in them (#171).
       oneLineBlocksPlugin(),
+      // A raw HTML block is alone in its paragraph (Markdown cannot say more).
+      htmlBlockPlugin({ getRemark: () => ctx.get(remarkCtx), isProgrammaticChange }),
       // A list item never starts with an empty paragraph + a paragraph.
       listItemLeadPlugin(),
       // Lists an edit puts next to each other join (Markdown reads them as one).

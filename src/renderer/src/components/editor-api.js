@@ -7,6 +7,7 @@ import { chooseCodeBlockMountMode } from './editor-codeblock-eager.js'
 import { markdownOffsetToPmPos, pmPosToMarkdownOffset, scrollAnchorPairs } from './editor-source-map.js'
 import { createPdfSourceFromEditor } from './editor-pdf-content.js'
 import { suspendHeadingFolds } from './editor-heading-fold.js'
+import { settleHtmlBlocks } from './editor-html-block.js'
 import { applyHighlightInView, toggleHighlightCommand } from './editor-highlight.js'
 import { codeMirrorSelectionInfo } from './editor-codemirror-selection.js'
 import {
@@ -18,6 +19,7 @@ import { strikethroughSchema } from '@milkdown/kit/preset/gfm'
 import { toggleLinkCommand } from '@milkdown/kit/component/link-tooltip'
 import { settleEditorMarkdown } from '../lib/editor-flush-settle.js'
 import { generatedScratchMarkdown } from '../markdown-source-preservation.js'
+import { docCounts, selectionCounts } from '../lib/text-stats.js'
 
 export function createEditorApi({
   viewRef,
@@ -229,6 +231,7 @@ export function createEditorApi({
         clearPendingRichFlush?.()
         return lastMarkdownRef.current
       }
+      settleHtmlBlocks(viewRef?.current, { force })
       // Saves and source-mode switches can occur before Milkdown publishes its
       // delayed markdownUpdated callback. Serialize the current ProseMirror
       // document instead of reading Crepe's potentially stale cached snapshot.
@@ -384,6 +387,13 @@ export function createEditorApi({
     restoreMarkdownOffset,
     markdownOffsetFromSelection,
     markdownOffsetFromViewportTop,
-    getScrollAnchors
+    getScrollAnchors,
+    // Status bar (hooks/useTextStats.js): the visible text of the document /
+    // of the selection; null once the editor is gone.
+    getTextCounts: () => (isDestroyed?.() || !viewRef.current ? null : docCounts(viewRef.current.state.doc)),
+    getSelectionCounts: () => {
+      const v = viewRef.current
+      return isDestroyed?.() || !v ? null : selectionCounts(v.state.doc, v.state.selection)
+    }
   }
 }

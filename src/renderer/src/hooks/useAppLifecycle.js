@@ -21,6 +21,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isTabDirty } from '../lib/tab-state.js'
 import { LS, genId, isHeavyDoc, isNewerVersion } from '../paths.js'
+import { diskDelay, pendingRestore, sameUntitled, withPendingRestore } from '../lib/session-snapshot.js'
 import { HM_TOAST_EVENT } from '../ui.js'
 import { welcomeDoc } from '../onboarding.js'
 import { DEFAULT_LANG } from '../i18n.jsx'
@@ -88,6 +89,23 @@ export function useAppLifecycle({
   // pagehide flush must not bring it back.
   const windowSessionStoppedRef = useRef(false)
   const stopWindowSession = useCallback(() => { windowSessionStoppedRef.current = true }, [])
+  // What the last session holds that is not in a tab yet, while the restore
+  // below runs; null once it is done (or when there is nothing to restore).
+  const restoringRef = useRef(isSecondary || restoreSession === false ? null : pendingRestore(session))
+  // An untitled document's text exists only in the session, and Chromium
+  // holds a localStorage write back — 6 minutes for a 1 MB session that
+  // changes often. Have it written to disk soon after the text changed.
+  const diskRef = useRef({ untitled: [], timer: 0 })
+  const keepOnDisk = useCallback((untitled) => {
+    const disk = diskRef.current
+    if (sameUntitled(disk.untitled, untitled)) return
+    disk.untitled = untitled
+    if (disk.timer || !window.api?.flushStorage) return
+    disk.timer = setTimeout(() => {
+      disk.timer = 0
+      try { window.api.flushStorage() } catch { /* best effort */ }
+    }, diskDelay(untitled))
+  }, [])
   // Write the latest snapshot now (close / pagehide / debounce all funnel here,
   // so the persisted shape lives in exactly one place).
   const flushSession = useCallback(() => {
@@ -122,11 +140,16 @@ export function useAppLifecycle({
       const untitled = tabsRef.current
         .filter((t) => t.kind !== 'settings' && !t.path && isTabDirty(t) && (t.content || '').trim())
         .map((t) => ({ title: t.title, content: t.content }))
-      localStorage.setItem(LS, JSON.stringify({ ...sessionRef.current, untitled }))
+      // The open files too: right after the restore the last render's list
+      // can still miss some.
+      const openPaths = tabsRef.current.map((t) => t.path).filter(Boolean)
+      const snapshot = withPendingRestore({ ...sessionRef.current, openPaths, untitled }, restoringRef.current)
+      localStorage.setItem(LS, JSON.stringify(snapshot))
+      keepOnDisk(snapshot.untitled)
     } catch {
       /* quota / serialization failure — skip this snapshot */
     }
-  }, [tabsRef, isSecondary])
+  }, [tabsRef, isSecondary, keepOnDisk])
 
   // Register the launch-file listener before the restore effect below calls
   // appReady(). Main delivers queued argv/open-file paths immediately on that
@@ -165,8 +188,9 @@ export function useAppLifecycle({
     // Restore silently: skip files that were deleted/moved since last session
     // without popping an error for each one.
     if (paths.length) {
-      openPaths(paths, true).then(() => {
+      openPaths(paths, true).catch(() => {}).then(() => {
         addUntitled()
+        restoringRef.current = null
         if (session.activePath) {
           setTabs((prev) => {
             const t = prev.find((x) => x.path === session.activePath)
@@ -181,6 +205,7 @@ export function useAppLifecycle({
       })
     } else {
       const created = addUntitled()
+      restoringRef.current = null
       if (created && created.length) setActiveId(created[0].id)
       window.api.appReady?.()
     }

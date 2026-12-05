@@ -739,7 +739,7 @@ export function useFileOps({
         // Never do that under the user's caret; leave it to Cmd/Ctrl+S.
         // (Mirrors image:inlineForSave: data: URLs and file:// links into the
         // app's paste-images folder; other local file:// images stay put.)
-        if (/!\[[^\]]*\]\((?:data:image\/|file:\/\/[^)\s]*\/paste-images\/)/i.test(tab.content)) {
+        if (/(?:!\[[^\]]*\]\(|<p align="\w+"><img src=")(?:data:image\/|file:\/\/[^)\s"]*\/paste-images\/)/i.test(tab.content)) {
           return { skipped: 'pending-images' }
         }
         return writeTab(tab, tab.path, { auto: true, expectedMtimeMs: tab.mtimeMs ?? undefined })

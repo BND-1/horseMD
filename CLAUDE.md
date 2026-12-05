@@ -76,6 +76,7 @@ src/main/index.js      main entry: window, menu, single-instance, launch args (e
 src/main/documents.js  document/dialog IPC + PDF preview/save/dispose IPC registration
 src/main/filesystem.js fs IPC (read/write/rename/delete/create/readDir/listFiles/duplicate) + showHidden
 src/main/watchers.js   chokidar watchers (watch:start/stop/file/unfile) — crash-proof guards (isRestrictedRoot)
+src/main/workspace-watch-host.js + workspace-watcher-host.js  folder watches in their own process (utilityProcess), restarted when it dies
 src/main/security.js   external-URL protocol allowlist (https/http/mailto) + local-fonts permission gating
 src/main/pdf-export.js  cancellable preview sessions, resource wait, printToPDF, save
 src/main/pdf-document.js pure PDF document/TOC/header/footer construction
@@ -897,6 +898,57 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   the file), Zoom Image. Locked by `test:image-context-menu-ui` (real
   right-clicks, the system clipboard read in main, dialog / shell stubbed
   through the inspector).
+- **Image alignment** (`editor-image-align.js` + `lib/aligned-image.js`;
+  user request 2026-12-04: left / centre / right): for an image block (alone
+  on its line). Three buttons in Crepe's `.operation` (put there from outside
+  on pointerover; hidden when read-only) and context menu 图片对齐. Markdown
+  has no alignment and Typora none of its own ("use HTML"), so left / right
+  is written as `<p align="right"><img src alt title></p>` (GitHub keeps
+  `align`, drops CSS); centred = the plain `![…](…)` (Crepe's and Typora's
+  layout). `alt` / `title` carry the same as in the Markdown spelling (a
+  resized image's ratio, the caption). Node attr `align` ('' | left | center |
+  right); `remarkImageBlockWithPosition` reads ONLY that exact shape (p with
+  just `align`, one img with just src / alt / title) as an image block — with
+  `width`, `style`, a link… it stays raw HTML as before. Shown by a node
+  decoration `data-hm-align` (the Vue node view knows src / caption / ratio
+  only; attribute steps have an empty step map, so the plugin reads
+  `step.pos`). Also handled: `image:inlineForSave` and the auto-save
+  pending-images check (data: / paste-images links inside that HTML), source
+  map (kind image), PDF / HTML export (`data-hm-pdf-align` on the figure),
+  Pandoc (`pandocMarkdown`: back to a plain image — its docx / odt / rtf /
+  latex writers drop raw HTML, and the picture with it; the alignment is
+  lost). A rich copy writes every image block as `<div style="text-align…">
+  <img></div>` (`materializeCopiedImageBlocks`): before, the caption button's
+  icon and the caption `<input>` were pasted with each image. Locked by
+  `test:aligned-image`, `test:image-align-ui`, `test:export-fidelity-ui`.
+  An image pasted or dropped on an empty line is an image block at once
+  (`editor-image-insert.js`; Air 2026-12-05: a pasted screenshot was an
+  inline image, no buttons until the file was reopened as a block): no
+  caption (the file name stays the alt), then — a second step, after
+  `publishReprintNow` — the caret on an empty line below (Notion / Feishu).
+  In one step the empty paragraph beside the printed block was spelled as a
+  blank line, and typing into it left an extra blank line in the file. Next
+  to text, on a list item's first line or in a table cell it stays inline.
+  Locked by `test:image-paste-empty-line-ui`, `test:image-align-ui` §9.
+- **Status bar counts** (#186; `hooks/useTextStats.js` inside StatusBar, so a
+  drag never renders App; Typora / Word): characters = the visible text, not
+  the Markdown length (that is 源码字符数 in the popover); 字数 = one per
+  Chinese / Japanese character + one per other word; reading time 400 字 or
+  220 words a minute (the old word count took a Chinese sentence for one
+  word). Pictures count nothing: images, formulas (`$$` is a LaTeX
+  code_block), Mermaid, ```` ```svg ````; front matter neither; raw HTML
+  counts its visible text. One counter for both sides (`lib/text-stats.js`
+  `countText` per text block): rich = the ProseMirror document with a
+  WeakMap per node (an edit recounts only its blocks), source =
+  `lib/markdown-text-stats.js` (lazy; the remark plugins that change what is
+  text; long sources in parts cut at a blank line before a margin line,
+  cached per part, with idle pauses). A selection shows 选中 / 全文: read on
+  `selectionchange` from the PM state (code blocks, cell selections) or the
+  textarea; it ends with the selection or when a text field takes the focus,
+  and stays while the status bar is used. A two-document split counts the
+  focused pane (`statsTab`). A new remark plugin that changes what is text
+  must be added to `markdown-text-stats.js` too. Locked by `test:text-stats`,
+  `test:text-stats-ui` (rich = source on five repo documents).
 - **Image size** (`editor-image-markdown.js`; Air 2026-11-29): Crepe's
   resize handle keeps the ratio in the Markdown alt and the caption in the
   title (`![0.79](u "说明")`); an unresized image keeps its real alt (#84).
@@ -1493,6 +1545,28 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   code blocks, mixed marks/atoms, a block tag (`<div>`, `<p>`…) at the start
   of a text block (Markdown makes the whole paragraph an HTML block). Locked
   by `test:html-tag-input-ui`.
+- **Raw HTML blocks stand alone** (`editor-html-block.js`, 2026-12-04): a
+  `<div>` / `<table>` / comment is an inline `html` atom in a paragraph, and
+  Markdown has no spelling for anything beside it (the line is HTML to the
+  next blank line; a block of several lines cannot stand in a line, a
+  heading or bold). Typing or composing after it, Shift+Enter, Backspace
+  below, Delete above, bold / heading over it always ended in
+  「富文本与源码不一致」. Now an appendTransaction over the changed text
+  blocks gives the block its paragraph back (the rest becomes paragraphs;
+  same undo step; only when the projection says the paragraph has no
+  Markdown). Never while an IME composes: the range is kept in plugin state
+  and split 30 ms after compositionend (a later word's end otherwise).
+  Backspace below / Delete above select the block, like an image block; ←
+  from a selected block goes to the line above (typed text at the place
+  before it landed in the previous paragraph, with an IME's letters). In a
+  table cell a block goes on one line. Where HTML can stand is asked of the
+  parser (`createHtmlPlaces`: `v+a`, `v+\n+a`, `a+v+a`), not a tag list, so
+  `<img>` / `<ruby>` / `<span>` behave as before. Also: a highlight around
+  HTML (`<mark class="hm-hl-…"><img src="a.png"></mark>`, which a highlighted
+  `<img>` is written as) read back as text — the highlight's tags are no
+  longer merged with what they hold. Locked by `test:html-block-edit-ui`
+  (real keys + 33 spellings × 27 edits in document / quote / list item /
+  cell), `test:highlight-parse`.
 - **Subscript / superscript** (`editor-subsup.js`, Typora parity): `H~2~O`
   / `x^2^`, each behind a setting (`markdownSubscript` / `markdownSuperscript`,
   default OFF like Typora — Chinese `1~2天，100~200元` would subscript the
@@ -2015,7 +2089,9 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   heading's end (appendTransaction). Toggles are an overlay after the editor
   DOM (outside the contenteditable), right after the heading text — the
   leading gutter is the block handle's. Hover shows one, folded headings keep
-  one, Alt-click = every heading of that level. App code talks to it through
+  one, Alt-click = every heading of that level. No toggle on a heading
+  without text (it covered a new document's placeholder, #187), and empty
+  paragraphs are not content to fold (`test:fold-toggle-empty-ui`). App code talks to it through
   a `hm-heading-fold` CustomEvent on the editor DOM (`toggle`/`foldAll`/
   `unfoldAll`; `reveal` dispatched on a hidden element by `find.js`
   `scrollRangeIntoView` and the outline's `jumpAndStabilize`). The outline
@@ -2118,6 +2194,18 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   restore recreates them (with `savedContent: ''` so they stay marked unsaved).
   Saved files are still reopened from disk via `openPaths`. The onboarding/welcome
   doc is skipped if either `openPaths` or `untitled` is present.
+- **Session while restoring** (`lib/session-snapshot.js`, 2026-12-04; seen
+  on the Air with 101 files and 63 untitled documents): the restore opens
+  the files one by one and adds the untitled documents after them, and the
+  debounced session write (0.4 s after start), a quit or a reload in between
+  saved a session without them — their only copy. Until the restore is done
+  every snapshot carries what is still to come (`withPendingRestore`; the
+  open files come from `tabsRef`, the last render can lag). Chromium also
+  holds a localStorage write back (minutes for a 1 MB session that changes
+  often), so a changed untitled text asks main to `flushStorageData`
+  2–15 s later (by size). Locked by `test:session-restore-kill-ui` (restore
+  slowed through the main inspector: SIGKILL and a quit mid-restore, typing
+  then SIGKILL; all three lose tabs / text on the old code).
 - **State**: session is `localStorage["minimd.session.v1"]` (includes the selected
   `customTheme`); prefs (page width, image-host command) are
   `localStorage["horsemd.settings.v1"]` (`settings.js`); onboarding flag is
@@ -2152,12 +2240,27 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `isRestrictedPath` in `paths.js`, mirroring main's `isRestrictedRoot`); and a
   process-level `unhandledRejection`/`uncaughtException` guard in `main/index.js`
   is the final safety net. Don't remove these. On Windows the folder watcher
-  (`workspace-watcher-worker.js`) is ONE recursive `fs.watch` on the root,
+  (`workspace-watch-core.js`) is ONE recursive `fs.watch` on the root,
   not chokidar (2026-10-27): chokidar opens a handle per folder and Windows
   refuses to rename a folder while anything inside is open, so with a
   workspace open no folder holding subfolders could be renamed, in HorseMD's
-  tree or in Explorer (EPERM). Same events / filters; macOS and Linux keep
-  chokidar. `test:workspace-watcher` runs both modes. Also: main-process network calls
+  tree or in Explorer (EPERM). Same events / filters. macOS too since
+  2026-12-05 (one FSEvents stream; Linux keeps chokidar): the Air died at
+  02:56 with SIGABRT in the watcher thread — chokidar put a kqueue watch on
+  every Markdown file and libuv calls abort() when re-arming one fails
+  (`uv__fs_event`; disassembled at the crash address), nothing touched.
+  The JS guards cannot catch a native abort, so folder watches also run in
+  their own process (VS Code): `workspace-watcher-host.js`, an Electron
+  utilityProcess for every folder, managed by `workspace-watch-host.js` —
+  started with the first watch, stopped with the last; when it dies it is
+  started again after 1 s … 30 s (growing with deaths in 10 minutes), every
+  folder is watched again and each tree refreshed once (missed changes).
+  Traced as kind `watch` (`watch-host-started` with its pid,
+  `watch-folder` native, `watch-host-exited`). The worker-thread path
+  (`workspace-watcher.js`) remains for plain-Node tests. Open files are
+  watched by polling (`watch:file`), no kqueue. `test:workspace-watcher`
+  runs both modes, `test:workspace-watch-host` the restart logic,
+  `test:watch-host-crash-ui` SIGABRTs the real process (packaged too). Also: main-process network calls
   use Electron's `net.fetch` (Chromium stack), not Node's global `fetch` (its
   c-ares resolver can abort an unsigned app under launchd).
 - **Don't commit `dist/` or `out/`** (gitignored). `build/icon.*` IS tracked.

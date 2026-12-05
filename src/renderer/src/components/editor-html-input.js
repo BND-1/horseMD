@@ -105,7 +105,7 @@ function openerFor(segments, closeFrom, name) {
 // Parse `raw` as it sits inside a line: a letter on each side, cut off
 // afterwards. Alone, `<br>` would be a line of HTML that Milkdown drops as an
 // empty-line marker, and a tag alone on a line would be an HTML block.
-function parseInline(raw, remark, schema) {
+export function parseInline(raw, remark, schema) {
   const markdown = `a${raw}a`
   const tree = remark.runSync(remark.parse(markdown), markdown)
   const state = new ParserState(schema)

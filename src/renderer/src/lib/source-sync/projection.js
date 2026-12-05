@@ -210,6 +210,9 @@ const projectBlock = (node) => {
   blockCache.set(node, value)
   return value
 }
+// Whether a block reads back as it is (editor-html-block.js). True when the
+// editor has not registered its parser yet: nothing to act on.
+export const hasMarkdownForm = (node) => !projectors.has(node.type.schema) || projectBlock(node).ok
 const isEmptyParagraph = (node) => node.type.name === 'paragraph' && node.content.size === 0
 const isListJSON = (json) => json?.type === 'bullet_list' || json?.type === 'ordered_list'
 // The top-level sequence as the whole document reads back: a block with no

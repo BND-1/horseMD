@@ -56,6 +56,9 @@ const cases = [
   ['无<mark class="hm-hl-red">言的。**但是**</mark>**从**', '"无" [h:red "言的。" [strong "但是"]] [strong "从"]'],
   ['**<mark class="hm-hl-blue">视觉</mark>在**', '[strong [h:blue "视觉"] "在"]'],
   ['<mark class="hm-hl-blue">a</mark>', '[h:blue "a"]'],
+  // HTML inside stays HTML (it had become text: highlighting an `<img src=…>`).
+  ['<mark class="hm-hl-red"><img src="a.png"></mark>', '[h:red html(<img src="a.png">)]'],
+  ['a<mark class="hm-hl-yellow">b <i>c</i></mark>', '"a" [h:yellow "b " html(<i>) "c" html(</i>)]'],
   ['==a `x=y` b==', '[h:yellow "a " code(x=y) " b"]'],
   ['==[维基](https://w.org) x==', '[h:yellow [link "维基"] " x"]'],
   ['==*斜*==和==b==', '[h:yellow [emphasis "斜"]] "和" [h:yellow "b"]'],

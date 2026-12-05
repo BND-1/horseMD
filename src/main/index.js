@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, shell, net, safeStorage, session, clipboard, Tray, nativeImage, globalShortcut, powerMonitor, dialog } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, shell, net, safeStorage, session, clipboard, Tray, nativeImage, globalShortcut, powerMonitor, dialog, utilityProcess } from 'electron'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join, basename, extname, resolve, sep } from 'node:path'
 import fs from 'node:fs/promises'
@@ -15,6 +15,8 @@ import { createElectronRequest } from './sync/electron-request.js'
 import { registerUpdater } from './updater.js'
 import { registerDefaultApp } from './default-app.js'
 import { registerWatcherIpc } from './watchers.js'
+import { createWatchHost } from './workspace-watch-host.js'
+import { watchHostModulePath } from './workspace-watcher.js'
 import { registerGlobalSearchIpc } from './globalsearch.js'
 import { registerImageActionIpc } from './image-actions.js'
 import { defaultMenuAcceleratorFor, menuAcceleratorFor, normalizeMenuKeybindingPayload } from './menu-keybindings.js'
@@ -801,7 +803,19 @@ registerSyncServiceIpc(ipcMain, {
   collectDirtyPaths: () => windows.collectDirtyPaths()
 })
 
-registerWatcherIpc(ipcMain, { sendToRenderer, markdownExtensions: MD_EXTS })
+// Folder watches run in their own process (workspace-watch-host.js): a
+// native crash there (Air 2026-12-05, libuv abort() in a kqueue watch) ends
+// that process, not HorseMD, and it is started again. Traced as kind 'watch'.
+const folderWatchHost = createWatchHost({
+  fork: (modulePath) => utilityProcess.fork(modulePath, [], { serviceName: 'HorseMD Folder Watcher' }),
+  modulePath: watchHostModulePath(),
+  trace: (step, extra) => traceKind('watch', step, extra)
+})
+registerWatcherIpc(ipcMain, {
+  sendToRenderer,
+  markdownExtensions: MD_EXTS,
+  folderWatcher: (dir, extensions) => folderWatchHost.watch(dir, extensions)
+})
 
 ipcMain.handle('shell:openExternal', async (event, url) => {
   if (!isAppSender(event)) {
@@ -1157,7 +1171,9 @@ ipcMain.handle('image:importPasted', async (_e, sourceDocPath, targetDocPath, ur
 ipcMain.handle('image:inlineForSave', async (_e, content, targetPath, folder) => {
   try {
     if (!content || !targetPath) return { content, changed: false }
-    const matches = [...content.matchAll(/(!\[[^\]]*\]\()([^)\s]+)(\))/g)]
+    // `![…](…)` and the aligned image's `<p align="…"><img src="…"`
+    // (renderer lib/aligned-image.js).
+    const matches = [...content.matchAll(/(!\[[^\]]*\]\()([^)\s]+)(\))|(<p align="(?:left|center|right)"><img src=")([^"]+)(")/g)]
     if (!matches.length) return { content, changed: false }
     const assetsDir = imageDirFor(targetPath, folder)
     // Real path so the startsWith test below survives symlinks (e.g. macOS
@@ -1179,7 +1195,15 @@ ipcMain.handle('image:inlineForSave', async (_e, content, targetPath, folder) =>
     let cursor = 0
     let changed = false
     for (const m of matches) {
-      const [full, pre, url] = m
+      const full = m[0]
+      const html = m[4] != null
+      const url = html ? m[5].replace(/&amp;/g, '&') : m[2]
+      const linkTo = (file) => {
+        const link = linkForFile(targetPath, file)
+        return html
+          ? m[4] + link.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + m[6]
+          : m[1] + markdownDestination(link) + ')'
+      }
       out += content.slice(cursor, m.index)
       cursor = m.index + full.length
       let replacement = full
@@ -1190,7 +1214,7 @@ ipcMain.handle('image:inlineForSave', async (_e, content, targetPath, folder) =>
           const ext = dataM[1].toLowerCase() === 'jpeg' ? 'jpg' : dataM[1].toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
           const file = uniqueImageFile(assetsDir, `image.${ext}`)
           await fs.writeFile(file, Buffer.from(dataM[2], 'base64'))
-          replacement = pre + markdownDestination(linkForFile(targetPath, file)) + ')'
+          replacement = linkTo(file)
           changed = true
         } else if (/^file:\/\//i.test(url)) {
           const fsPath = fileURLToPath(url)
@@ -1205,7 +1229,7 @@ ipcMain.handle('image:inlineForSave', async (_e, content, targetPath, folder) =>
             const file = uniqueImageFile(assetsDir, basename(fsPath))
             await fs.copyFile(fsPath, file)
             fs.rm(fsPath, { force: true }).catch(() => {})
-            replacement = pre + markdownDestination(linkForFile(targetPath, file)) + ')'
+            replacement = linkTo(file)
             changed = true
           }
         }

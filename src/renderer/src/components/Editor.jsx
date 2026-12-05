@@ -24,9 +24,12 @@ import { useI18n } from '../i18n.jsx'
 import { copyToClipboard, fireToast } from '../ui.js'
 import { Icon } from './icons.jsx'
 import { createImagePersister } from './editor-image-persistence.js'
+import { caretBelowImage, imageInsertion } from './editor-image-insert.js'
 import { runHeadingFold } from './editor-heading-fold.js'
 import { runTableMenuAction } from './editor-table-insert.js'
+import { imageBlockOf, setImageAlign, shownAlign } from './editor-image-align.js'
 import { removeHtmlSpanAtSelection } from './editor-html-span-commands.js'
+import { settleHtmlBlocks } from './editor-html-block.js'
 import { splitMarkdown, CHUNK_THRESHOLD, CHUNK_SIZE, appendChunks } from './editor-chunked-parse.js'
 import { createBlockControls } from './editor-block-controls.js'
 import { convertListAtSelection, getListConversionContext } from './editor-list-conversion.js'
@@ -577,17 +580,21 @@ export default function Editor({
     let appending = false
 
     // Insert an image at the caret (used by paste / drop of image files). Persists
-    // the file first, then drops an inline image node with the resulting src.
+    // the file first; on an empty line it becomes an image block, next to text
+    // an inline image (editor-image-insert.js).
     const insertUploadedImage = async (file, fromClipboard = false) => {
       if (readOnlyRef.current) return
       const url = await persistImage(file, fromClipboard)
       const v = viewRef.current
       if (!v || !url) return
-      const imgType = v.state.schema.nodes.image
-      if (!imgType) return
-      const node = imgType.create({ src: url, alt: file.name || '' })
+      const insertion = imageInsertion(v.state, { src: url, alt: file.name || '' })
+      if (!insertion) return
       markUserEdit()
-      v.dispatch(v.state.tr.replaceSelectionWith(node, false).scrollIntoView())
+      v.dispatch(insertion.tr.scrollIntoView())
+      if (insertion.block == null) return
+      publishReprintNow(v.state.doc)
+      const below = caretBelowImage(v.state, insertion.block)
+      if (below) v.dispatch(below.scrollIntoView())
     }
 
     const handleFrontmatterValueChange = ({ view, getPos }) => {
@@ -1369,6 +1376,9 @@ export default function Editor({
         // compositionend fires a final markdownUpdated with the committed
         // characters, which is the only state worth preserving.
         if (proseComposing(viewRef.current)) return
+        // Text composed beside an HTML block gets its paragraph first (that
+        // change comes here again).
+        if (settleHtmlBlocks(viewRef.current)) return
         const pendingPaste = pendingRawMarkdownPasteRef.current
         const pendingWholeDocumentReplacement = wholeDocumentReplacementPending
         if (ready && !appending && (pendingPaste || pendingWholeDocumentReplacement || hasRecentUserEdit())) {
@@ -1916,6 +1926,17 @@ export default function Editor({
           if (done) v.focus()
           return done
         }
+        // Right-click an image › 对齐 (left / centre / right).
+        api.imageAlign = (block) => {
+          const target = imageBlockOf(viewRef.current, block)
+          return target ? shownAlign(target.node) : null
+        }
+        api.setImageAlign = (block, align) => {
+          const v = viewRef.current
+          if (!v || !v.editable) return false
+          markUserEdit()
+          return setImageAlign(v, block, align)
+        }
         api.runTableAction = (action) => {
           const v = viewRef.current
           if (!v || !v.editable) return false
@@ -2011,7 +2032,9 @@ export default function Editor({
           restoreMarkdownOffset,
           markdownOffsetFromSelection,
           markdownOffsetFromViewportTop,
-          getScrollAnchors: api.getScrollAnchors
+          getScrollAnchors: api.getScrollAnchors,
+          getTextCounts: api.getTextCounts,
+          getSelectionCounts: api.getSelectionCounts
         })
 
         // Append the remaining chunks of a huge doc in the background so the open
@@ -2386,6 +2409,38 @@ export default function Editor({
                     <span className="block-menu-name">{t(label)}</span>
                   </button>
                 ))}
+                {!ctxMenu.copyOnly && ctxMenu.image.block && apiRef.current?.imageAlign?.(ctxMenu.image.block) && (
+                  <div className="block-menu-submenu-parent">
+                    <button className="block-menu-item block-menu-submenu-trigger" data-context-submenu-trigger="image-align" aria-haspopup="menu">
+                      <span className="block-menu-short" aria-hidden="true">≡</span>
+                      <span className="block-menu-name">{t('imageMenu.align')}</span>
+                      <span className="block-menu-arrow" aria-hidden="true">›</span>
+                    </button>
+                    <div className="block-menu-submenu" data-context-submenu="image-align" role="menu">
+                      {['left', 'center', 'right'].map((align) => {
+                        const current = apiRef.current.imageAlign(ctxMenu.image.block) === align
+                        return (
+                          <button
+                            key={align}
+                            className="block-menu-item"
+                            role="menuitemradio"
+                            aria-checked={current}
+                            data-image-align={align}
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => {
+                              const block = ctxMenu.image.block
+                              setCtxMenu(null)
+                              apiRef.current?.setImageAlign?.(block, align)
+                            }}
+                          >
+                            <span className="block-menu-short" aria-hidden="true">{current ? '✓' : ''}</span>
+                            <span className="block-menu-name">{t(`imageMenu.align.${align}`)}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
                 <div className="block-menu-divider" />
               </>
             )}
