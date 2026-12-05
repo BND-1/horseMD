@@ -22,17 +22,18 @@ export default function WindowControls({ t }) {
   if (isLinux) {
     return (
       <div className="gtk-controls drag-no">
-        <button className="gtk-ctrl" title={t('tip.minimize')} onClick={() => window.api.windowMinimize()}>
+        <button className="gtk-ctrl" title={t('tip.minimize')} aria-label={t('tip.minimize')} onClick={() => window.api.windowMinimize()}>
           <Icon name="gtk-min" size={16} strokeWidth={1.4} />
         </button>
         <button
           className="gtk-ctrl"
           title={t(max ? 'tip.restore' : 'tip.maximize')}
+          aria-label={t(max ? 'tip.restore' : 'tip.maximize')}
           onClick={async () => setMax(!!(await window.api.windowToggleMaximize()))}
         >
           <Icon name={max ? 'gtk-restore' : 'gtk-max'} size={14} strokeWidth={1.4} />
         </button>
-        <button className="gtk-ctrl close" title={t('tip.close')} onClick={() => window.api.windowClose()}>
+        <button className="gtk-ctrl close" title={t('tip.close')} aria-label={t('tip.close')} onClick={() => window.api.windowClose()}>
           <Icon name="close" size={14} strokeWidth={1.4} />
         </button>
       </div>
@@ -41,17 +42,18 @@ export default function WindowControls({ t }) {
 
   return (
     <div className="win-controls drag-no">
-      <button className="win-ctrl" title={t('tip.minimize')} onClick={() => window.api.windowMinimize()}>
+      <button className="win-ctrl" title={t('tip.minimize')} aria-label={t('tip.minimize')} onClick={() => window.api.windowMinimize()}>
         <Icon name="win-min" size={14} strokeWidth={1.6} />
       </button>
       <button
         className="win-ctrl"
         title={t(max ? 'tip.restore' : 'tip.maximize')}
+        aria-label={t(max ? 'tip.restore' : 'tip.maximize')}
         onClick={async () => setMax(!!(await window.api.windowToggleMaximize()))}
       >
         <Icon name={max ? 'win-restore' : 'win-max'} size={13} strokeWidth={1.6} />
       </button>
-      <button className="win-ctrl close" title={t('tip.close')} onClick={() => window.api.windowClose()}>
+      <button className="win-ctrl close" title={t('tip.close')} aria-label={t('tip.close')} onClick={() => window.api.windowClose()}>
         <Icon name="close" size={14} />
       </button>
     </div>

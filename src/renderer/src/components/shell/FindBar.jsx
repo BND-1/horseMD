@@ -24,22 +24,23 @@ export default function FindBar({
           ref={findInputRef}
           value={find.query}
           placeholder={t('find.placeholder')}
+          aria-label={t('find.placeholder')}
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') { e.preventDefault(); onPrev(e.shiftKey) }
             if (e.key === 'Escape') onClose()
           }}
         />
-        <span className="findbar-count">
+        <span className="findbar-count" aria-live="polite">
           {find.query ? `${find.active}/${find.matches}` : ''}
         </span>
-        <button title={t('find.prev')} onClick={() => onPrev(true)}>
+        <button title={t('find.prev')} aria-label={t('find.prev')} onClick={() => onPrev(true)}>
           <Icon name="chevron-up" size={14} />
         </button>
-        <button title={t('find.next')} onClick={() => onNext(false)}>
+        <button title={t('find.next')} aria-label={t('find.next')} onClick={() => onNext(false)}>
           <Icon name="chevron-down" size={14} />
         </button>
-        <button title={t('find.close')} onClick={onClose}>
+        <button title={t('find.close')} aria-label={t('find.close')} onClick={onClose}>
           <Icon name="close" size={14} />
         </button>
       </div>
@@ -51,6 +52,7 @@ export default function FindBar({
           ref={replaceInputRef}
           value={find.replace}
           placeholder={t('find.replace.placeholder')}
+          aria-label={t('find.replace.placeholder')}
           onChange={(e) => onReplaceText(e.target.value)}
           onKeyDown={(e) => {
             // Enter = replace this one; Shift+Enter = replace all.

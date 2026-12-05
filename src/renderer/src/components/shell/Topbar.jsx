@@ -52,6 +52,7 @@ export default function Topbar({
         <button
           className="icon-btn drag-no hm-menu-btn"
           title={t('cmd.files')}
+          aria-label={t('cmd.files')}
           onClick={onToggleSidebar}
         >
           <Icon name="menu" size={20} />
@@ -104,6 +105,7 @@ export default function Topbar({
         <button
           className={`icon-btn drag-no hm-readonly-btn${readOnly ? ' active' : ''}`}
           title={readOnly ? t('mobile.readOnlyOff') : t('mobile.readOnlyOn')}
+          aria-label={readOnly ? t('mobile.readOnlyOff') : t('mobile.readOnlyOn')}
           aria-pressed={readOnly}
           onClick={onToggleReadOnly}
         >
@@ -113,6 +115,7 @@ export default function Topbar({
       <button
         className="icon-btn drag-no"
         title={labelWithShortcut(t('welcome.newFile'), 'file.new', effectiveKeybindings)}
+        aria-label={t('welcome.newFile')}
         onClick={onNew}
       >
         <Icon name="plus" size={18} />
@@ -121,6 +124,8 @@ export default function Topbar({
         <button
           className={`icon-btn drag-no${split ? ' active' : ''}`}
           title={split ? t('split.close') : t('split.toggle')}
+          aria-label={split ? t('split.close') : t('split.toggle')}
+          aria-pressed={split}
           onClick={onToggleSplit}
         >
           <Icon name="columns" size={16} />
@@ -139,6 +144,7 @@ export default function Topbar({
       <button
         className="icon-btn drag-no"
         title={labelWithShortcut(t('cmd.palette'), 'view.commandPalette', effectiveKeybindings)}
+        aria-label={t('cmd.palette')}
         onClick={onOpenPalette}
       >
         {/* ⌘ means nothing on a phone; there the palette is "search files and commands". */}

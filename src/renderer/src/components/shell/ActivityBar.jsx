@@ -8,8 +8,9 @@
 // is marked active only while its view is showing.
 import { Icon } from '../icons.jsx'
 import logoUrl from '../../assets/logo-small.png'
+import { labelWithShortcut } from '../../lib/commands/shortcut-labels.js'
 
-export default function ActivityBar({ home, sidebarMode, sidebarOpen, settingsActive, t, onHome, onFiles, onOutline, onSearch, onSettings, onToggleSidebar }) {
+export default function ActivityBar({ home, sidebarMode, sidebarOpen, settingsActive, effectiveKeybindings, t, onHome, onFiles, onOutline, onSearch, onSettings, onToggleSidebar }) {
   const showing = (mode) => sidebarOpen && sidebarMode === mode
   const view = (mode, open) => () => (showing(mode) ? onToggleSidebar() : open())
   return (
@@ -17,13 +18,16 @@ export default function ActivityBar({ home, sidebarMode, sidebarOpen, settingsAc
       <button
         className={`activity-item activity-home${home ? ' active' : ''}`}
         title={t('nav.home')}
+        aria-label={t('nav.home')}
+        aria-pressed={home}
         onClick={onHome}
       >
         <img className="activity-logo" src={logoUrl} alt="HorseMD" />
       </button>
       <button
         className={`activity-item${showing('files') ? ' active' : ''}`}
-        title={t('cmd.files')}
+        title={labelWithShortcut(t('cmd.files'), 'view.showFiles', effectiveKeybindings)}
+        aria-label={t('cmd.files')}
         onClick={view('files', onFiles)}
         aria-pressed={showing('files')}
       >
@@ -31,7 +35,8 @@ export default function ActivityBar({ home, sidebarMode, sidebarOpen, settingsAc
       </button>
       <button
         className={`activity-item${showing('outline') ? ' active' : ''}`}
-        title={t('outline.title')}
+        title={labelWithShortcut(t('outline.title'), 'view.showOutline', effectiveKeybindings)}
+        aria-label={t('outline.title')}
         onClick={view('outline', onOutline)}
         aria-pressed={showing('outline')}
       >
@@ -39,7 +44,8 @@ export default function ActivityBar({ home, sidebarMode, sidebarOpen, settingsAc
       </button>
       <button
         className={`activity-item${showing('search') ? ' active' : ''}`}
-        title={t('cmd.globalSearch')}
+        title={labelWithShortcut(t('cmd.globalSearch'), 'view.globalSearch', effectiveKeybindings)}
+        aria-label={t('cmd.globalSearch')}
         onClick={view('search', onSearch)}
         aria-pressed={showing('search')}
       >
@@ -48,7 +54,9 @@ export default function ActivityBar({ home, sidebarMode, sidebarOpen, settingsAc
       <div className="activity-spacer" />
       <button
         className={`activity-item${settingsActive ? ' active' : ''}`}
-        title={t('nav.settings')}
+        title={labelWithShortcut(t('nav.settings'), 'app.settings', effectiveKeybindings)}
+        aria-label={t('nav.settings')}
+        aria-pressed={settingsActive}
         onClick={onSettings}
       >
         <Icon name="gear" size={20} />
