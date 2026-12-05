@@ -15,10 +15,10 @@
   "main": "out/main/index.cjs",
   "type": "module",
   "scripts": {
-    "dev": "cross-env ELECTRON_RUN_AS_NODE= electron-vite dev",
+    "dev": "node scripts/run-electron-vite.mjs dev",
     "build": "electron-vite build",
-    "preview": "cross-env ELECTRON_RUN_AS_NODE= electron-vite preview",
-    "start": "cross-env ELECTRON_RUN_AS_NODE= electron-vite preview",
+    "preview": "node scripts/run-electron-vite.mjs preview",
+    "start": "node scripts/run-electron-vite.mjs preview",
     "dist": "electron-vite build && electron-builder",
     "dist:dir": "electron-vite build && electron-builder --dir",
     "build:mobile": "vite build --config vite.mobile.config.mjs",
