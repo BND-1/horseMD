@@ -1495,6 +1495,7 @@ export default function App() {
         sidebarMode={sidebarMode}
         sidebarOpen={sidebarOpen}
         settingsActive={!home && activeTab?.kind === 'settings'}
+        effectiveKeybindings={effectiveKeybindings}
         t={t}
         onHome={() => handlers.current.home()}
         onFiles={() => handlers.current.toggleFiles()}
