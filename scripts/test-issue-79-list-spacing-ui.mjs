@@ -125,7 +125,7 @@ async function main() {
       assertVisualListLayout(visualListLayout(beforeEditor.querySelector('ol'), beforeEditor), 'default ordered list')
 
       const settingsButton = buttons().find((button) =>
-        button.title === '设置' || button.title === 'Settings' || textOf(button) === '设置' || textOf(button) === 'Settings'
+        ['设置', 'Settings'].includes(button.getAttribute('aria-label') || button.title) || textOf(button) === '设置' || textOf(button) === 'Settings'
       )
       if (!settingsButton) throw new Error('missing settings button')
       settingsButton.click()

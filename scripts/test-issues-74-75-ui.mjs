@@ -134,7 +134,7 @@ async function main() {
         return button
       }
       await clickButton(
-        (button) => button.title === '设置' || button.title === 'Settings' || textOf(button) === '设置' || textOf(button) === 'Settings',
+        (button) => ['设置', 'Settings'].includes(button.getAttribute('aria-label') || button.title) || textOf(button) === '设置' || textOf(button) === 'Settings',
         'settings'
       )
       await clickButton((button) => ['编辑器', 'Editor'].includes(textOf(button)), 'editor settings')
@@ -176,7 +176,7 @@ async function main() {
         return button
       }
       await clickButton(
-        (button) => button.title === '设置' || button.title === 'Settings' || textOf(button) === '设置' || textOf(button) === 'Settings',
+        (button) => ['设置', 'Settings'].includes(button.getAttribute('aria-label') || button.title) || textOf(button) === '设置' || textOf(button) === 'Settings',
         'settings'
       )
       await clickButton((button) => ['外观', 'Appearance'].includes(textOf(button)), 'appearance settings')

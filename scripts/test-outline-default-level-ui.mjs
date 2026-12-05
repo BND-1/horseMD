@@ -91,7 +91,7 @@ try {
   assert.equal(await visibleItems(), 'A1|A2|A2b|A3b')
 
   // 5. Setting → 1 tier ("1 级"): applies to every document.
-  await app.evaluate(`document.querySelector('.activity-item[title="设置"], .activity-item[title="Settings"]')?.click()`)
+  await app.evaluate(`document.querySelector('.activity-item[aria-label="设置"], .activity-item[aria-label="Settings"]')?.click()`)
   await sleep(400)
   await app.evaluate(`[...document.querySelectorAll('.settings-nav-item')].find((n) => /^(Editor|编辑器)$/.test(n.textContent.trim()))?.click()`)
   await sleep(300)
@@ -105,7 +105,7 @@ try {
   assert.ok(clicked && clicked.length === 5, 'setting row with 5 options')
   await activateTab('a.md')
   // The settings page closes the sidebar (App.jsx); open the outline again.
-  await app.evaluate(`document.querySelector('.activity-item[title="大纲"], .activity-item[title="Outline"]')?.click()`)
+  await app.evaluate(`document.querySelector('.activity-item[aria-label="大纲"], .activity-item[aria-label="Outline"]')?.click()`)
   await waitFor(async () => (await visibleItems()).startsWith('A1'), 'outline did not come back')
   assert.equal(await visibleItems(), 'A1', '1 tier')
   await activateTab('b.md')

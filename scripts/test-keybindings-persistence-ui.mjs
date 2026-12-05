@@ -82,7 +82,7 @@ function uiScript({ mode, primaryMod }) {
     }
 
     await clickButton(
-      (button) => button.title === '设置' || button.title === 'Settings' || textOf(button) === '设置' || textOf(button) === 'Settings',
+      (button) => ['设置', 'Settings'].includes(button.getAttribute('aria-label') || button.title) || textOf(button) === '设置' || textOf(button) === 'Settings',
       'settings'
     )
     await clickButton((button) => /Keyboard|键盘快捷键/.test(textOf(button)), 'keyboard section')

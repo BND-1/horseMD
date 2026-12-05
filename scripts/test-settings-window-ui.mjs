@@ -69,7 +69,7 @@ async function waitFor(fn, label, ms = 10000) {
   }
   throw new Error(`timed out: ${label} (last: ${JSON.stringify(last)})`)
 }
-const settingsSelector = `.activity-bar .activity-item[title="设置"], .activity-bar .activity-item[title="Settings"]`
+const settingsSelector = `.activity-bar .activity-item[aria-label="设置"], .activity-bar .activity-item[aria-label="Settings"]`
 async function openFromGear() {
   await app.evaluate(`document.querySelector(${JSON.stringify(settingsSelector)}).click()`)
   const target = await waitFor(async () => (await settingsPages())[0], 'settings window')

@@ -7,7 +7,7 @@ import { sleep } from './lib/cdp.mjs'
 const app = await launchBuiltElectron({ profileDir: `/tmp/horsemd-settings-mobile-${process.pid}`, port: Number(process.env.CDP_PORT || 9420 + (process.pid % 40)) })
 try {
   await app.send('Runtime.enable'); await sleep(1500)
-  await app.evaluate(`document.querySelector('.activity-item[title="设置"], .activity-item[title="Settings"]')?.click()`); await sleep(600)
+  await app.evaluate(`document.querySelector('.activity-item[aria-label="设置"], .activity-item[aria-label="Settings"]')?.click()`); await sleep(600)
   // Desktop: the typography preview pads its page (an editor rule zeroed it).
   await app.evaluate(`[...document.querySelectorAll('.settings-nav-item')].find(n => /外观|Appearance/.test(n.textContent))?.click()`); await sleep(400)
   const pad = await app.evaluate(`parseFloat(getComputedStyle(document.querySelector('.settings-preview .ProseMirror')).paddingLeft)`)
