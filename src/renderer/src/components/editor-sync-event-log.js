@@ -20,7 +20,7 @@ const blockPath = (view) => {
 }
 
 // Editor controls that are not text (image resize handle, caption button).
-const CONTROLS = '.image-resize-handle, .operation-item, .caption-input'
+const CONTROLS = '.image-resize-handle, .hm-image-resize-handle, .operation-item, .caption-input'
 
 // Keys that produce no beforeinput, or whose handling decides structure.
 const NAMED = new Set(['Enter', 'Tab', 'Backspace', 'Delete', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'])

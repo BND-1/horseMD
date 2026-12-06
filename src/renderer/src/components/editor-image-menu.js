@@ -11,8 +11,9 @@
 //   图片另存为…          — a save dialog (Typora's Save Resources As…).
 // None of them changes the document, so they show in reading mode too.
 import { copyToClipboard, fireToast } from '../ui.js'
+import { getImageResizeState } from './editor-image-resize.js'
 
-const SKIP = '.caption-input, .operation, .operation-item, .image-resize-handle, button, input, textarea'
+const SKIP = '.caption-input, .operation, .operation-item, .image-resize-handle, .hm-image-resize-handle, button, input, textarea'
 
 const kindOf = (url) => {
   if (/^file:/i.test(url)) return 'file'
@@ -22,7 +23,7 @@ const kindOf = (url) => {
 }
 
 // The image under a right-click, or null.
-export function imageMenuContext(target, root) {
+export function imageMenuContext(target, root, view = null) {
   if (!target?.closest || target.closest(SKIP)) return null
   const image = target.closest('img') || target.closest('.image-wrapper')?.querySelector?.('img')
   if (!image || !root?.contains(image)) return null
@@ -35,7 +36,8 @@ export function imageMenuContext(target, root) {
     kind,
     // An image on its own line can be aligned (editor-image-align.js).
     block: image.closest('.milkdown-image-block'),
-    loaded: image.complete && image.naturalWidth > 0
+    loaded: image.complete && image.naturalWidth > 0,
+    resize: view ? getImageResizeState(view, image) : null
   }
 }
 

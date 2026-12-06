@@ -38,6 +38,7 @@ import { REVIEW_KINDS } from './editor-review.js'
 import { createEditorApi } from './editor-api.js'
 import { useEditorLightboxControls } from './editor-lightbox.js'
 import { imageMenuItems, runImageMenuAction } from './editor-image-menu.js'
+import { IMAGE_RESIZE_PRESETS, setImageRatio } from './editor-image-resize.js'
 import { applyImageText, createConfiguredCrepe } from './editor-crepe-setup.js'
 import { mountEditorDomBindings } from './editor-dom-bindings.js'
 import { mountEditorInputTrace, traceEditorEvent } from './editor-input-trace.js'
@@ -182,6 +183,7 @@ export default function Editor({
   const markdownSyntaxRef = useRef(markdownSyntax)
   markdownSyntaxRef.current = markdownSyntax
   const resetParseCachesRef = useRef(null)
+  const resizeImageRef = useRef(null)
   const inlineMathDeleteModeRef = useRef(inlineMathDeleteMode || 'protect')
   inlineMathDeleteModeRef.current = inlineMathDeleteMode || 'protect'
   // The Crepe toolbar remains mounted so changing this setting is immediate and
@@ -595,6 +597,11 @@ export default function Editor({
       publishReprintNow(v.state.doc)
       const below = caretBelowImage(v.state, insertion.block)
       if (below) v.dispatch(below.scrollIntoView())
+    }
+    resizeImageRef.current = (element, ratio) => {
+      const v = viewRef.current
+      if (!v || readOnlyRef.current) return { ok: false }
+      return setImageRatio(v, element, ratio, { markUserEdit })
     }
 
     const handleFrontmatterValueChange = ({ view, getPos }) => {
@@ -2283,6 +2290,7 @@ export default function Editor({
       })
       viewRef.current = null
       crepeRef.current = null
+      resizeImageRef.current = null
       try {
         crepe.destroy()
       } catch {
@@ -2435,6 +2443,32 @@ export default function Editor({
                           >
                             <span className="block-menu-short" aria-hidden="true">{current ? '✓' : ''}</span>
                             <span className="block-menu-name">{t(`imageMenu.align.${align}`)}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+                {!ctxMenu.copyOnly && ctxMenu.image.resize?.resizable && (
+                  <div className="block-menu-resize-row" role="group" aria-label={t('imageMenu.resize')}>
+                    <span className="block-menu-resize-label">{t('imageMenu.resize')}</span>
+                    <div className="block-menu-resize-presets">
+                      {IMAGE_RESIZE_PRESETS.map((preset) => {
+                        const active = Math.abs((ctxMenu.image.resize.ratio ?? 1) - preset) < 0.03
+                        return (
+                          <button
+                            key={preset}
+                            type="button"
+                            className={`block-menu-resize-btn${active ? ' is-active' : ''}`}
+                            data-image-resize={String(preset)}
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => {
+                              const element = ctxMenu.image.element
+                              setCtxMenu(null)
+                              resizeImageRef.current?.(element, preset)
+                            }}
+                          >
+                            {Math.round(preset * 100)}%
                           </button>
                         )
                       })}

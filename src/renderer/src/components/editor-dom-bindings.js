@@ -3,6 +3,7 @@ import { mountEditorContentBindings } from './editor-dom-content.js'
 import { mountCodeBlockFold } from './editor-codeblock-fold.js'
 import { mountSvgCodeBlockToggle } from './editor-svg-codeblock.js'
 import { mountCodeBlockLanguageInput } from './editor-codeblock-language.js'
+import { mountImageResizeEnhancer } from './editor-image-resize.js'
 import { mountEditorInteractionBindings } from './editor-dom-interactions.js'
 import { mountEditorLayoutBindings } from './editor-dom-layout.js'
 
@@ -79,6 +80,7 @@ export function mountEditorDomBindings({
   mountCodeBlockLanguageInput({ view, cleanups, getT, isReadOnly })
   mountCodeBlockFold({ view, cleanups, getT })
   mountSvgCodeBlockToggle({ view, cleanups, getT })
+  mountImageResizeEnhancer({ view, markUserEdit, isReadOnly, cleanups })
 
   const platform = window.api?.platform
   const isMobile = platform === 'ios' || platform === 'android'
