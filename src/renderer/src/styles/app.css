@@ -6999,35 +6999,7 @@ body.hm-table-resizing * {
 .milkdown .milkdown-image-block .hm-image-align button[aria-pressed='true'] { opacity: 1; background: color-mix(in srgb, var(--crepe-color-on-inverse) 28%, transparent); }
 .milkdown .milkdown-image-block .hm-image-align svg { width: 16px; height: 16px; }
 .milkdown .ProseMirror[contenteditable='false'] .hm-image-align { display: none; }
-/* Enhanced image resize handles (editor-image-resize.js):
-   - Make Crepe's bottom bar easier to grab and theme-aware.
-   - Add left/right vertical pill handles and a bottom-right corner handle.
-   - Show a crisp percentage/dimension badge while dragging. */
-.milkdown .milkdown-image-block > .image-wrapper > .image-resize-handle {
-  height: 5px;
-  bottom: -4px;
-  max-width: 96px;
-  width: 36%;
-  min-width: 40px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text) 42%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--bg) 78%, transparent);
-  z-index: 4;
-  transition: opacity 0.16s ease, background 0.16s ease, transform 0.16s ease;
-}
-.milkdown .milkdown-image-block > .image-wrapper > .image-resize-handle::after {
-  content: '';
-  position: absolute;
-  inset: -8px -10px;
-}
-.milkdown .milkdown-image-block.selected > .image-wrapper > .image-resize-handle,
-.milkdown .milkdown-image-block > .image-wrapper.is-resizing > .image-resize-handle {
-  opacity: 0.92;
-}
-.milkdown .milkdown-image-block > .image-wrapper > .image-resize-handle:hover,
-.milkdown .milkdown-image-block > .image-wrapper.is-resizing > .image-resize-handle {
-  background: var(--accent);
-}
+/* Side / corner image resize handles & live badge (editor-image-resize.js). */
 .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle {
   position: absolute;
   z-index: 4;
@@ -7115,10 +7087,21 @@ body.hm-table-resizing * {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
-.milkdown .ProseMirror[contenteditable='false'] .milkdown-image-block > .image-wrapper > .image-resize-handle,
 .milkdown .ProseMirror[contenteditable='false'] .milkdown-image-block > .image-wrapper > .hm-image-resize-handle,
-.milkdown .ProseMirror[contenteditable='false'] .milkdown-image-block > .image-wrapper > .hm-image-resize-badge {
+.milkdown .ProseMirror[contenteditable='false'] .milkdown-image-block > .image-wrapper > .hm-image-resize-badge,
+.app.is-mobile .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle,
+.app.is-mobile .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-badge,
+.app.is-ios .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle,
+.app.is-ios .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-badge,
+.app.is-android .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle,
+.app.is-android .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-badge {
   display: none !important;
+}
+@media (pointer: coarse) {
+  .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle,
+  .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-badge {
+    display: none !important;
+  }
 }
 /* Context menu quick image resize preset row */
 .block-menu-resize-row {
@@ -7130,7 +7113,7 @@ body.hm-table-resizing * {
 }
 .block-menu-resize-label {
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--muted);
   white-space: nowrap;
 }
 .block-menu-resize-presets {
@@ -7143,7 +7126,7 @@ body.hm-table-resizing * {
   border: 1px solid var(--border);
   background: transparent;
   color: var(--text);
-  border-radius: var(--radius-xs, 4px);
+  border-radius: var(--control-radius-sm);
   padding: 2px 6px;
   font-size: 11px;
   line-height: 1.4;
@@ -7152,13 +7135,13 @@ body.hm-table-resizing * {
   transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 .block-menu-resize-btn:hover {
-  background: var(--bg-hover, var(--accent-soft));
+  background: var(--popover-hover);
   border-color: var(--accent);
 }
 .block-menu-resize-btn.is-active {
   background: var(--accent-soft);
   border-color: var(--accent);
-  color: var(--accent-strong, var(--accent));
+  color: var(--accent-strong);
   font-weight: 600;
 }
 /* Hovering a table edge is reserved for Crepe's add-row/add-column control.

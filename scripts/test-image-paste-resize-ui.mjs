@@ -3,8 +3,10 @@
 //   1. Paste on an empty line -> `.milkdown-image-block` with side/corner handles.
 //   2. Drag the right-side handle -> live badge appears, ratio updates, tab dirty,
 //      no rich/source sync warning.
-//   3. Undo (Ctrl/Cmd+Z) -> ratio and rendered height restore to 1.00.
-//   4. Context menu preset (`50%`) -> ratio becomes 0.50 and rendered height halves.
+//   3. Undo (Ctrl/Cmd+Z) -> ratio and rendered height restore to 1.00;
+//      small corner-handle drag near 100% snaps to 1.00; larger corner drag shrinks and undoes cleanly.
+//   4. Context menu preset (`50%`) -> label/button CSS tokens resolve cleanly,
+//      ratio becomes 0.50, rendered height halves, and undo/redo keeps height in sync.
 //   5. Save and cold reopen -> 0.50 ratio persists cleanly with no warning.
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -159,7 +161,7 @@ try {
 
   // 3. Undo restores ratio and rendered height to 1.00.
   const mod = process.platform === 'darwin' ? 4 : 2
-  await pressKey(send, { key: 'z', modifiers: mod })
+  await pressKey(send, { key: 'z', code: 'KeyZ', modifiers: mod })
   await sleep(500)
   const afterUndo = await firstImageBlock(evaluate)
   assert.equal(afterUndo.ratio, 1, `undo restored ratio to 1: ${JSON.stringify(afterUndo)}`)
@@ -169,7 +171,43 @@ try {
   })()`)
   assert.ok(Math.abs(heightAfterUndo.height - heightAfterUndo.origin) < 2, `rendered height restored on undo: ${JSON.stringify(heightAfterUndo)}`)
 
-  // 4. Right-click context menu preset `50%`.
+  // 3b. Corner handle: tiny drag within ±3% snaps to 1.00; larger drag shrinks and undoes cleanly.
+  const cornerSnapPoint = await evaluate(`(() => {
+    const block = (${editor}).querySelector('.milkdown-image-block')
+    const img = block.querySelector('img')
+    const imgRect = img.getBoundingClientRect()
+    const cornerRect = block.querySelector('.hm-image-resize-handle.is-corner').getBoundingClientRect()
+    return {
+      x: cornerRect.x + cornerRect.width / 2,
+      y: cornerRect.y + cornerRect.height / 2,
+      smallDy: -Math.max(2, Math.min(5, imgRect.height * 0.015)),
+      bigDx: -Math.max(24, imgRect.width * 0.14),
+      bigDy: -Math.max(18, imgRect.height * 0.14)
+    }
+  })()`)
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cornerSnapPoint.x, y: cornerSnapPoint.y, button: 'none' })
+  await mouse('mousePressed', cornerSnapPoint.x, cornerSnapPoint.y)
+  await mouse('mouseMoved', cornerSnapPoint.x, cornerSnapPoint.y + cornerSnapPoint.smallDy)
+  await mouse('mouseReleased', cornerSnapPoint.x, cornerSnapPoint.y + cornerSnapPoint.smallDy)
+  await sleep(300)
+  const afterSnap = await firstImageBlock(evaluate)
+  assert.equal(afterSnap.ratio, 1, `small drag near 100% snapped to 1.00: ${JSON.stringify(afterSnap)}`)
+
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cornerSnapPoint.x, y: cornerSnapPoint.y, button: 'none' })
+  await mouse('mousePressed', cornerSnapPoint.x, cornerSnapPoint.y)
+  for (let step = 1; step <= 6; step += 1) {
+    await mouse('mouseMoved', cornerSnapPoint.x + (cornerSnapPoint.bigDx * step) / 6, cornerSnapPoint.y + (cornerSnapPoint.bigDy * step) / 6)
+    await sleep(16)
+  }
+  await mouse('mouseReleased', cornerSnapPoint.x + cornerSnapPoint.bigDx, cornerSnapPoint.y + cornerSnapPoint.bigDy)
+  await sleep(500)
+  const afterCornerDrag = await firstImageBlock(evaluate)
+  assert.ok(afterCornerDrag.ratio < 0.9, `corner drag shrunk ratio: ${afterCornerDrag.ratio}`)
+  await pressKey(send, { key: 'z', code: 'KeyZ', modifiers: mod })
+  await sleep(400)
+  assert.equal((await firstImageBlock(evaluate)).ratio, 1, 'undo after corner drag restored ratio to 1')
+
+  // 4. Right-click context menu preset `50%` (plus CSS token check & undo/redo sync).
   const center = await evaluate(`(() => {
     const r = (${editor}).querySelector('.milkdown-image-block img').getBoundingClientRect()
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
@@ -178,6 +216,22 @@ try {
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: center.x, y: center.y, button: 'right', clickCount: 1 })
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: center.x, y: center.y, button: 'right', clickCount: 1 })
   await waitFor(evaluate, `Boolean(document.querySelector('.block-ctxmenu [data-image-resize="0.5"]'))`, 'context menu 50% preset')
+  const presetStyles = await evaluate(`(() => {
+    const label = document.querySelector('.block-menu-resize-label')
+    const btn = document.querySelector('.block-menu-resize-btn')
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--muted)'
+    document.body.appendChild(probe)
+    const muted = getComputedStyle(probe).color
+    probe.remove()
+    return {
+      labelColor: getComputedStyle(label).color,
+      muted,
+      btnRadius: getComputedStyle(btn).borderRadius
+    }
+  })()`)
+  assert.equal(presetStyles.labelColor, presetStyles.muted, `resize label uses --muted: ${JSON.stringify(presetStyles)}`)
+  assert.equal(presetStyles.btnRadius, '5px', `resize preset uses --control-radius-sm: ${JSON.stringify(presetStyles)}`)
   const presetBtn = await evaluate(`(() => {
     const r = document.querySelector('.block-ctxmenu [data-image-resize="0.5"]').getBoundingClientRect()
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
@@ -196,6 +250,22 @@ try {
   assert.ok(Math.abs(heightAfterPreset.height - heightAfterPreset.origin * 0.5) < 2, `height halved: ${JSON.stringify(heightAfterPreset)}`)
   assert.equal(await warnings(evaluate), '', 'no sync warning after preset')
 
+  // Undo & redo the preset (tests incremental AttrStep sync in both directions).
+  await pressKey(send, { key: 'z', code: 'KeyZ', modifiers: mod })
+  await sleep(400)
+  const presetUndone = await evaluate(`(() => {
+    const img = (${editor}).querySelector('.milkdown-image-block img')
+    return { height: parseFloat(img.style.height), origin: Number(img.dataset.origin) }
+  })()`)
+  assert.ok(Math.abs(presetUndone.height - presetUndone.origin) < 2, `undo after preset restored height: ${JSON.stringify(presetUndone)}`)
+  await pressKey(send, { key: 'z', code: 'KeyZ', modifiers: mod | 8 })
+  await sleep(400)
+  const presetRedone = await evaluate(`(() => {
+    const img = (${editor}).querySelector('.milkdown-image-block img')
+    return { height: parseFloat(img.style.height), origin: Number(img.dataset.origin) }
+  })()`)
+  assert.ok(Math.abs(presetRedone.height - presetRedone.origin * 0.5) < 2, `redo after preset halved height: ${JSON.stringify(presetRedone)}`)
+
   // 5. Save and cold reopen keeps 0.50 ratio cleanly.
   await waitFor(evaluate, `(() => { const b = document.querySelector('.hm-save-fab'); if (!b) return false; b.click(); return true })()`, 'save button')
   await waitFor(evaluate, `!document.querySelector('.hm-save-fab')`, 'saved')
@@ -213,7 +283,7 @@ try {
   assert.equal(reopenedAttrs.ratio, 0.5, `reopened ratio kept: ${JSON.stringify(reopenedAttrs)}`)
   assert.equal(await warnings(reopened), '', 'no warning after reopen')
 
-  console.log('PASS image paste resize: pasted image is immediately resizable via side handle (with live badge), undo restores height, context menu 50% preset works, and save + cold reopen preserves 0.50 ratio')
+  console.log('PASS image paste resize: pasted image gets side/corner handles with live badge and 100% snap, undo/redo restores height, context menu 50% preset works with theme tokens, and save + cold reopen preserves 0.50 ratio')
 } finally {
   if (app) await stopBuiltElectron(app)
   await rm(root, { recursive: true, force: true })

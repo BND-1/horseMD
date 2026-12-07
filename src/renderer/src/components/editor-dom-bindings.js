@@ -80,11 +80,11 @@ export function mountEditorDomBindings({
   mountCodeBlockLanguageInput({ view, cleanups, getT, isReadOnly })
   mountCodeBlockFold({ view, cleanups, getT })
   mountSvgCodeBlockToggle({ view, cleanups, getT })
-  mountImageResizeEnhancer({ view, markUserEdit, isReadOnly, cleanups })
 
   const platform = window.api?.platform
   const isMobile = platform === 'ios' || platform === 'android'
   if (!isMobile) {
+    mountImageResizeEnhancer({ view, markUserEdit, isReadOnly, cleanups })
     const { scanToolbars, cleanup: cleanupToolbarScan } = createToolbarScanner({
       liveEditors,
       self,

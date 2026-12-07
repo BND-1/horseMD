@@ -3,8 +3,12 @@
 //    a live percentage/dimension badge, while keeping Crepe's native bottom
 //    `.image-resize-handle` intact and respecting `data-hm-align`.
 // 2. Programmatically set an image's `ratio` (used by handles and context menu).
-// 3. Keep rendered heights in sync with ProseMirror `ratio` on undo/redo.
-import { Plugin } from '@milkdown/kit/prose/state'
+// 3. Keep rendered heights in sync with ProseMirror `ratio` on undo/redo
+//    without scanning unchanged documents on every keystroke.
+import { Plugin, PluginKey } from '@milkdown/prose/state'
+
+const IMAGE_RESIZE_SYNC_KEY = new PluginKey('hm-image-resize-sync')
+const EMPTY_SYNC_TARGETS = Object.freeze({ positions: [], ranges: [] })
 
 const MIN_RATIO = 0.1
 const MAX_RATIO = 3
@@ -32,6 +36,12 @@ function ensureOriginHeight(img) {
   if (!Number.isFinite(origin) || origin <= 0) return null
   img.dataset.origin = origin.toFixed(2)
   return origin
+}
+
+function applyImageDomHeight(img, heightPx) {
+  const h = heightPx.toFixed(2)
+  img.dataset.height = h
+  img.style.height = `${h}px`
 }
 
 function resolveImageNode(view, element) {
@@ -104,20 +114,13 @@ export function setImageRatio(view, element, nextRatio, { markUserEdit } = {}) {
   const img = element.closest?.('.milkdown-image-block')?.querySelector?.('img') || element.closest?.('img')
   if (img && resolved.kind === 'block') {
     const origin = ensureOriginHeight(img)
-    if (origin) {
-      const h = (origin * ratio).toFixed(2)
-      img.dataset.height = h
-      img.style.height = `${h}px`
-    }
+    if (origin) applyImageDomHeight(img, origin * ratio)
   }
   markUserEdit?.()
   if (resolved.kind === 'block') {
     const current = Number(resolved.node.attrs.ratio ?? 1)
     if (Math.abs(current - ratio) < 0.001) return { ok: true, ratio }
-    const tr = view.state.tr.setNodeMarkup(resolved.pos, undefined, {
-      ...resolved.node.attrs,
-      ratio
-    })
+    const tr = view.state.tr.setNodeAttribute(resolved.pos, 'ratio', ratio)
     view.dispatch(tr)
     return { ok: true, ratio }
   }
@@ -207,7 +210,7 @@ export function mountImageResizeEnhancer({ view, markUserEdit, isReadOnly, clean
   }
 
   const onPointerDown = (event) => {
-    if (event.button !== 0 || isReadOnly?.()) return
+    if (event.pointerType === 'touch' || event.button !== 0 || isReadOnly?.()) return
 
     // Native Crepe bottom handle: don't interfere with Crepe's own drag logic;
     // just show the live percentage/dimension badge while dragging.
@@ -299,15 +302,18 @@ export function mountImageResizeEnhancer({ view, markUserEdit, isReadOnly, clean
         targetHeight = originHeight
       }
       latestRatio = roundRatio(ratio)
-      const h = (originHeight * latestRatio).toFixed(2)
-      img.dataset.height = h
-      img.style.height = `${h}px`
+      applyImageDomHeight(img, originHeight * latestRatio)
       showBadge(wrapper, latestRatio, img)
     }
 
     const finish = (commit) => {
       stopActive()
-      if (commit) setImageRatio(view, img, latestRatio, { markUserEdit })
+      if (commit) {
+        setImageRatio(view, img, latestRatio, { markUserEdit })
+        return
+      }
+      const state = getImageResizeState(view, img)
+      if (state) applyImageDomHeight(img, originHeight * state.ratio)
     }
     const onUp = () => finish(true)
     const onCancel = () => finish(false)
@@ -332,36 +338,126 @@ export function mountImageResizeEnhancer({ view, markUserEdit, isReadOnly, clean
   })
 }
 
+function fragmentHasImageBlock(fragment) {
+  if (!fragment?.childCount) return false
+  for (let i = 0; i < fragment.childCount; i += 1) {
+    const child = fragment.child(i)
+    if (child.type.name === 'image-block') return true
+    if (!child.isTextblock && !child.isLeaf && child.content.size && fragmentHasImageBlock(child.content)) {
+      return true
+    }
+  }
+  return false
+}
+
+function mapSyncTargets(targets, mapping) {
+  if (!targets || (!targets.positions.length && !targets.ranges.length)) return EMPTY_SYNC_TARGETS
+  const positions = []
+  for (const pos of targets.positions) {
+    const mapped = mapping.mapResult(pos, 1)
+    if (!mapped.deletedAfter) positions.push(mapped.pos)
+  }
+  const ranges = []
+  for (const [from, to] of targets.ranges) {
+    const nextFrom = mapping.map(from, -1)
+    const nextTo = mapping.map(to, 1)
+    if (nextTo > nextFrom) ranges.push([nextFrom, nextTo])
+  }
+  return positions.length || ranges.length ? { positions, ranges } : EMPTY_SYNC_TARGETS
+}
+
+function mergeSyncTargets(base, next) {
+  if (!base.positions.length && !base.ranges.length) return next
+  if (!next.positions.length && !next.ranges.length) return base
+  return {
+    positions: [...base.positions, ...next.positions],
+    ranges: [...base.ranges, ...next.ranges]
+  }
+}
+
+export function collectImageRatioTargets(tr) {
+  if (!tr?.docChanged || !tr.steps?.length) return EMPTY_SYNC_TARGETS
+  const positions = []
+  const ranges = []
+  tr.steps.forEach((step, index) => {
+    const rest = tr.mapping.slice(index + 1)
+    if (typeof step.attr === 'string' && Number.isInteger(step.pos)) {
+      if (step.attr !== 'ratio') return
+      const mapped = rest.mapResult(step.pos, 1)
+      if (!mapped.deletedAfter) positions.push(mapped.pos)
+      return
+    }
+    if (step.slice && fragmentHasImageBlock(step.slice.content)) {
+      step.getMap().forEach((_oldStart, _oldEnd, start, end) => {
+        const from = rest.map(start, -1)
+        const to = rest.map(end, 1)
+        if (to > from) ranges.push([from, to])
+      })
+    }
+  })
+  return positions.length || ranges.length ? { positions, ranges } : EMPTY_SYNC_TARGETS
+}
+
+function syncImageBlockAt(view, node, pos, seen) {
+  if (node?.type?.name !== 'image-block' || seen.has(pos)) return
+  seen.add(pos)
+  const domNode = view.nodeDOM(pos)
+  const block = domNode instanceof HTMLElement
+    ? (domNode.matches('.milkdown-image-block') ? domNode : domNode.querySelector?.('.milkdown-image-block'))
+    : null
+  const wrapper = block?.querySelector?.(':scope > .image-wrapper')
+  if (!wrapper || wrapper.classList.contains('is-resizing')) return
+  const img = wrapper.querySelector('img')
+  if (!img) return
+  const origin = ensureOriginHeight(img)
+  if (!origin) return
+  const ratio = Number(node.attrs.ratio ?? 1)
+  if (!Number.isFinite(ratio) || ratio <= 0) return
+  const expected = origin * ratio
+  const current = Number(img.dataset.height) || parseFloat(img.style.height) || 0
+  if (Math.abs(current - expected) > 0.1) {
+    applyImageDomHeight(img, expected)
+  }
+}
+
 // Keep rendered `.milkdown-image-block` heights in sync with ProseMirror's
 // `ratio` attr after undo/redo, context-menu presets, or programmatic updates
 // (Crepe's ImageViewer only reads `ratio` once inside img `onLoad`).
 export function createImageResizeSyncPlugin() {
   return new Plugin({
+    key: IMAGE_RESIZE_SYNC_KEY,
+    state: {
+      init: () => EMPTY_SYNC_TARGETS,
+      apply(tr, prev) {
+        if (!tr.docChanged) return tr.getMeta('appendedTransaction') ? prev : EMPTY_SYNC_TARGETS
+        const base = tr.getMeta('appendedTransaction') ? mapSyncTargets(prev, tr.mapping) : EMPTY_SYNC_TARGETS
+        return mergeSyncTargets(base, collectImageRatioTargets(tr))
+      }
+    },
     view: () => ({
       update(view, prevState) {
         if (prevState.doc === view.state.doc) return
-        view.state.doc.descendants((node, pos) => {
-          if (node.type.name !== 'image-block') return
-          const domNode = view.nodeDOM(pos)
-          const block = domNode instanceof HTMLElement
-            ? (domNode.matches('.milkdown-image-block') ? domNode : domNode.querySelector?.('.milkdown-image-block'))
-            : null
-          const wrapper = block?.querySelector?.(':scope > .image-wrapper')
-          if (!wrapper || wrapper.classList.contains('is-resizing')) return
-          const img = wrapper.querySelector('img')
-          if (!img) return
-          const origin = ensureOriginHeight(img)
-          if (!origin) return
-          const ratio = Number(node.attrs.ratio ?? 1)
-          if (!Number.isFinite(ratio) || ratio <= 0) return
-          const expected = origin * ratio
-          const current = Number(img.dataset.height) || parseFloat(img.style.height) || 0
-          if (Math.abs(current - expected) > 1) {
-            const h = expected.toFixed(2)
-            img.dataset.height = h
-            img.style.height = `${h}px`
-          }
-        })
+        const targets = IMAGE_RESIZE_SYNC_KEY.getState(view.state)
+        if (!targets || (!targets.positions.length && !targets.ranges.length)) return
+        const doc = view.state.doc
+        const size = doc.content.size
+        const seen = new Set()
+        for (const pos of targets.positions) {
+          if (pos < 0 || pos >= size) continue
+          syncImageBlockAt(view, doc.nodeAt(pos), pos, seen)
+        }
+        for (const [rawFrom, rawTo] of targets.ranges) {
+          const from = Math.max(0, Math.min(size, rawFrom))
+          const to = Math.max(from, Math.min(size, rawTo))
+          if (to <= from) continue
+          doc.nodesBetween(from, to, (node, pos) => {
+            if (node.type.name === 'image-block') {
+              syncImageBlockAt(view, node, pos, seen)
+              return false
+            }
+            return !node.isTextblock
+          })
+        }
       }
     })
   })

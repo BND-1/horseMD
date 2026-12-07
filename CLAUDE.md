@@ -968,6 +968,23 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   logs a press on the handle (`press image-resize-handle`): it prevents the
   mouse events, so a resize left no event. Locked by `test:image-resize-ui`
   (real drags on the handle, one held 9 s; save, cold reopen; Windows too).
+  - Side / corner handles, live badge, presets & undo sync (`editor-image-resize.js`):
+    `.milkdown-image-block > .image-wrapper` gets desktop left/right pill
+    handles (`.hm-image-resize-handle.is-left` / `.is-right`, scaling
+    symmetrically `2×dx` when centred and `1×dx` when `data-hm-align` is
+    left/right) and a bottom-right corner handle (`.is-corner`), plus a live
+    percentage/pixel badge (`.hm-image-resize-badge`, also shown during native
+    `.image-resize-handle` drags). Dragging within ±3% of `100%` snaps to
+    `1.00` (`Alt` bypasses snap). The image context menu adds `25% / 50% / 75% /
+    100%` presets (`setImageRatio`, upgrading a lone inline image paragraph to
+    `image-block`). Handles and badge are hidden on mobile/touch
+    (`.app.is-ios` / `.app.is-android` / `.app.is-mobile`, `@media (pointer: coarse)`,
+    skipped in `editor-dom-bindings.js`, and `pointerType === 'touch'` ignored).
+    `createImageResizeSyncPlugin()` keeps rendered `img` height synced with
+    `node.attrs.ratio` on undo/redo and source→rich updates (Crepe's
+    `ImageViewer` only reads `ratio` once inside `img.onLoad`) by inspecting
+    only `ratio` `AttrStep`s and replaced slices containing `image-block` (no
+    full-doc scan on typing). Locked by `test:image-paste-resize-ui`.
 - **Table paste** (`editor-table-paste.js`, #152): a GFM table is a plain
   grid with one paragraph per cell, so anything else fails the save gate
   closed. Merged cells (colspan/rowspan from Excel/WPS/web) are split by a
