@@ -38,6 +38,7 @@ import { REVIEW_KINDS } from './editor-review.js'
 import { createEditorApi } from './editor-api.js'
 import { useEditorLightboxControls } from './editor-lightbox.js'
 import { imageMenuItems, runImageMenuAction } from './editor-image-menu.js'
+import { uploadLocalImages } from './editor-image-upload.js'
 import { applyImageText, createConfiguredCrepe } from './editor-crepe-setup.js'
 import { mountEditorDomBindings } from './editor-dom-bindings.js'
 import { mountEditorInputTrace, traceEditorEvent } from './editor-input-trace.js'
@@ -1937,6 +1938,21 @@ export default function Editor({
           markUserEdit()
           return setImageAlign(v, block, align)
         }
+        // Right-click an image › 上传图片 / 上传所有本地图片, and the command
+        // (#196). `target`: one image (localImageAtElement), null = all.
+        api.uploadLocalImages = (target = null) => {
+          const v = viewRef.current
+          if (!v || !v.editable) return Promise.resolve(null)
+          return uploadLocalImages(v, {
+            target,
+            getCommand: () => uploadCmdRef.current,
+            getDocPath: () => docPathRef.current,
+            t: (key, vars) => tRef.current(key, vars),
+            notify: (message) => (typeof message === 'string' ? fireToast(message) : fireToast(message.msg, message)),
+            onEdit: () => markUserEdit(),
+            onOpenSettings: () => window.dispatchEvent(new CustomEvent('hm:open-settings', { detail: { section: 'files' } }))
+          })
+        }
         api.runTableAction = (action) => {
           const v = viewRef.current
           if (!v || !v.editable) return false
@@ -2034,7 +2050,9 @@ export default function Editor({
           markdownOffsetFromViewportTop,
           getScrollAnchors: api.getScrollAnchors,
           getTextCounts: api.getTextCounts,
-          getSelectionCounts: api.getSelectionCounts
+          getSelectionCounts: api.getSelectionCounts,
+          // 上传所有本地图片 (#196, command image.uploadAll).
+          uploadLocalImages: (target) => api.uploadLocalImages(target)
         })
 
         // Append the remaining chunks of a huge doc in the background so the open
@@ -2406,6 +2424,24 @@ export default function Editor({
                     }}
                   >
                     <span className="block-menu-short" aria-hidden="true">{short}</span>
+                    <span className="block-menu-name">{t(label)}</span>
+                  </button>
+                ))}
+                {!ctxMenu.copyOnly && ctxMenu.image.upload && [
+                  ['upload', 'imageMenu.upload', ctxMenu.image.upload],
+                  ...(ctxMenu.image.localImages > 1 ? [['uploadAll', 'imageMenu.uploadAll', null]] : [])
+                ].map(([action, label, target]) => (
+                  <button
+                    key={action}
+                    className="block-menu-item"
+                    data-image-menu={action}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setCtxMenu(null)
+                      void apiRef.current?.uploadLocalImages?.(target)
+                    }}
+                  >
+                    <span className="block-menu-short" aria-hidden="true">⇡</span>
                     <span className="block-menu-name">{t(label)}</span>
                   </button>
                 ))}

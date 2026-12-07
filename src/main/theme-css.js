@@ -27,6 +27,16 @@ const safeDecode = (value) => {
 
 const inside = (root, full) => full === root || full.startsWith(root + sep)
 
+// The local (relative) refs a CSS file @imports, as written (theme-list.js).
+export function localImportRefs(source) {
+  const refs = []
+  for (const match of String(source || '').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(IMPORT_RE)) {
+    const ref = safeDecode((match[2] || match[4] || '').trim())
+    if (ref && !isAbsoluteRef(ref)) refs.push(ref)
+  }
+  return refs
+}
+
 export function rewriteThemeUrls(css, baseDir) {
   return css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (match, _quote, ref) => {
     const target = (ref || '').trim()

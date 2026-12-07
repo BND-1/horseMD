@@ -14,6 +14,7 @@ import { tableMenuContext } from './editor-table-insert.js'
 import { htmlSpanMenuContext } from './editor-html-span-commands.js'
 import { readMermaidCodeSource, refreshMermaidPreviewFromCodeBlock } from './editor-mermaid.js'
 import { imageMenuContext } from './editor-image-menu.js'
+import { localImageAtElement, localImagesIn } from './editor-image-upload.js'
 
 export function mountEditorInteractionBindings({
   view,
@@ -190,6 +191,13 @@ export function mountEditorInteractionBindings({
         x: event.clientX, y: event.clientY, copySelection, copyOnly: true, headingFold, image
       } : null)
       return
+    }
+    // A local image can go to the image host (#196): which one, and how many
+    // distinct local images the document has (上传所有本地图片 when > 1).
+    if (image && typeof window.api?.uploadLocalImage === 'function') {
+      const current = viewRef.current || view
+      image.upload = localImageAtElement(current, image.element)
+      image.localImages = image.upload ? new Set(localImagesIn(current.state.doc).map((img) => img.src)).size : 0
     }
     // A selection update can make Crepe refresh a table node view. Its internal
     // horizontal scroller is not part of ProseMirror state, so preserve it

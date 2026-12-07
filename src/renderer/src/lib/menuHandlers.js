@@ -26,6 +26,7 @@ const COMMAND_PALETTE_ICONS = {
   'file.history': 'history',
   'file.deleted': 'trash',
   'file.attach': 'paperclip',
+  'image.uploadAll': 'upload',
   'file.exportPdf': 'file',
   'file.exportHtml': 'globe',
   'file.exportPandocDocx': 'file',
@@ -64,6 +65,7 @@ export const SETTINGS_BACKGROUND_HANDLERS = new Set([
   'save',
   'saveAs',
   'attachFile',
+  'uploadLocalImages',
   'exportPdf',
   'exportHtml',
   'exportPandocDocx',
@@ -98,6 +100,7 @@ export const SETTINGS_BACKGROUND_HANDLERS = new Set([
 // menu, palette and shortcuts all dispatch through createMenuHandlers.
 export const READ_ONLY_BLOCKED_HANDLERS = new Set([
   'attachFile',
+  'uploadLocalImages',
   'replace',
   'reviewAdd',
   'reviewDelete',
@@ -128,6 +131,7 @@ export function createMenuHandlers({
   outlineDocId,
   headingFold,
   renameFile,
+  uploadLocalImages,
   fileHistory,
   deletedFiles,
   newTab,
@@ -194,6 +198,7 @@ export function createMenuHandlers({
       if (id) saveTab(id, true)
     },
     attachFile: attachFiles,
+    uploadLocalImages: () => uploadLocalImages?.(),
     renameFile: () => renameFile?.(),
     fileHistory: () => fileHistory?.(),
     deletedFiles: () => deletedFiles?.(),

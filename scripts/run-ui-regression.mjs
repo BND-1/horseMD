@@ -269,8 +269,12 @@ const standalone = [
     script: 'scripts/test-svg-codeblock-ui.mjs'
   },
   {
-    name: '$$ math blocks: typing in a slash-menu 公式 block and in LF / CRLF file blocks stays in sync',
+    name: '$$ math blocks: typing in a slash-menu 公式 block and in LF / CRLF file blocks stays in sync; #191 $$\\begin{…} … \\end{…}$$ drawn and edited in its spelling',
     script: 'scripts/test-math-block-edit-ui.mjs'
+  },
+  {
+    name: '$$ blocks whose formula starts / ends on the $$ lines (pure, #191): parse, spec corpus + repository files unchanged, scanners agree',
+    script: 'scripts/test-math-flow.mjs'
   },
   {
     name: 'Paste into a list item (#171): fenced code into a new item, CRLF kept, lists below a nested fence / lone CR compared correctly',
@@ -335,6 +339,10 @@ const standalone = [
   {
     name: 'Mermaid in every theme: 22 diagram types × 6 built-in + 2 custom themes redraw on a switch; labels 4.5:1, connectors / arrowheads 3:1, none outside its diagram',
     script: 'scripts/test-mermaid-theme-contrast-ui.mjs'
+  },
+  {
+    name: 'Mermaid labels keep the text size Mermaid measured (#192): every label element in 23 diagrams equals a copy in <body>; default, largest font / line height, custom theme',
+    script: 'scripts/test-mermaid-font-size-ui.mjs'
   },
   {
     name: 'Window position / size memory rules (missing monitor, oversized, minimized, full screen)',
@@ -469,6 +477,10 @@ const standalone = [
     script: 'scripts/test-session-restore-kill-ui.mjs'
   },
   {
+    name: 'The first-run welcome document follows the interface language while untouched',
+    script: 'scripts/test-welcome-language-ui.mjs'
+  },
+  {
     name: 'Cloud sync: an upload lock (数据胶囊-style 429) is waited out with progress shown',
     script: 'scripts/test-sync-throttle-ui.mjs'
   },
@@ -485,12 +497,24 @@ const standalone = [
     script: 'scripts/test-image-host-path-ui.mjs'
   },
   {
+    name: 'Image host = PicGo app (#193): a temp-file path in {list} (not a data URI), PicGo\'s reason on failure, form data for another machine, paste → URL',
+    script: 'scripts/test-picgo-upload-ui.mjs'
+  },
+  {
+    name: 'Upload images already in the document (#196): 上传图片 / 上传所有本地图片 / palette; only the URLs change, one undo step',
+    script: 'scripts/test-image-upload-local-ui.mjs'
+  },
+  {
     name: 'External change keeps the reader in place (rich in place, source scroll+caret, #158)',
     script: 'scripts/test-external-reload-position-ui.mjs'
   },
   {
     name: 'F2 rename: inline tree / folder / dialog; open tabs follow tree renames (#156)',
     script: 'scripts/test-rename-f2-ui.mjs'
+  },
+  {
+    name: 'File tree leaves out image folders (assets, *.assets) without Markdown; 显示隐藏文件 shows them (#194)',
+    script: 'scripts/test-tree-image-folders-ui.mjs'
   },
   {
     name: 'Outline default level, one-click expand all, Mod+Alt+[ / ], per-doc folds (#122)',

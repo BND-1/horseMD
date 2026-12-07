@@ -27,6 +27,9 @@ async function session(name, content, run) {
       await sleep(150)
     }
     await sleep(600)
+    // An older installed build (Windows runs) shows the update card over the
+    // document's right side.
+    await evaluate(`document.querySelector('.update-toast-close')?.click()`)
     await evaluate(`(() => { window.__toasts = []; const seen = new WeakSet(); new MutationObserver(() => { for (const n of document.querySelectorAll('.hm-toast-msg')) { if (!seen.has(n)) { seen.add(n); window.__toasts.push(n.textContent) } } }).observe(document.body, { childList: true, subtree: true }) })()`)
     const h = {
       app,
@@ -84,8 +87,20 @@ async function session(name, content, run) {
 // Open a math block's code (Crepe shows only the formula by default), put the
 // caret at the end of `text` inside it.
 async function editMath(h, text) {
-  await h.evaluate(`[...document.querySelectorAll('.milkdown-code-block')].find((n) => n.offsetParent && n.querySelector('.language-button')?.textContent.trim() === 'LaTeX').querySelector('.preview-toggle-button').click()`)
+  // The block that holds `text` (the first LaTeX block when none does).
+  await h.evaluate(`((text) => {
+    const latex = [...document.querySelectorAll('.milkdown-code-block')].filter((n) => n.offsetParent && n.querySelector('.language-button')?.textContent.trim() === 'LaTeX')
+    const block = latex.find((n) => n.querySelector('.cm-content')?.textContent.includes(text)) || latex[0]
+    block.querySelector('.preview-toggle-button').click()
+  })(${JSON.stringify(text)})`)
   await sleep(500)
+  // In view first: a smaller window (Windows) had the line below the fold,
+  // and the click missed the editor.
+  await h.evaluate(`((text) => {
+    const line = [...document.querySelectorAll('.milkdown-code-block .cm-line')].find((n) => n.offsetParent && n.textContent.includes(text))
+    line.scrollIntoView({ block: 'center' })
+  })(${JSON.stringify(text)})`)
+  await sleep(400)
   const point = await h.evaluate(`((text) => {
     const line = [...document.querySelectorAll('.milkdown-code-block .cm-line')].find((n) => n.offsetParent && n.textContent.includes(text))
     const range = document.createRange(); range.selectNodeContents(line); range.collapse(false)
@@ -230,7 +245,78 @@ try {
     assert.equal(await fs.readFile(file, 'utf8'), 'a\n\n$$x^2+1$$\n\nb\n', 'saved bytes')
   })
 
-  console.log('PASS math block edit UI: one-line $$…$$ stays as written (click, edit);  a new document\'s formula keeps \\\\ / <br /> / \\{ (no warning, no failed check); LaTeX \\\\ line breaks survive a full serialization;  typing in a slash-menu 公式 block and in $$ blocks from LF / CRLF files keeps the source exact, no mismatch warning')
+  // 8. #191: the formula starts on the opening `$$` line and ends on the
+  // closing one (`$$\begin{aligned}` … `\end{aligned}$$`, the issue's two
+  // formulas). It was a KaTeX error (the opening line was thrown away) and
+  // the block ran on to the end of the document. Now: two formulas drawn,
+  // the text after them is text, a click changes nothing.
+  const issue191 = [
+    '# 推导',
+    '',
+    '$$\\begin{aligned}',
+    '\\sum_{i=1}^n \\sum_{j=i}^n R(i, j)',
+    '&= \\sum_{i=1}^n \\sum_{j=i}^n (i - 1) + \\sum_{j=1}^n j(n - j) \\\\',
+    '&= 2 \\sum_{k=1}^{n-1} k(n - k) \\\\',
+    '\\end{aligned}$$',
+    '',
+    '矩阵：',
+    '',
+    '$$r_{ij} = \\begin{pmatrix}',
+    '1 & 2 & 5/2 & 6 \\\\',
+    '1/2 & 1 & 3/2 & 3 \\\\',
+    '\\end{pmatrix}$$',
+    '',
+    '## 后半篇',
+    '',
+    '$$5 块钱的东西',
+    '这一行不是公式。',
+    '',
+    '尾段。',
+    ''
+  ].join('\n')
+  const blocks = (h) => h.evaluate(`(() => {
+    const pm = [...document.querySelectorAll('.ProseMirror')].find((n) => n.offsetParent)
+    return {
+      math: [...pm.querySelectorAll('.milkdown-code-block')].map((b) => ({
+        katex: Boolean(b.querySelector('.preview .katex')),
+        error: b.querySelector('.katex-error')?.dataset.hmMathError || b.querySelector('.katex-error')?.getAttribute('title') || null
+      })),
+      blocks: [...pm.children].map((n) => n.tagName.toLowerCase() + (n.classList.contains('milkdown-code-block') ? '.math' : '') + ':' + n.textContent.trim().slice(0, 12))
+    }
+  })()`)
+  await session('issue-191-open', issue191, async (h, file) => {
+    await sleep(800)
+    const seen = await blocks(h)
+    assert.deepEqual(seen.math, [{ katex: true, error: null }, { katex: true, error: null }], `two formulas drawn, no KaTeX error: ${JSON.stringify(seen)}`)
+    assert.ok(seen.blocks.some((b) => b.startsWith('h2:后半篇')), `the heading after the formulas is a heading: ${JSON.stringify(seen.blocks)}`)
+    assert.ok(seen.blocks.some((b) => b.startsWith('p:$$5 块钱的东西')), `an unclosed $$ line is text: ${JSON.stringify(seen.blocks)}`)
+    assert.ok(seen.blocks.some((b) => b.startsWith('p:尾段')), 'nothing swallowed')
+    await h.click(await h.endOfText('矩阵'))
+    await sleep(800)
+    assert.equal(await h.source(), issue191, 'a click does not rewrite the formulas')
+    assert.equal(await h.evaluate(`Boolean(document.querySelector('.tab.active .tab-close.dirty'))`), false, 'not dirty')
+    assert.deepEqual(await h.toasts(), [])
+    assert.equal(await fs.readFile(file, 'utf8'), issue191)
+  })
+
+  // 9. Editing such a formula keeps its spelling: a line typed in the
+  // middle, then text added on the closing line.
+  await session('issue-191-edit', issue191, async (h, file) => {
+    await editMath(h, '1/2 & 1 & 3/2 & 3')
+    await h.key('Enter')
+    // (No `&` / `.`: this helper sends a character's code as the key code,
+    // and 38 / 46 are ↑ / Delete.)
+    await h.type('x + y \\\\')
+    await sleep(1500)
+    assert.deepEqual(await h.toasts(), [], 'no warning while typing in the formula')
+    const expected = issue191.replace('1/2 & 1 & 3/2 & 3 \\\\\n', '1/2 & 1 & 3/2 & 3 \\\\\nx + y \\\\\n')
+    assert.equal(await h.source(), expected, 'only the typed line is new; `$$r_{ij}` and `\\end{pmatrix}$$` stay')
+    await h.save()
+    assert.equal(await fs.readFile(file, 'utf8'), expected, 'saved bytes')
+    assert.deepEqual((await blocks(h)).math.map((m) => m.error), [null, null], 'still drawn')
+  })
+
+  console.log('PASS math block edit UI: #191 $$\\begin{…} … \\end{…}$$ drawn, nothing after it swallowed, an unclosed $$ line stays text, editing keeps the spelling; one-line $$…$$ stays as written (click, edit);  a new document\'s formula keeps \\\\ / <br /> / \\{ (no warning, no failed check); LaTeX \\\\ line breaks survive a full serialization;  typing in a slash-menu 公式 block and in $$ blocks from LF / CRLF files keeps the source exact, no mismatch warning')
 } finally {
   await fs.rm(root, { recursive: true, force: true })
 }

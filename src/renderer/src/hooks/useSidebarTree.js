@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { dirName as parentDir, normalizePathKey } from '../paths.js'
+import { withoutImageFolders } from '../lib/tree-image-folders.js'
 
 export function useSidebarTree({ folderRoots, activePath, refreshNonce }) {
   const [childrenMap, setChildrenMap] = useState({})
@@ -11,7 +12,8 @@ export function useSidebarTree({ folderRoots, activePath, refreshNonce }) {
   const folderRootsKey = folderRoots.join('\n')
 
   const loadDir = useCallback(async (dir) => {
-    const nodes = await window.api.readDir(dir)
+    // Folders of pasted images hold no Markdown: not listed (#194).
+    const nodes = await withoutImageFolders(await window.api.readDir(dir), (path) => window.api.readDir(path))
     setChildrenMap((current) => ({ ...current, [dir]: nodes }))
     return nodes
   }, [])

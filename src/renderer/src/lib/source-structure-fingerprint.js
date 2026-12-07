@@ -18,18 +18,25 @@ import { mathFromMarkdown } from 'mdast-util-math'
 import { frontmatter } from 'micromark-extension-frontmatter'
 import { frontmatterFromMarkdown } from 'mdast-util-frontmatter'
 import { latexDelimitersGeneration, latexDelimitersSyntax } from './latex-delimiters.js'
+import { hasInnerMathRun, mathCloseIndex, mathFlowSyntax, mathOpenLine } from './math-flow.js'
 
 const markerPattern = /^([-+*]|\d{1,9}[.)])([ \t]+)(.*)$/
 const fenceLinePattern = /^ {0,3}(`{3,}|~{3,})([^\r\n]*)$/
 const closingFencePattern = /^ {0,3}(`{3,}|~{3,})[ \t]*$/
 
-// `$$` display math is a fence too (remark-math): `- x` inside is LaTeX.
-const mathOpenPattern = /^ {0,3}(\${2,})[ \t]*([^$\r\n]*)$/
-const mathClosePattern = /^ {0,3}(\${2,})[ \t]*$/
-
-const openingFence = (line) => {
-  const mathMatch = String(line || '').match(mathOpenPattern)
-  if (mathMatch) return { char: '$', length: mathMatch[1].length }
+// `$$` display math is a fence too (lib/math-flow.js): `- x` inside is
+// LaTeX. `$$` + formula text opens one only when a later line ends it
+// before a blank line (#191); `following(at)` reads the lines after it.
+const openingFence = (line, following) => {
+  const math = mathOpenLine(line)
+  if (math) {
+    if (!math.text) return { char: '$', length: math.size }
+    for (let at = 0; ; at += 1) {
+      const next = following?.(at)
+      if (next === undefined || !next.trim() || hasInnerMathRun(next, math.size)) break
+      if (mathCloseIndex(next, math.size) >= 0) return { char: '$', length: math.size }
+    }
+  }
   const match = String(line || '').match(fenceLinePattern)
   if (!match) return null
   const run = match[1]
@@ -43,7 +50,9 @@ const openingFence = (line) => {
 }
 
 const closesFence = (line, fence) => {
-  const match = String(line || '').match(fence?.char === '$' ? mathClosePattern : closingFencePattern)
+  // A `$$` block ends at a line ending in a long enough `$` run.
+  if (fence?.char === '$') return mathCloseIndex(String(line || ''), fence.length) >= 0
+  const match = String(line || '').match(closingFencePattern)
   return Boolean(
     match && fence &&
     match[1][0] === fence.char &&
@@ -208,7 +217,8 @@ const fingerprint = (markdown) => {
     const close = lines.findIndex((line, index) => index > 0 && /^(---|\.\.\.)[ \t]*$/.test(line))
     if (close > 0) lines.splice(0, close + 1, '')
   }
-  for (const rawLine of lines) {
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+    const rawLine = lines[lineIndex]
     if (fence) {
       // Code inside a list item ends with the item: a line left of its
       // content column (micromark closes the container, then the fence).
@@ -233,7 +243,10 @@ const fingerprint = (markdown) => {
     const lineColumn = rawLine.trim() ? leadingColumns(rawLine) : 0
     const container = openItems.filter((column) => column <= lineColumn).at(-1) ?? 0
     const relative = container ? dropColumns(rawLine, container) : rawLine
-    const openedFence = openingFence(relative)
+    const openedFence = openingFence(relative, (at) => {
+      const next = lines[lineIndex + 1 + at]
+      return next === undefined ? undefined : dropColumns(next, container)
+    })
     if (openedFence) {
       fence = { ...openedFence, container }
       while (openItems.length && openItems[openItems.length - 1] > container) openItems.pop()
@@ -487,7 +500,7 @@ function exactFingerprint(markdown) {
   if (cached) return cached
   if (!parseOptions) {
     parseOptions = {
-      extensions: [gfm(), math(), frontmatter(), latexDelimitersSyntax],
+      extensions: [gfm(), math(), mathFlowSyntax, frontmatter(), latexDelimitersSyntax],
       mdastExtensions: [gfmFromMarkdown(), mathFromMarkdown(), frontmatterFromMarkdown()]
     }
   }

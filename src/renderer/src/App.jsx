@@ -576,6 +576,12 @@ export default function App() {
     openSettingsTab()
   }, [settingsInWindow, isSecondary, openSettingsTab])
   const openSettingsHere = useCallback(() => openSettingsAt(), [openSettingsAt])
+  // A toast's button (e.g. 图床 not set, #196) opens Settings at a section.
+  useEffect(() => {
+    const onOpen = (e) => openSettingsAt(e.detail?.section || null)
+    window.addEventListener('hm:open-settings', onOpen)
+    return () => window.removeEventListener('hm:open-settings', onOpen)
+  }, [openSettingsAt])
   // Requests from the settings window (window:toMain): a folder enabled for
   // sync joins the workspace; the deleted-files dialog and the update
   // download prompt live in this window.
@@ -676,11 +682,13 @@ export default function App() {
 
   // Sync the show-hidden-files setting to main (readTree filter) + refresh the
   // file tree when it changes (#29).
+  // Image folders (#194, lib/tree-image-folders.js) follow the same switch
+  // and the image folder setting: refresh on either.
   useEffect(() => {
     if (isSecondary) return
     window.api.setShowHidden?.(settings.showHiddenFiles)
     if (folderRoots.length) bumpRefresh()
-  }, [isSecondary, settings.showHiddenFiles, bumpRefresh, folderRoots])
+  }, [isSecondary, settings.showHiddenFiles, settings.imageSaveMode, settings.imageSaveFolder, bumpRefresh, folderRoots])
 
   // Keep main's close-to-tray behavior in sync with the persisted preference
   // (opt-in: both sides default to off, so this only pushes explicit choices).
@@ -1063,6 +1071,17 @@ export default function App() {
       dom?.dispatchEvent(new CustomEvent('hm-heading-fold', { detail: { action } }))
     },
     renameFile: renameFileCommand,
+    // 上传所有本地图片 (#196): the rich editor of the pane being worked in.
+    uploadLocalImages: () => {
+      if (home) return
+      const id = pickEditableId()
+      const api = id ? editorApis.current[id] : null
+      if (!api?.uploadLocalImages || sourceModeIds.has(id)) {
+        fireToast(t('imghost.richOnly'))
+        return
+      }
+      void api.uploadLocalImages(null)
+    },
     fileHistory: fileHistoryCommand,
     deletedFiles: deletedFilesCommand,
     newTab,
@@ -1883,18 +1902,19 @@ export default function App() {
       {toast?.action ? (
         // An error toast with an action (查看详情): a light card like the
         // update prompt — icon, title, message, the ask, 关闭 / action.
+        // `action.title` replaces 出了点问题; `closeOnRun` closes the card.
         <div className="hm-toast sticky has-action" role="alertdialog" key={toast.key}>
           <div className="hm-alert-head">
             <span className="hm-alert-icon"><Icon name="alert" size={18} /></span>
             <div className="hm-alert-text">
-              <div className="hm-alert-title">{t('syncReport.toastTitle')}</div>
+              <div className="hm-alert-title">{toast.action.title || t('syncReport.toastTitle')}</div>
               <div className="hm-toast-msg">{toast.msg}</div>
               {toast.action.hint && <div className="hm-toast-hint">{toast.action.hint}</div>}
             </div>
           </div>
           <div className="hm-alert-foot">
             <button className="hm-alert-secondary" onClick={() => setToast(null)}>{t('syncReport.close')}</button>
-            <button className="hm-toast-action" onClick={() => toast.action.run()}>{toast.action.label}</button>
+            <button className="hm-toast-action" onClick={() => { toast.action.run(); if (toast.action.closeOnRun) setToast(null) }}>{toast.action.label}</button>
           </div>
         </div>
       ) : toast && (

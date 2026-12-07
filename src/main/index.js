@@ -27,6 +27,9 @@ import { createMainWindowState } from './window-state.js'
 import { ALWAYS_ON_TOP_MENU_ID, createAlwaysOnTop } from './always-on-top.js'
 import { importPastedImages } from './pasted-images.js'
 import { imageDirFor, isInside, linkForFile, markdownDestination } from './image-folder.js'
+import { isLoopbackEndpoint, picgoUploadRequest, picgoUploadResult, safeUploadName } from './picgo-upload.js'
+import { listThemeFiles } from './theme-list.js'
+import { readLocalImage } from './image-upload-local.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -855,7 +858,8 @@ ipcMain.handle('clipboard:writeText', (event, text) => {
 // User-supplied CSS themes (e.g. migrated Typora themes) live in a `themes`
 // folder under userData. Users drop a .css file in — OR a whole downloaded theme
 // folder (Typora themes often ship as `name/coding/name.css` + assets), so we
-// scan subfolders too. The renderer lists them, reads the CSS, and injects it.
+// scan subfolders too (theme-list.js). The renderer lists them, reads the CSS,
+// and injects it.
 const themesDir = () => join(app.getPath('userData'), 'themes')
 async function ensureThemesDir() {
   try {
@@ -865,32 +869,10 @@ async function ensureThemesDir() {
   }
 }
 
-async function collectThemeCss(dir, root, depth, acc) {
-  if (depth > 4 || acc.length > 300) return
-  let entries
-  try {
-    entries = await fs.readdir(dir, { withFileTypes: true })
-  } catch {
-    return
-  }
-  for (const e of entries) {
-    if (e.name.startsWith('.') || e.name === 'node_modules') continue
-    const full = join(dir, e.name)
-    if (e.isDirectory()) {
-      await collectThemeCss(full, root, depth + 1, acc)
-    } else if (/\.css$/i.test(e.name)) {
-      const rel = full.slice(root.length + 1).replace(/\\/g, '/')
-      const relDir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : ''
-      acc.push({ file: rel, name: e.name.replace(/\.css$/i, ''), dir: relDir })
-    }
-  }
-}
-
 ipcMain.handle('themes:list', async () => {
   await ensureThemesDir()
-  const acc = []
-  await collectThemeCss(themesDir(), themesDir(), 0, acc)
-  return acc.sort((a, b) => a.name.localeCompare(b.name) || a.file.localeCompare(b.file))
+  // A theme's support CSS (fonts.css, *.user.css) is not a theme (#195).
+  return listThemeFiles(themesDir())
 })
 
 ipcMain.handle('themes:read', async (_e, file) => {
@@ -990,40 +972,45 @@ function parseUploadedUrl(out) {
   return m ? m[0].replace(/[)\]>"',.]+$/, '') : null
 }
 
-// PicGo app server upload (Typora-compatible, issue #35). The PicGo GUI app has
-// no CLI; instead it runs a local HTTP server (default 127.0.0.1:36677) that
-// accepts POST /upload with {"list": [<base64 data URI>]} and replies
-// {"success": true, "result": [url]}. We POST the image bytes as a data URI and
-// read the URL. Uses net.fetch (Chromium stack) like the update check.
+// PicGo app server upload (Typora-compatible, #35 / #193): the image goes to
+// a temp file and PicGo gets its path (a server on another machine gets the
+// file as form data) — the request and the answer are in ./picgo-upload.js.
+// Uses net.fetch (Chromium stack) like the update check.
 async function uploadViaServer(endpoint, name, bytes) {
-  const ext = (name || '').toLowerCase().match(/\.([a-z0-9]+)$/)?.[1]
-  const mime =
-    ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg'
-    : ext === 'gif' ? 'image/gif'
-    : ext === 'webp' ? 'image/webp'
-    : ext === 'svg' ? 'image/svg+xml'
-    : 'image/png'
-  const dataUri = `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`
-  const res = await net.fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ list: [dataUri] }),
-  })
-  const text = await res.text()
-  if (!res.ok) throw new Error(`PicGo server HTTP ${res.status}: ${text.slice(0, 200)}`)
+  let dir
   try {
-    const j = JSON.parse(text)
-    if (j && j.success && Array.isArray(j.result) && j.result[0]) return String(j.result[0])
-    if (j && j.success === false) throw new Error(j.message || 'PicGo server returned failure')
-  } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e // JSON but not the expected shape
-    /* JSON parsed but the shape wasn't {success, result[]} (e.g. a bare object).
-       Salvage any URL from the body instead of failing. */
+    let filePath = null
+    if (isLoopbackEndpoint(endpoint)) {
+      dir = await fs.mkdtemp(join(tmpdir(), 'horsemd-picgo-'))
+      filePath = join(dir, safeUploadName(name))
+      await fs.writeFile(filePath, Buffer.from(bytes))
+    }
+    const request = picgoUploadRequest({ endpoint, filePath, name, bytes })
+    const res = await net.fetch(endpoint, { method: 'POST', headers: request.headers, body: request.body })
+    const result = picgoUploadResult(res.status, await res.text())
+    if (result instanceof Error) throw result
+    return result
+  } finally {
+    // PicGo has read the file by the time it answers.
+    if (dir) fs.rm(dir, { recursive: true, force: true }).catch(() => {})
   }
-  return parseUploadedUrl(text) // fallback: any http(s) URL in the body
 }
 
-ipcMain.handle('image:upload', async (_e, command, name, bytes) => {
+ipcMain.handle('image:upload', (_e, command, name, bytes) => uploadImageBytes(command, name, bytes))
+
+// An image the document already holds (#196, Typora's Upload Image / Upload
+// All Local Images): main reads it (image-upload-local.js: data:, file:,
+// absolute or relative to the document; image files only) and uploads it
+// like a pasted one. The file stays where it is.
+ipcMain.handle('image:uploadLocal', async (_e, command, src, docPath) => {
+  if (!command || !String(command).trim()) return { ok: false, error: 'no-command' }
+  const local = await readLocalImage({ src, docPath: typeof docPath === 'string' ? docPath : '' })
+  if (!local.ok) return { ok: false, error: local.error, path: local.path }
+  const res = await uploadImageBytes(command, local.name, local.bytes)
+  return res.ok ? res : { ...res, error: 'upload', detail: res.error }
+})
+
+async function uploadImageBytes(command, name, bytes) {
   if (!command || !String(command).trim()) return { ok: false, error: 'No upload command configured.' }
   const cmd = String(command).trim()
   // PicGo app server (Typora-compatible, #35): "picgo" → default server, or any
@@ -1063,7 +1050,7 @@ ipcMain.handle('image:upload', async (_e, command, name, bytes) => {
   } finally {
     if (dir) fs.rm(dir, { recursive: true, force: true }).catch(() => {})
   }
-})
+}
 
 // Pick a non-clobbering filename for `name` inside `dir`.
 const uniqueImageFile = (dir, name) => {

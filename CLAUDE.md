@@ -473,6 +473,13 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   marker); `hm-theme-default-bg` (theme paints no html/body/:root/#write
   background) = Typora's white page + #333. `<img>` is an allowed inline raw
   HTML tag. Locked by `test:theme-css` + `test:custom-theme-typora-base-ui`.
+  The theme list (`main/theme-list.js`, #195: typora-vue-theme dropped in
+  whole listed its `vue/fonts.css`, Typora's `*.user.css` showed up too):
+  Typora lists every top-level `*.css` but `*.user.css`; in a subfolder a
+  CSS file another CSS there `@import`s, or one inside a theme's resource
+  folder (`<dir>/<name>/…` next to `<dir>/<name>.css`), is not a theme
+  either. Top-level files always stay (a theme may import another).
+  Locked by `test:theme-list`.
 - **Mermaid** (`editor-mermaid.js`): rendered through Crepe's **built-in code-block
   "preview" mechanism** (the same one LaTeX-style blocks would use), via
   `codeBlockConfig.renderPreview` + `previewOnlyByDefault`. A ` ```mermaid ` block
@@ -517,6 +524,19 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   types × 6 built-in + 2 custom themes, plus every diagram's lightbox on
   the dark theme; backdrop by `document.elementsFromPoint`;
   `SHOTS=<dir>`, `HM_MERMAID_LOOKS=`).
+  Label text metrics (#192, Windows: document font 20 px → every flowchart
+  label cut off, `k3` read `k=`): Mermaid sizes each HTML label's
+  foreignObject by measuring it in a container in <body>, but the editor
+  draws the SVG inside `.milkdown .ProseMirror`, where the document `p` rule
+  (font size, Crepe's 4 px padding), the editor line height /
+  `white-space: break-spaces` and a custom theme's `#write` / `#write p`
+  reached the labels (1 px clipping even at 16 px). app.css gives the
+  preview SVG root <body>'s text settings back and resets label `<p>` with
+  `!important` (a theme's `#write p` has an ID); Mermaid's own `#id` rules
+  still win. Locked by `test:mermaid-font-size-ui` (23 diagrams: every
+  label element's computed metrics = a copy of the SVG in <body>, no label
+  overflowing its box more than there; default settings, font 24 / line
+  height 2.4 / spacing 2, a Typora-style theme; `REPORT=<file>`).
 - **Code-block eager mount** (`editor-codeblock-eager.js`, #25 root-fix): Milkdown's
   `CodeMirrorBlock` node view lazy-mounts its CodeMirror editor via an
   IntersectionObserver(200px) + 5s teardown — a plain placeholder while off-screen,
@@ -634,6 +654,18 @@ guide/                 VitePress user tutorial + versioned current-app screensho
 - **Show hidden files** (`settings.showHiddenFiles`, #29): main `showHidden` global +
   `settings:setShowHidden` IPC; `readTree`/`listFilesFlat` check it (always skip
   IGNORED_DIRS). App.jsx useEffect syncs + refreshes the tree.
+  Image folders (#194; the tree lists Markdown only, so an `assets` folder
+  of pasted images showed and opened empty): `assets`, `*.assets` (Typora)
+  and the folder set under 插入图片时 (first segment of a relative one —
+  with `${filename}` only next to a Markdown file of that name, else
+  `./${filename}` would match every folder; an absolute one by path) are left out of the
+  tree unless Markdown is inside (three levels down) or 显示隐藏文件 is on
+  (`lib/tree-image-folders.js` wraps `readDir` in `useSidebarTree`, so
+  phones too; `imageFolderMatcher` in `lib/image-folder.js`). `assets` /
+  `*.assets` count whatever the setting: documents keep folders an earlier
+  setting or Typora made. Search and quick open are unchanged (Markdown
+  only anyway). Locked by `test:tree-image-folders`,
+  `test:tree-image-folders-ui`.
 - **Windows Ctrl+W** (#30): Win/Linux use a custom Window submenu (`close` binds
   `Alt+F4`, NOT `Ctrl+W`) instead of the bare `{ role:'windowMenu' }` whose injected
   `close` defaults to `CmdOrCtrl+W` (collides with Close Tab). mac keeps the bare role.
@@ -894,10 +926,28 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `net.fetch` download / data: decode). Nothing changes the document, so
   the group shows in reading mode too (the `copyOnly` menu). Desktop only
   (phones have no context menu). Not done yet (Typora has them): Move /
-  Copy Image to… with the path rewritten, Upload Image, Delete Image (with
-  the file), Zoom Image. Locked by `test:image-context-menu-ui` (real
-  right-clicks, the system clipboard read in main, dialog / shell stubbed
-  through the inspector).
+  Copy Image to… with the path rewritten, Delete Image (with the file),
+  Zoom Image. Locked by `test:image-context-menu-ui` (real right-clicks,
+  the system clipboard read in main, dialog / shell stubbed through the
+  inspector).
+  Upload Image (#196, `editor-image-upload.js`; Typora: Upload Image /
+  Format › Image › Upload All Local Images): a local image (relative,
+  absolute, file:, data:image — not a web URL; image blocks, inline images,
+  `<img src>` in raw HTML) adds 上传图片 and, when the document has more
+  than one local image, 上传所有本地图片 (editable menus only); the command
+  `image.uploadAll` (palette, `requiresApi: 'uploadLocalImage'`, rich mode)
+  does the same. Main (`image:uploadLocal`, `main/image-upload-local.js`)
+  reads the src AS WRITTEN against the document's folder (decoded, query
+  dropped; image extensions only, ≤ 64 MB) and uploads through the same
+  function as a paste (`uploadImageBytes`: command / PicGo server). Each
+  src once, one after another; then ONE transaction sets the URLs (one undo
+  step; the doc is read again, so text typed meanwhile stays); only the
+  link text changes in the file; the local file stays. No image host → an
+  alert card 还没有设置图床 with 打开设置 (Settings › 文件与图片; the
+  card's `action.title` / `closeOnRun`). Failures are summed up in one
+  sticky toast with the first reason. Locked by `test:image-upload-local`,
+  `test:image-upload-local-ui` (stand-in PicGo server; saved bytes = the
+  original with only the URLs changed).
 - **Image alignment** (`editor-image-align.js` + `lib/aligned-image.js`;
   user request 2026-12-04: left / centre / right): for an image block (alone
   on its line). Three buttons in Crepe's `.operation` (put there from outside
@@ -1688,8 +1738,26 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `.menu-groups` > `.menu-group` > `h6` + `li[svg,span]`, `.hover`/`.active`) so it
   inherits Crepe's `block-edit.css` theme + the bounds-fixer in
   `editor-dom-bindings.js` (which keys off those classes).
-- **Math**: enable `CrepeFeature.Latex` (off by default). Block math needs `$$` on
-  their own lines. Crepe's `remarkMathBlock` rebuilds every `math` node as a
+- **Math**: enable `CrepeFeature.Latex` (off by default). `$$` blocks
+  (`lib/math-flow.js`, #191, Pandoc / GitHub): remark-math's `mathFlow` is
+  replaced by name (`hmMathFlow`, same tokens). It took text after the
+  opening `$$` for an info string (dropped: `$$\begin{aligned}` lost its
+  `\begin`, KaTeX "Expected 'EOF', got '&'") and closed only at a `$$` line,
+  so `\end{aligned}$$` ran the block on to the end of the document. Now a
+  block ends at a `$$` line or at a content line ending in an unescaped `$`
+  run ≥ the opening one; `$$` + formula text opens one only when such a line
+  follows before a blank line and no line in between holds another `$$`
+  (else the line is text; a first line with any `$` stays with the inline
+  rules: `$$x$$`). A bare `$$` block is unchanged (blank lines allowed,
+  unclosed → end of container). Registered in every parser (editor,
+  exact list-slot fingerprint, text stats, Pandoc figures); the line
+  scanners use its helpers (`mathOpenLine`, `mathCloseIndex`,
+  `hasInnerMathRun`: list-slot scanner, `withLiteralBlocksProtected`,
+  serializer-style). The reprint keeps the spelling (`patchCodeBlock`
+  rewrites only the formula between the delimiters; `fenceLeftOpen` reads
+  the same close rule). Locked by `test:math-flow` (spec corpus + every
+  repo .md parse as before) and `test:math-block-edit-ui` §8–9.
+  Crepe's `remarkMathBlock` rebuilds every `math` node as a
   `code` node (lang LaTeX) WITHOUT `position`, so the source reprint engine
   sliced at `undefined` (the whole document printed twice around the edit)
   and every edit inside a `$$` block — a new 公式 from the slash menu or one
@@ -2143,6 +2211,21 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   command ⇒ paste/drop isn't intercepted (no dead blob: URLs). PicGo-Core
   (`picgo upload`) works directly as the command; the PicGo GUI app (no CLI) is
   reached by entering `picgo` (→ its local server `127.0.0.1:36677/upload`, #35).
+  That server reads `{"list": [...]}` entries as FILE PATHS (or http URLs),
+  like Typora sends them; HorseMD sent a base64 data URI, which PicGo
+  3.0.5 / PicGo-Core 3.2.2 answers with 500 "All uploads failed" (#193; the
+  #35 mock accepted anything). `main/picgo-upload.js`: the image goes to a
+  temp file whose path is sent (removed after the answer); a non-loopback
+  endpoint gets the file as multipart `files` (PicGo-Core 3.x); errors show
+  PicGo's own message. Locked by `test:picgo-upload-ui` (a stand-in that
+  follows PicGo-Core's rules; `HM_PICGO_BIN=<…/node_modules/picgo/bin/picgo>` runs it against a
+  real `picgo server` with a test uploader plugin — its CLI `-p` is
+  --proxy, use `--port`). Checked on Windows with the PicGo app 3.0.5,
+  2.5.3 and 2.3.1 (2026-12-07; a real clipboard paste, `picgo` and the URL;
+  3.0.5 with a secret in `?secret=`; 0.14.8 showed #193's toast): each
+  refuses the data URI (2.3.1 with HTTP 200 + success false). The app asks
+  to accept its privacy terms before its first upload and holds the request
+  until answered.
   **Image-host URLs can be `http://`** (e.g. PicGo's `local-uploader` plugin returns
   `http://127.0.0.1:<port>/...`), so the renderer CSP (`src/renderer/index.html`)
   `img-src` MUST include `http:` — without it those images render as broken
@@ -2189,6 +2272,15 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   and only then minimizes the app (Capacitor's default finished the
   activity). Tested on the Android 15 emulator, the Huawei
   nova 5 Pro and iPhone 13 mini (2026-11-14).
+- **Welcome document language** (App Store report 2026-12-05: a phone with a
+  Chinese system language, switched to English, kept the Chinese welcome
+  document): the first-run welcome tab is written in `session.lang ||
+  DEFAULT_LANG` (the interface language); while it is untouched (no path, not
+  dirty, still the text of the language it was written in) a language change
+  replaces it with the other language's text (`useAppLifecycle`
+  `welcomeRef`, reloadNonce remount). Edited, it stays. Locked by
+  `test:welcome-language-ui` (`--lang=zh-CN`; checked on the iOS simulator
+  and the Huawei too).
 - **Unsaved scratch tabs persist**: the session stores untitled (pathless) tabs
   whose content is dirty under `untitled: [{title, content}]`, and the mount
   restore recreates them (with `savedContent: ''` so they stay marked unsaved).

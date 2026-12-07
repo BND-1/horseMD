@@ -18,6 +18,7 @@ import { buildInlineMap, pmInlineUnits } from './inline-map.js'
 import { cachedParse, parseMarkdownCached, rememberParse } from './incremental-parse.js'
 import { textblockMeaning } from '../source-sync/projection.js'
 import { isLatexInlineSpelling, LATEX_BLOCK_CLOSE_LINE } from '../latex-delimiters.js'
+import { hasInnerMathRun, mathCloseIndex } from '../math-flow.js'
 
 const SENTINEL = '​'
 // The leading-space sentinel reads back only at the start of a text node
@@ -1506,6 +1507,12 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
     }
     const open = /^[ \t]*(`{3,}|~{3,}|\${2,})/.exec(lines[0])
     if (!open) return false
+    // A `$$` block ends at a line ending in a long enough `$` run (#191:
+    // `\end{aligned}$$`); one line is `$$x$$`.
+    if (open[1][0] === '$' && mdNode.lang === 'LaTeX') {
+      if (lines.length < 2) return mathCloseIndex(lines[0], open[1].length) < open[0].length
+      return mathCloseIndex(lines[lines.length - 1], open[1].length) < 0
+    }
     if (lines.length < 2) return true
     const close = /^[ \t>]*(`{3,}|~{3,}|\${2,})[ \t]*$/.exec(lines[lines.length - 1])
     return !close || close[1][0] !== open[1][0] || close[1].length < open[1].length
@@ -1644,6 +1651,47 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
     if (lines.length < 2) return false
     const fence = open[2]
     const last = lines[lines.length - 1].replace(/^[ \t>]*/, '')
+    if (fence[0] === '$' && mathCloseIndex(last, fence.length) < 0) return false
+    // A `$$` block whose formula starts on the opening line or ends on the
+    // closing one (`$$\begin{aligned}` … `\end{aligned}$$`, #191): the
+    // formula between the delimiters is written again, the delimiters and
+    // the blanks next to them stay as authored.
+    const openRest = lines[0].slice(open[0].length)
+    const closeAt = fence[0] === '$' ? mathCloseIndex(last, fence.length) : -1
+    const inlineOpen = fence[0] === '$' && Boolean(openRest.trim())
+    const inlineClose = closeAt >= 0 && Boolean(last.slice(0, closeAt).trim())
+    if (inlineOpen || inlineClose) {
+      const size = fence.length
+      const content = newNode.textContent
+      const contentLines = content.split('\n')
+      const lastLine = contentLines[contentLines.length - 1]
+      if (!content.trim() || contentLines.length < 2) return false
+      // Each line must read back as the same formula line: the first one
+      // holds no `$` and starts with text, the last one ends with text that
+      // does not escape or lengthen the closing run, no line in between
+      // ends the block, and a block opened with text holds no blank line
+      // and no other `$$`.
+      if (inlineOpen && (/\$/.test(contentLines[0]) || !/^\S/.test(contentLines[0]))) return false
+      if (inlineClose && (!/\S$/.test(lastLine) || /\$$/.test(lastLine) || /(?:^|[^\\])(?:\\\\)*\\$/.test(lastLine))) return false
+      if (contentLines.some((line, index) => (index < contentLines.length - 1 || !inlineClose) && mathCloseIndex(line, size) >= 0)) return false
+      if (inlineOpen && contentLines.some((line) => !line.trim() || hasInnerMathRun(line, size))) return false
+      const lastLineStart = lineStartOf(body, end)
+      const lastRaw = lines[lines.length - 1]
+      const from = inlineOpen
+        ? start + open[0].length + /^[ \t]*/.exec(openRest)[0].length
+        : body.indexOf('\n', start) + 1
+      const to = inlineClose
+        ? lastLineStart + (lastRaw.length - last.length) + last.slice(0, closeAt).replace(/[ \t]+$/, '').length
+        : lastLineStart
+      const fenceLead = (body.slice(lineStartOf(body, start), start) + open[1]).replace(/\t/g, '    ')
+      const fenceIndent = ' '.repeat(Math.max(0, Math.min(3, fenceLead.length - frame.prefix.replace(/\t/g, '    ').length)))
+      const text = contentLines
+        .map((line, index) => (index === 0 && inlineOpen ? line : line ? frame.prefix + fenceIndent + line : frame.prefix.replace(/[ \t]+$/, '')))
+        .join('\n') + (inlineClose ? '' : '\n')
+      replace(from, to, text)
+      notes.push({ level: 'code', at: start })
+      return true
+    }
     if (fence === '\\[') {
       // A `\[` block (#124) ends at a `\]` line; a content line that is
       // `\]` would end it early.
@@ -1652,6 +1700,8 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
     } else {
       if (!last.startsWith(fence[0].repeat(fence.length))) return false
       if (newNode.textContent.split('\n').some((line) => line.trimStart().startsWith(fence))) return false
+      // A formula line ending in `$$` would end the block (#191).
+      if (fence[0] === '$' && newNode.textContent.split('\n').some((line) => mathCloseIndex(line, fence.length) >= 0)) return false
     }
     // Content lines sit between the opening and closing fence lines; each
     // carries the container prefix. Fences and info string stay authored.

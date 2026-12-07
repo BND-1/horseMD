@@ -32,6 +32,7 @@ export const LEGACY_COMMAND_ALIASES = {
   fileHistory: 'file.history',
   deletedFiles: 'file.deleted',
   attachFile: 'file.attach',
+  uploadLocalImages: 'image.uploadAll',
   exportPdf: 'file.exportPdf',
   exportHtml: 'file.exportHtml',
   exportPandocDocx: 'file.exportPandocDocx',
@@ -164,6 +165,20 @@ export const COMMAND_DEFINITIONS = [
     defaultKeybindings: [],
     electronAccelerator: true,
     capability: 'fileAttachments',
+    palette: true
+  },
+  {
+    // Every local image of the document to the image host (#196; Typora:
+    // Format › Image › Upload All Local Images). Rich mode; the editor's
+    // uploadLocalImages API (editor-image-upload.js). Desktop only.
+    id: 'image.uploadAll',
+    handler: 'uploadLocalImages',
+    titleKey: 'cmd.uploadLocalImages',
+    fallbackTitle: 'Upload All Local Images',
+    category: COMMAND_CATEGORIES.EDITOR,
+    context: COMMAND_CONTEXTS.DOCUMENT,
+    defaultKeybindings: [],
+    requiresApi: 'uploadLocalImage',
     palette: true
   },
   {

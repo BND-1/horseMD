@@ -10,6 +10,8 @@
 // The source reprint's printed blocks go through the same kind of passes
 // (`&#x20;` → U+200B, `<br />` lines; fuzz seed 562: a heading line inside a
 // code block lost its `&#x20;`).
+import { hasInnerMathRun, mathCloseIndex, mathOpenLine } from './math-flow.js'
+
 const LITERAL_TOKEN = (index) => `\uE0A0hm-literal-${index}\uE0A0`
 const LITERAL_TOKEN_RE = /\uE0A0hm-literal-(\d+)\uE0A0/
 const splitLines = (text) => {
@@ -25,12 +27,13 @@ const splitLines = (text) => {
 const literalOpen = (body) => {
   const fence = body.match(/^(`{3,}|~{3,})/)
   if (fence) return { kind: 'fence', char: fence[1][0], size: fence[1].length }
-  if (!body.startsWith('$$')) return null
-  const rest = body.slice(2).trim()
-  return rest.length > 2 && rest.endsWith('$$') ? null : { kind: 'math' }
+  // `$$` blocks as the parser reads them (lib/math-flow.js, #191): a `$$`
+  // line, or `$$` + formula text when a later line ends it in time.
+  const math = mathOpenLine(body)
+  return math ? { kind: 'math', size: math.size, inline: Boolean(math.text) } : null
 }
 const literalCloses = (open, body) => {
-  if (open.kind === 'math') return /\$\$\s*$/.test(body)
+  if (open.kind === 'math') return mathCloseIndex(body, open.size) >= 0
   const close = body.match(/^(`{3,}|~{3,})\s*$/)
   return Boolean(close && close[1][0] === open.char && close[1].length >= open.size)
 }
@@ -49,8 +52,13 @@ export const withLiteralBlocksProtected = (markdown, transform) => {
     if (!open) continue
     let close = -1
     for (let probe = index + 1; probe < lines.length; probe += 1) {
-      if (literalCloses(open, lines[probe].text.replace(/^(?:[ \t]*>)*[ \t]*/, ''))) { close = probe; break }
+      const probeBody = lines[probe].text.replace(/^(?:[ \t]*>)*[ \t]*/, '')
+      // Formula text after the opening `$$`: no blank line before the end,
+      // no `$$` inside a line — else the opener is ordinary text.
+      if (open.inline && (!probeBody || hasInnerMathRun(probeBody, open.size))) break
+      if (literalCloses(open, probeBody)) { close = probe; break }
     }
+    if (close < 0 && open.inline) continue
     if (close < 0) {
       // Unclosed: everything after it is literal for Markdown too; pass it
       // through untouched by the token swap.

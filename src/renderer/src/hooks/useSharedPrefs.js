@@ -28,6 +28,7 @@ import { useSystemColorScheme } from './useSystemColorScheme.js'
 import { LS } from '../paths.js'
 import { setLatexDelimitersEnabled } from '../lib/latex-delimiters.js'
 import { setImageSavePrefs } from '../lib/image-folder.js'
+import { setTreeShowsImageFolders } from '../lib/tree-image-folders.js'
 
 // Multi-window (tab tear-off): a secondary window that changes theme / custom
 // theme / language says so here; the main window (and other secondaries)
@@ -97,6 +98,8 @@ export function useSharedPrefs({ session, isSecondary }) {
   // Read live at paste / drop / save time (lib/image-folder.js); set during
   // render like the LaTeX flag above.
   setImageSavePrefs(settings.imageSaveMode, settings.imageSaveFolder)
+  // The file tree leaves image folders out unless hidden files are shown (#194).
+  setTreeShowsImageFolders(settings.showHiddenFiles)
   // Settings adopted from another window (storage event below) are already
   // saved: writing them back would only echo.
   const adoptedSettingsRef = useRef(null)

@@ -10,7 +10,8 @@
 //      file is not there;
 //   3. a web image (local server): its URL, the browser, a download;
 //   4. an inline <svg> (a data: image): copy and save as .svg, no path items;
-//   5. reading mode keeps the image group; the document never turns dirty.
+//   5. reading mode keeps the image group (without 上传图片); the document
+//      never turns dirty.
 // SHOT=<file.png> saves the local image's menu.
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
@@ -154,8 +155,9 @@ try {
 
   // 1. Local image.
   let { items } = await openMenu('本地')
-  assert.deepEqual(items.map((i) => i.action), ['copy', 'copyPath', 'reveal', 'open', 'saveAs'], 'local image: the five items')
-  assert.deepEqual(items.map((i) => i.label), ['复制图片', '复制图片路径', '打开图片位置', '用默认应用打开', '图片另存为…'])
+  // + 上传图片 / 上传所有本地图片 (#196: two local images here; test:image-upload-local-ui).
+  assert.deepEqual(items.map((i) => i.action), ['copy', 'copyPath', 'reveal', 'open', 'saveAs', 'upload', 'uploadAll'], 'local image: the five items + upload')
+  assert.deepEqual(items.map((i) => i.label), ['复制图片', '复制图片路径', '打开图片位置', '用默认应用打开', '图片另存为…', '上传图片', '上传所有本地图片'])
   assert.ok(items.every((i) => !i.disabled), 'local image: all enabled')
   if (process.env.SHOT) {
     const shot = await app.send('Page.captureScreenshot', { format: 'png' })
@@ -243,7 +245,7 @@ try {
   })()`)
   await waitFor(() => app.evaluate(`${visible}?.getAttribute('contenteditable') === 'false'`), 'reading mode')
   ;({ items } = await openMenu('本地'))
-  assert.deepEqual(items.map((i) => i.action), ['copy', 'copyPath', 'reveal', 'open', 'saveAs'], 'reading mode: image group')
+  assert.deepEqual(items.map((i) => i.action), ['copy', 'copyPath', 'reveal', 'open', 'saveAs'], 'reading mode: image group (no upload)')
   await pick('reveal')
   await waitFor(async () => (await mainEval('globalThis.__hmTestShellCalls.slice()')).includes(`reveal:${localPath}`), 'revealed in reading mode')
   const dirty = await app.evaluate(`Boolean(document.querySelector('.tab-close.dirty, .hm-save-fab'))`)

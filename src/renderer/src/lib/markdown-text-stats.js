@@ -12,6 +12,7 @@ import remarkCjkFriendlyGfmStrikethrough from './remark-cjk-strikethrough.js'
 import { remarkSpacedLinkDestinations } from './remark-spaced-link-destination.js'
 import { highlightParseTransform } from './remark-highlight-parse.js'
 import { remarkLatexDelimiters } from './latex-delimiters.js'
+import { remarkMathFlow } from './math-flow.js'
 import { addCounts, countText, EMPTY_COUNTS, htmlVisibleText, isPictureLanguage } from './text-stats.js'
 
 const CHUNK = 12000
@@ -24,6 +25,7 @@ const build = (frontmatter) => {
     .use(remarkSpacedLinkDestinations)
     .use(remarkGfm)
     .use(remarkMath)
+    .use(remarkMathFlow)
     .use(remarkLatexDelimiters)
     .use(remarkCjkFriendly)
     .use(remarkCjkFriendlyGfmStrikethrough)

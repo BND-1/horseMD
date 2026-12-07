@@ -231,7 +231,7 @@ try {
   const settingsUi = await app.evaluate(`(async () => {
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
     const visible = (n) => n && n.getBoundingClientRect().width > 0
-    const gear = [...document.querySelectorAll('button')].find((b) => visible(b) && /^(设置|Settings)$/.test(b.title || ''))
+    const gear = [...document.querySelectorAll('button')].find((b) => visible(b) && /^(设置|Settings)$/.test(b.getAttribute('aria-label') || b.title || ''))
     if (!gear) return 'no settings button'
     gear.click(); await sleep(500)
     const nav = [...document.querySelectorAll('.settings-nav-item')].find((b) => /文件与图片|Files/.test(b.textContent))

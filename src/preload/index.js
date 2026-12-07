@@ -127,6 +127,8 @@ const api = {
   imageSaveAs: (url) => ipcRenderer.invoke('image:saveAs', url),
   copyText: (text) => ipcRenderer.invoke('clipboard:writeText', String(text ?? '')),
 
+  // An image already in the document (#196): src as written + the document path.
+  uploadLocalImage: (command, src, docPath) => ipcRenderer.invoke('image:uploadLocal', command, src, docPath),
   // image host: write the bytes to a temp file, run the user's upload command on
   // it, and return the URL it prints. Returns { ok, url } or { ok:false, error }.
   uploadImage: (command, name, bytes) =>

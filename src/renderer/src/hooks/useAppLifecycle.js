@@ -75,6 +75,8 @@ export function useAppLifecycle({
   tRef
 }) {
   const [update, setUpdate] = useState(null)
+  // The first-run welcome tab: { id, lang, mobile } (see the language effect).
+  const welcomeRef = useRef(null)
   // Update mode 'auto' (#170): the release downloaded quietly, waiting to be
   // installed when HorseMD quits (status-bar item; no prompt).
   const [quietUpdate, setQuietUpdate] = useState(null)
@@ -354,8 +356,10 @@ export function useAppLifecycle({
       restoreSession !== false &&
       ((session.openPaths || []).filter(Boolean).length || (session.untitled || []).length)
     ) return
-    const doc = welcomeDoc(session.lang || DEFAULT_LANG, { mobile: isMobile })
+    const docLang = session.lang || DEFAULT_LANG
+    const doc = welcomeDoc(docLang, { mobile: isMobile })
     const id = genId()
+    welcomeRef.current = { id, lang: docLang, mobile: !!isMobile }
     setTabs((prev) => [
       ...prev,
       { id, path: null, title: doc.title, content: doc.content, savedContent: doc.content, mtimeMs: null, reloadNonce: 0 }
@@ -369,6 +373,24 @@ export function useAppLifecycle({
     if (!isMobile) setSidebarOpen(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // The welcome document follows the interface language while it is
+  // untouched (App Store report 2026-12-05: a phone whose system language is
+  // Chinese, switched to English, kept the Chinese welcome document). Edited
+  // or saved, it is the user's text and stays as it is.
+  useEffect(() => {
+    const welcome = welcomeRef.current
+    if (!welcome || welcome.lang === lang) return
+    const before = welcomeDoc(welcome.lang, { mobile: welcome.mobile }).content
+    const next = welcomeDoc(lang, { mobile: welcome.mobile })
+    welcome.lang = lang
+    setTabs((prev) => prev.map((tab) => (
+      tab.id === welcome.id && !tab.path && !isTabDirty(tab) && tab.content === before
+        ? { ...tab, title: next.title, content: next.content, savedContent: next.content, reloadNonce: (tab.reloadNonce || 0) + 1 }
+        : tab
+    )))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang])
 
   // Hide without remembering the version as dismissed (a download keeps
   // running) / show again (download finished, or started from Settings).

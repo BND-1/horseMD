@@ -151,10 +151,18 @@ assert.deepEqual(saveKeybindingState({
 const commandsWithDefaults = COMMAND_DEFINITIONS.filter((command) => command.defaultKeybindings?.length)
 assert.ok(commandsWithDefaults.length >= 15)
 // app.settings (Settings…, Mod+,; 2026-11-28) is the 57th, in the palette;
-// window.alwaysOnTop (窗口置顶, 2026-11-30) the 58th.
-assert.equal(COMMAND_DEFINITIONS.length, 58)
+// window.alwaysOnTop (窗口置顶, 2026-11-30) the 58th; image.uploadAll
+// (上传所有本地图片, #196) the 59th.
+assert.equal(COMMAND_DEFINITIONS.length, 59)
 assert.equal(COMMAND_DEFINITIONS.filter((command) => command.configurable === false).length, 4)
-assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 43)
+assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 44)
+// 上传所有本地图片: palette only, no default shortcut, hidden without the
+// preload API (phones), resolved from the handler name.
+const uploadAllCommand = COMMAND_DEFINITIONS.find((command) => command.id === 'image.uploadAll')
+assert.ok(uploadAllCommand)
+assert.deepEqual(uploadAllCommand.defaultKeybindings, [])
+assert.equal(uploadAllCommand.requiresApi, 'uploadLocalImage')
+assert.equal(resolveCommandId('uploadLocalImages'), 'image.uploadAll')
 // 窗口置顶: in the palette, no default shortcut (Typora / Obsidian ship
 // none), renderer-only (useAlwaysOnTop.js), desktop only.
 const alwaysOnTopCommand = COMMAND_DEFINITIONS.find((command) => command.id === 'window.alwaysOnTop')

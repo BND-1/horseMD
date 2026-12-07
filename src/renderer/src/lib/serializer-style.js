@@ -24,6 +24,7 @@
 
 import { defaultHandlers } from 'mdast-util-to-markdown'
 import { escapeLoneOpenBracketLine, latexDelimitersEnabled, LATEX_BLOCK_CLOSE_LINE, LATEX_BLOCK_OPEN_LINE } from './latex-delimiters.js'
+import { hasInnerMathRun, mathCloseIndex, mathOpenLine } from './math-flow.js'
 
 const defaultHardBreak = defaultHandlers.break
 const BULLETS = ['-', '*', '+']
@@ -240,6 +241,15 @@ export const serializerStyleStringifyOptions = {
 // valid Markdown, only the authored break spelling is not applied).
 // `latexBlocks`: `\[` … `\]` blocks are math too (LaTeX delimiters on, #124).
 const FENCE_LINE = /^\s{0,3}(`{3,}|~{3,})/
+// `parts` alternates lines and line endings (split with a capture group).
+const inlineMathClosesAt = (parts, index, size) => {
+  for (let at = index + 2; at < parts.length; at += 2) {
+    const body = parts[at].replace(/^(?:[ \t]*>)*[ \t]*/, '')
+    if (!body || hasInnerMathRun(body, size)) return false
+    if (mathCloseIndex(body, size) >= 0) return true
+  }
+  return false
+}
 function mapSyntaxLines(markdown, map, { latexBlocks = false } = {}) {
   const parts = String(markdown).split(/(\r?\n)/)
   let open = null // { kind: 'fence', char, size } | { kind: 'math' } | { kind: 'latex' }
@@ -251,7 +261,7 @@ function mapSyntaxLines(markdown, map, { latexBlocks = false } = {}) {
       continue
     }
     if (open?.kind === 'math') {
-      if (/\$\$\s*$/.test(line)) open = null
+      if (mathCloseIndex(line, open.size) >= 0) open = null
       continue
     }
     if (open?.kind === 'latex') {
@@ -269,8 +279,11 @@ function mapSyntaxLines(markdown, map, { latexBlocks = false } = {}) {
       if (/^\\\[.*\S.*\\\][ \t]*$/.test(trimmed)) continue
     }
     if (trimmed.startsWith('$$')) {
-      // `$$ x $$` on one line opens and closes.
-      if (!(trimmed.length > 4 && trimmed.endsWith('$$'))) open = { kind: 'math' }
+      // `$$ x $$` on one line opens and closes. `$$` + formula text opens a
+      // block only when a later line ends it before a blank line (#191,
+      // lib/math-flow.js); otherwise the line is text, left as written.
+      const math = mathOpenLine(trimmed)
+      if (math && (!math.text || inlineMathClosesAt(parts, index, math.size))) open = { kind: 'math', size: math.size }
       continue
     }
     parts[index] = map(line)

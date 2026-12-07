@@ -6743,6 +6743,40 @@ body.hm-preserve-soft-breaks
 /* KaTeX draws tall symbols (√, wide accents) as inline-size SVGs; height:auto
    would collapse them, so keep the rule scoped to non-KaTeX SVGs (Mermaid). */
 .milkdown .milkdown-code-block .preview svg:not(.katex svg) { height: auto; }
+/* Mermaid labels keep the text metrics Mermaid measured them with (#192).
+   Mermaid lays a diagram out in a container in <body> and gives every HTML
+   label (a foreignObject holding div / span / <p>) a box exactly as large as
+   its text there. Shown here the SVG sits inside `.milkdown .ProseMirror`:
+   the document paragraph rule (font size, Crepe's 4px padding), the editor
+   line height and `white-space: break-spaces`, and a custom theme's `#write`
+   / `#write p` reached the labels, so the text was drawn larger than its box
+   and cut off (20 px: `k3` read `k=`; at 16 px too, by 1 px). The root takes
+   <body>'s inherited text settings back (Mermaid's own `#id` rules still
+   win); a label <p> — which the document and themes style directly — takes
+   Mermaid's values with !important (a theme's `#write p` has an ID). Locked
+   by test:mermaid-font-size-ui (every label element compared with a copy of
+   the diagram in <body>). */
+.milkdown .milkdown-code-block .preview > svg[id^='hm-mermaid-'] {
+  line-height: 1.5;
+  white-space: normal;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-transform: none;
+  text-indent: 0;
+}
+.milkdown .milkdown-code-block .preview > svg[id^='hm-mermaid-'] foreignObject :is(div, span) {
+  letter-spacing: inherit !important;
+  word-spacing: inherit !important;
+}
+.milkdown .milkdown-code-block .preview > svg[id^='hm-mermaid-'] foreignObject p {
+  margin: 0 !important;
+  padding: 0 !important;
+  font-family: inherit !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+  letter-spacing: inherit !important;
+  word-spacing: inherit !important;
+}
 .milkdown .katex-display {
   padding: 4px 2px;
 }

@@ -57,3 +57,52 @@ export function imageFolderFor({ yaml, markdown } = {}) {
   const fromDocument = frontmatterImageFolder(yaml ?? frontmatterYaml(markdown))
   return fromDocument || settingsImageFolder()
 }
+
+// Image folders in the file tree (#194): the tree lists Markdown only, so a
+// folder of pasted images (`assets`, Typora's `<name>.assets`, the folder
+// set under 插入图片时) showed up and opened empty. Such a folder is left out
+// of the tree unless it holds Markdown (lib/tree-image-folders.js) or hidden
+// files are shown. `assets` / `*.assets` count whatever the setting is:
+// documents keep the folders an earlier setting (or Typora) made. A name
+// with `${filename}` counts only next to a Markdown file of that name
+// (`./${filename}` alone would otherwise match every folder); an absolute
+// folder is matched by path, `${filename}` there as any name.
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const FILENAME = escapeRe('${filename}')
+const templateRe = (s, flags, capture) => new RegExp(`^${escapeRe(s).split(FILENAME).join(capture ? '(.+?)' : '.+')}$`, flags)
+const isAbsoluteFolder = (s) => /^(\/|[A-Za-z]:[\\/]|\\\\)/.test(s)
+const MD_STEM_RE = /\.(?:md|markdown|mdx)$/i
+
+export function imageFolderMatcher({ mode, folder } = prefs) {
+  const names = [/^assets$/i, /^.+\.assets$/i]
+  let perDocument = null
+  let fullPath = null
+  if (mode === 'custom' || mode === 'filename-assets') {
+    const written = String(mode === 'custom' ? folder || '' : FOLDER_OF_MODE[mode]).trim().replace(/\\/g, '/')
+    if (isAbsoluteFolder(written)) {
+      const key = written.replace(/\/+$/, '')
+      if (key) fullPath = templateRe(key, /^[A-Za-z]:/.test(key) ? 'i' : '', false)
+    } else {
+      const first = written.replace(/^(\.\/)+/, '').split('/')[0]
+      if (first && first !== '.' && first !== '..' && !first.startsWith('~')) {
+        if (first.includes('${filename}')) perDocument = templateRe(first, '', true)
+        else names.push(templateRe(first, '', false))
+      }
+    }
+  }
+  // `siblings`: the other entries of the folder the node is in.
+  return (node, siblings = []) => {
+    if (!node || node.type !== 'dir') return false
+    const name = node.name || ''
+    if (names.some((re) => re.test(name))) return true
+    if (perDocument) {
+      const m = perDocument.exec(name)
+      if (m) {
+        const stems = m.slice(1)
+        const docs = new Set(siblings.filter((n) => n.type !== 'dir' && MD_STEM_RE.test(n.name || '')).map((n) => n.name.replace(MD_STEM_RE, '')))
+        if (stems.length && stems.every((stem) => docs.has(stem))) return true
+      }
+    }
+    return Boolean(fullPath && fullPath.test(String(node.path || '').replace(/\\/g, '/').replace(/\/+$/, '')))
+  }
+}

@@ -10,6 +10,7 @@ import { unified } from 'unified'
 import remarkParse from 'remark-parse'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
+import { remarkMathFlow } from './math-flow.js'
 import { svgCodeImage } from '../components/editor-html.js'
 import { renderMermaidForExport } from '../components/editor-mermaid.js'
 import { plainAlignedImages } from './aligned-image.js'
@@ -63,7 +64,9 @@ function resolveLocalPath(url, sourcePath) {
   return `${dir}${sep}${path.replace(/^\.[\\/]/, '')}`
 }
 
-const parse = (source) => unified().use(remarkParse).use(remarkGfm).use(remarkMath).parse(source)
+// `$$` blocks as the editor reads them (#191): a figure after a formula
+// written `$$\begin{…}` … `\end{…}$$` is found.
+const parse = (source) => unified().use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkMathFlow).parse(source)
 
 // The Markdown Pandoc gets: an aligned image as a plain one (its HTML would
 // be dropped, and the picture with it).

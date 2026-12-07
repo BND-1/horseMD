@@ -26,6 +26,7 @@ import { remarkPreserveLiteralTripleBacktickTextBlocks } from './editor-literal-
 import { createMermaidPreviewRenderer, createMermaidSplitPlugin } from './editor-mermaid.js'
 import { remarkMathBlockWithPosition, remarkSingleLineDisplayMath } from '../lib/remark-math-block-position.js'
 import { remarkLatexDelimiters } from '../lib/latex-delimiters.js'
+import { remarkMathFlow } from '../lib/math-flow.js'
 import { isSvgCodeLanguage, requestSvgCodeBlockScan, svgCodePreviewHtml } from './editor-svg-codeblock.js'
 import {
   tableBreakKeymap,
@@ -381,6 +382,10 @@ export function createConfiguredCrepe({
       // `\( x \)` / `\[ … \]` math when Settings › Markdown 语法 › LaTeX
       // 公式写法 is on (#124); remark-math builds the nodes. Off: no effect.
       { plugin: remarkLatexDelimiters, options: undefined },
+      // `$$` blocks whose formula starts / ends on the `$$` lines
+      // (`$$\begin{aligned}` … `\end{aligned}$$`, Pandoc / GitHub; #191).
+      // Replaces remark-math's fence by name.
+      { plugin: remarkMathFlow, options: undefined },
       // A line that is exactly `$$…$$` is a math block, positioned.
       { plugin: remarkSingleLineDisplayMath, options: undefined },
       // Same for `$$` math blocks (Crepe's remarkMathBlock drops the position).
