@@ -225,6 +225,19 @@ const materializeTaskListsForExport = (clone) => {
     })
 }
 
+// Typora's classes on a task item (#198): a Typora theme in the HTML export
+// styles `.md-task-list-item > input`, `.task-list-done`… Set after
+// stripEditorAttributes (it drops every class); the export stylesheets key on
+// `li > input[type="checkbox"]`, not on these.
+const markTaskListItemsForExport = (clone) => {
+  clone.querySelectorAll('li').forEach((item) => {
+    const box = item.firstElementChild
+    if (box?.tagName !== 'INPUT' || box.getAttribute('type') !== 'checkbox') return
+    const done = box.hasAttribute('checked')
+    item.className = `md-task-list-item task-list-item ${done ? 'task-list-done checked' : 'task-list-not-done'}`
+  })
+}
+
 const materializeTableLayoutsForExport = (root, clone) => {
   const sourceTables = [...root.querySelectorAll('table')]
   const clonedTables = [...clone.querySelectorAll('table')]
@@ -379,6 +392,9 @@ const flattenCodeMirrorBlocks = (clone) => {
       ? fullCode.text.split('\n')
       : [...cm.querySelectorAll('.cm-line')].map((line) => line.textContent)
     const pre = doc.createElement('pre')
+    // Typora's class for a fenced block: a Typora theme in the HTML export
+    // styles `.md-fences` (#198). No export stylesheet keys on it.
+    pre.className = 'md-fences'
     // Keep the line-number spans' classes through stripEditorAttributes, which
     // removes every class unless the element sits inside [data-hm-pdf-preserve].
     pre.setAttribute('data-hm-pdf-preserve', '')
@@ -539,6 +555,7 @@ export async function createPdfSourceFromEditor(root, { codeBlocks } = {}) {
   flattenCodeMirrorBlocks(clone)
   await replaceKatexWithMathml(clone)
   stripEditorAttributes(clone)
+  markTaskListItemsForExport(clone)
 
   const headings = [...clone.querySelectorAll('h1, h2, h3, h4, h5, h6')].map((heading, index) => {
     const id = `hm-pdf-heading-${index + 1}`

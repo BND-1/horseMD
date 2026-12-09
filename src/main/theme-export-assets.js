@@ -118,7 +118,7 @@ export async function inlineThemeAssets(css, root, {
       embedded.add(path)
       // A fragment only means something in an SVG (font id, sprite view).
       const keepHash = hash && /^data:image\/svg\+xml;/.test(data)
-        ? hash.replace(/["'\\\s()]/g, (char) => encodeURIComponent(char))
+        ? hash.replace(/["\\\s]/g, (char) => encodeURIComponent(char))
         : ''
       parts.push(`url("${data}${keepHash}")`)
     } else {
