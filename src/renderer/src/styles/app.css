@@ -7093,7 +7093,7 @@ body.hm-table-resizing * {
 }
 .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle.is-corner {
   right: 5px;
-  bottom: 5px;
+  bottom: calc(var(--hm-img-inset-b, 0px) + 5px);
   width: 12px;
   height: 12px;
   border-radius: 3px;
@@ -7116,7 +7116,7 @@ body.hm-table-resizing * {
 .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-badge {
   position: absolute;
   left: 50%;
-  bottom: 10px;
+  bottom: calc(var(--hm-img-inset-b, 0px) + 10px);
   transform: translateX(-50%) translateY(4px);
   padding: 2px 8px;
   border-radius: 999px;

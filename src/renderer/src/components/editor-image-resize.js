@@ -6,6 +6,7 @@
 // 3. Keep rendered heights in sync with ProseMirror `ratio` on undo/redo
 //    without scanning unchanged documents on every keystroke.
 import { Plugin, PluginKey } from '@milkdown/prose/state'
+import { imageBlockAttrs } from './editor-image-markdown.js'
 
 const IMAGE_RESIZE_SYNC_KEY = new PluginKey('hm-image-resize-sync')
 const EMPTY_SYNC_TARGETS = Object.freeze({ positions: [], ranges: [] })
@@ -77,6 +78,10 @@ function resolveImageNode(view, element) {
       parent?.type?.name === 'paragraph' &&
       parent.childCount === 1 &&
       parent.firstChild?.type?.name === 'image' &&
+      // A linked / bold / highlighted image keeps its marks only as an
+      // inline image: an image block has no marks, and converting one lost
+      // the link (`[![](a.png)](url)` alone on a line).
+      parent.firstChild.marks.length === 0 &&
       $pos.depth >= 1
     ) {
       const grandParent = $pos.node($pos.depth - 1)
@@ -126,12 +131,10 @@ export function setImageRatio(view, element, nextRatio, { markUserEdit } = {}) {
   }
   const blockType = view.state.schema.nodes['image-block']
   if (!blockType) return { ok: false }
-  const nextNode = blockType.create({
-    src: resolved.node.attrs.src || '',
-    alt: resolved.node.attrs.alt || '',
-    caption: resolved.node.attrs.title || '',
-    ratio
-  })
+  // The same attrs reading the written Markdown gives (alt → caption when
+  // there is no title), like the alignment split (editor-image-align.js).
+  const { src, alt, title } = resolved.node.attrs
+  const nextNode = blockType.create({ ...imageBlockAttrs({ url: src, alt, title }), ratio })
   const tr = view.state.tr.replaceWith(resolved.pos, resolved.end, nextNode)
   view.dispatch(tr)
   return { ok: true, ratio }
@@ -144,8 +147,23 @@ function formatBadgeText(ratio, width, height) {
   return w > 0 && h > 0 ? `${pct} · ${w}×${h}` : pct
 }
 
+// The editor gives every <img> a vertical margin (app.css, a custom theme
+// may change it), so the wrapper is taller than the picture: the corner
+// handle and the badge are placed from the picture's bottom edge, not the
+// wrapper's (they sat ~20 px below the picture).
+function syncImageInset(wrapper) {
+  const img = wrapper?.querySelector?.(':scope > img') || wrapper?.querySelector?.('img')
+  if (!img) return
+  const inset = getComputedStyle(img).marginBottom || '0px'
+  if (wrapper.style.getPropertyValue('--hm-img-inset-b') !== inset) {
+    wrapper.style.setProperty('--hm-img-inset-b', inset)
+  }
+}
+
 function attachHandlesToWrapper(wrapper) {
-  if (!wrapper || wrapper.dataset.hmResizeEnhanced === '1') return
+  if (!wrapper) return
+  syncImageInset(wrapper)
+  if (wrapper.dataset.hmResizeEnhanced === '1') return
   wrapper.dataset.hmResizeEnhanced = '1'
   const specs = [
     ['left', 'hm-image-resize-handle is-left'],
@@ -173,6 +191,14 @@ export function mountImageResizeEnhancer({ view, markUserEdit, isReadOnly, clean
     dom.querySelectorAll('.milkdown-image-block > .image-wrapper').forEach(attachHandlesToWrapper)
   }
   scan()
+  // Theme / layout settings can change the picture's margin after mount:
+  // measure again when the pointer comes over an image (handles show then).
+  const onPointerOver = (event) => {
+    const wrapper = event.target?.closest?.('.milkdown-image-block > .image-wrapper')
+    if (wrapper && dom.contains(wrapper)) syncImageInset(wrapper)
+  }
+  dom.addEventListener('pointerover', onPointerOver)
+  cleanups?.push?.(() => dom.removeEventListener('pointerover', onPointerOver))
 
   const observer = new MutationObserver((mutations) => {
     for (const mutation of mutations) {

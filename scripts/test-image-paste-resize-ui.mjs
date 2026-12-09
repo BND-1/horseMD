@@ -57,7 +57,11 @@ const pngBase64 = makePng(480, 300, [70, 128, 196]).toString('base64')
 const root = await mkdtemp(join(tmpdir(), 'horsemd-paste-resize-'))
 const file = join(root, 'paste-resize.md')
 const port = Number(process.env.CDP_PORT || 9641)
-const original = ['# 粘贴图片缩放', '', '第一段文字', '', '尾段文字', ''].join('\n')
+// A linked image alone on its line stays an inline image (an image block has
+// no marks): it must not offer the size presets, which used to convert it and
+// drop the link.
+const original = ['# 粘贴图片缩放', '', '第一段文字', '', '尾段文字', '', '[![](linked.png)](https://example.com/)', ''].join('\n')
+await writeFile(join(root, 'linked.png'), makePng(320, 160, [196, 96, 70]))
 await writeFile(file, original, 'utf8')
 
 const launch = () => launchBuiltElectron({
@@ -283,7 +287,41 @@ try {
   assert.equal(reopenedAttrs.ratio, 0.5, `reopened ratio kept: ${JSON.stringify(reopenedAttrs)}`)
   assert.equal(await warnings(reopened), '', 'no warning after reopen')
 
-  console.log('PASS image paste resize: pasted image gets side/corner handles with live badge and 100% snap, undo/redo restores height, context menu 50% preset works with theme tokens, and save + cold reopen preserves 0.50 ratio')
+  // 6. The corner handle sits on the picture's corner (the <img> has a
+  //    vertical margin, so the wrapper is taller than the picture).
+  const corner = await reopened(`(() => {
+    const block = (${editor}).querySelector('.milkdown-image-block')
+    const img = block.querySelector('img').getBoundingClientRect()
+    const handle = block.querySelector('.hm-image-resize-handle.is-corner').getBoundingClientRect()
+    return { imgRight: img.right, imgBottom: img.bottom, right: handle.right, bottom: handle.bottom }
+  })()`)
+  assert.ok(Math.abs(corner.imgBottom - corner.bottom) <= 8 && corner.bottom <= corner.imgBottom + 0.5, `corner handle on the picture's bottom edge: ${JSON.stringify(corner)}`)
+  assert.ok(Math.abs(corner.imgRight - corner.right) <= 8 && corner.right <= corner.imgRight + 0.5, `corner handle on the picture's right edge: ${JSON.stringify(corner)}`)
+
+  // 7. A linked image: no size presets in its context menu, link kept.
+  const linkedPoint = await reopened(`(() => {
+    const img = [...(${editor}).querySelectorAll('img')].find((i) => /linked\.png/.test(i.getAttribute('src') || ''))
+    img.scrollIntoView({ block: 'center' })
+    const r = img.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })()`)
+  await sleep(200)
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await app.send('Input.dispatchMouseEvent', { type, button: 'right', clickCount: 1, ...linkedPoint })
+  }
+  await waitFor(reopened, `Boolean(document.querySelector('.block-ctxmenu [data-image-menu]'))`, 'image context menu on the linked image')
+  assert.equal(await reopened(`document.querySelectorAll('[data-image-resize]').length`), 0, 'no size presets for a linked image')
+  await reopened(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`)
+  const linked = await reopened(`(() => {
+    let found = null
+    globalThis.__hmSourceReprintHarness.view().state.doc.descendants((node) => {
+      if (!found && node.type.name === 'image' && /linked\.png/.test(node.attrs.src)) found = node.marks.map((m) => m.type.name + ':' + (m.attrs.href || ''))
+    })
+    return found
+  })()`)
+  assert.deepEqual(linked, ['link:https://example.com/'], `linked image keeps its link: ${JSON.stringify(linked)}`)
+
+  console.log('PASS image paste resize: pasted image gets side/corner handles with live badge and 100% snap, undo/redo restores height, context menu 50% preset works with theme tokens, save + cold reopen preserves 0.50 ratio, the corner handle sits on the picture, a linked image offers no presets and keeps its link')
 } finally {
   if (app) await stopBuiltElectron(app)
   await rm(root, { recursive: true, force: true })

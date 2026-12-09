@@ -1057,7 +1057,14 @@ guide/                 VitePress user tutorial + versioned current-app screensho
     `node.attrs.ratio` on undo/redo and source→rich updates (Crepe's
     `ImageViewer` only reads `ratio` once inside `img.onLoad`) by inspecting
     only `ratio` `AttrStep`s and replaced slices containing `image-block` (no
-    full-doc scan on typing). Locked by `test:image-paste-resize-ui`.
+    full-doc scan on typing). A lone inline image with marks (a linked
+    image `[![](a)](url)`, bold, highlight) gets no presets and no handles:
+    an image block has no marks and the conversion dropped the link; the
+    conversion uses `imageBlockAttrs` (what the parse gives). The corner
+    handle and badge are placed from the picture's bottom edge
+    (`--hm-img-inset-b` = the `<img>`'s margin-bottom, measured on attach and
+    pointerover: the wrapper is taller than the picture by that margin, and
+    the corner sat ~20 px below it). Locked by `test:image-paste-resize-ui`.
 - **Table paste** (`editor-table-paste.js`, #152): a GFM table is a plain
   grid with one paragraph per cell, so anything else fails the save gate
   closed. Merged cells (colspan/rowspan from Excel/WPS/web) are split by a
