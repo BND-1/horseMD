@@ -499,6 +499,9 @@ export async function createPdfSourceFromEditor(root, { codeBlocks } = {}) {
     if (blocks.length !== codeBlocks.length) throw new Error('Export code-block snapshot is not ready; please retry.')
     blocks.forEach((block, index) => { block[EXPORT_CODE] = codeBlocks[index] })
   }
+  // The front matter's raw YAML: the HTML template reads Pandoc's `lang` /
+  // `dir` from it (#198), whether or not the YAML table is exported.
+  const frontmatter = root.querySelector('.hm-frontmatter-wrap')?.dataset.value || ''
   const imageCaptions = [...root.querySelectorAll('.milkdown-image-block')].map((block) =>
     block.querySelector('input.caption-input, input')?.value ?? ''
   )
@@ -546,5 +549,5 @@ export async function createPdfSourceFromEditor(root, { codeBlocks } = {}) {
       text: heading.textContent?.trim() || ''
     }
   })
-  return { html: clone.innerHTML, headings, images }
+  return { html: clone.innerHTML, headings, images, frontmatter }
 }

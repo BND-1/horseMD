@@ -1,5 +1,9 @@
-import { normalizeHtmlOptions } from '../html-options.js'
-import { withoutFrontmatter } from './frontmatter.js'
+import { normalizeHtmlDir, normalizeHtmlLang, normalizeHtmlOptions } from '../html-options.js'
+import { frontmatterDocumentLanguage, withoutFrontmatter } from './frontmatter.js'
+
+// No script can run; images and — for custom CSS (#198): `@import` of a web
+// stylesheet, web fonts — may come from the web.
+export const HTML_EXPORT_CSP = "default-src 'none'; img-src data: https: http:; style-src 'unsafe-inline' https:; font-src data: https:; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'"
 
 const THEMES = Object.freeze({
   clean: { bg: '#ffffff', page: '#ffffff', text: '#25282d', muted: '#6d737c', line: '#dfe2e6', soft: '#f4f5f6', accent: '#3f6f59', code: '#f2f3f4' },
@@ -16,6 +20,13 @@ const escapeHtml = (value) => String(value || '')
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&#39;')
+
+// Custom CSS is text inside <style>: only `</style` can end that element (it
+// is raw text — no entities, no comments). `<\/style` is the same in CSS
+// strings and comments, and cannot close the element.
+export function escapeStyleText(css) {
+  return String(css || '').replace(/<\/(style)/gi, '<\\/$1')
+}
 
 const normalizeHeadings = (headings, depth) => (Array.isArray(headings) ? headings : [])
   .map((heading, index) => ({
@@ -57,7 +68,6 @@ export function buildHtmlDocument(source, options = {}) {
     ? `<header class="hm-html-cover"><h1>${escapeHtml(title)}</h1></header>`
     : ''
   const toc = buildHtmlToc(payload.headings, page)
-  const csp = "default-src 'none'; img-src data: https: http:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'"
   const css = `
     :root{color-scheme:${page.theme === 'night' ? 'dark' : 'light'};--bg:${theme.bg};--page:${theme.page};--text:${theme.text};--muted:${theme.muted};--line:${theme.line};--soft:${theme.soft};--accent:${theme.accent};--code:${theme.code};--content-width:${maxWidth};--font-size:${page.fontSizePx}px;--line-height:${page.lineHeight}}
     *{box-sizing:border-box}html{scroll-behavior:smooth;background:var(--bg)}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC","PingFang SC",sans-serif;font-size:var(--font-size);line-height:var(--line-height);letter-spacing:0}
@@ -75,5 +85,13 @@ export function buildHtmlDocument(source, options = {}) {
     @media(max-width:720px){.hm-html-shell{width:100%;max-width:none;margin:0;min-height:100vh;padding:24px 20px;box-shadow:none}.hm-html-cover h1{font-size:2em}}
     @media print{html,body{background:#fff}.hm-html-shell{width:auto;max-width:none;margin:0;padding:0;box-shadow:none}}
   `
-  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${csp}"><title>${escapeHtml(title)}</title><style>${css}</style></head><body><main class="hm-html-shell">${cover}${toc}<article class="doc">${page.includeFrontmatter ? payload.html || '' : withoutFrontmatter(payload.html)}</article></main></body></html>`
+  // The user's CSS comes after ours, so it wins at equal specificity.
+  const customStyle = page.customCss ? `<style>${escapeStyleText(page.customCss)}</style>` : ''
+  // Pandoc's `lang` / `dir` metadata wins; else the interface language.
+  const meta = frontmatterDocumentLanguage(payload.frontmatter)
+  const lang = normalizeHtmlLang(meta.lang) || page.lang
+  const dir = normalizeHtmlDir(meta.dir)
+  // `#write` / `.markdown-body` are Typora's hooks: its snippets
+  // (`#write { direction: rtl; }`) work unchanged.
+  return `<!doctype html><html lang="${escapeHtml(lang)}"${dir ? ` dir="${dir}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${HTML_EXPORT_CSP}"><title>${escapeHtml(title)}</title><style>${css}</style>${customStyle}</head><body><main class="hm-html-shell">${cover}${toc}<article id="write" class="doc markdown-body">${page.includeFrontmatter ? payload.html || '' : withoutFrontmatter(payload.html)}</article></main></body></html>`
 }

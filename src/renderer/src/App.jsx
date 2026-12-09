@@ -1985,6 +1985,8 @@ export default function App() {
             saveError={htmlExportState.error}
             onCancel={cancelHtmlExport}
             onSave={saveHtmlExport}
+            customCss={settings.htmlExportCustomCss}
+            onCustomCssChange={(css) => updateSettings({ htmlExportCustomCss: css })}
           />
         </Suspense>
       )}
