@@ -196,11 +196,11 @@ const richView = () => app.evaluate(`(() => {
     const p = node && pm.contains(node) ? node.closest('p') : null
     caretIn = p ? p.textContent.slice(0, 9) : null
   }
-  return { scrollTop: pm.closest('.editor-scroll').scrollTop, caretIn }
+  return { scrollTop: pm.closest('.editor-scroll').scrollTop, caretIn, focused: document.activeElement === pm }
 })()`)
 const sourceView = () => app.evaluate(`(() => {
   const ta = ${visibleSource}
-  return ta ? { scrollTop: ta.scrollTop, caret: ta.selectionStart, value: ta.value } : null
+  return ta ? { scrollTop: ta.scrollTop, caret: ta.selectionStart, value: ta.value, focused: document.activeElement === ta } : null
 })()`)
 const toggleSource = async () => {
   await app.evaluate(`(() => {
@@ -282,7 +282,8 @@ try {
   assert.equal((await reopenItemState(0)).disabled, true, 'closing Settings records nothing')
 
   // 5. The welcome document (untitled, never edited) comes back clean.
-  const welcomeIndex = (await titles()).findIndex((title) => !/\.md$/.test(title))
+  // Its title ends in .md too (欢迎使用 HorseMD.md): it is the one tab that is not a fixture file.
+  const welcomeIndex = (await titles()).findIndex((title) => !['alpha.md', 'beta.md', 'gamma.md'].includes(title))
   if (welcomeIndex >= 0) {
     const welcomeTitle = (await titles())[welcomeIndex]
     const confirmsBefore = (await app.evaluate('window.__confirms')).length
@@ -320,6 +321,8 @@ try {
     return view && view.caretIn === 'Beta 90 w' && Math.abs(view.scrollTop - richBefore.scrollTop) <= 40 ? view : null
   }, `rich caret / scroll not restored: before ${JSON.stringify(richBefore)}, now ${JSON.stringify(await richView())}`)
   console.log('rich', { richBefore, richAfter })
+  // Typing goes on at once: the reopened editor has the focus (VS Code).
+  assert.equal(richAfter.focused, true, 'the reopened rich editor has the focus')
   assert.equal((await tabsState())[1].dirty, false, 'reopened file is clean')
 
   // 7. Source mode: caret + scroll in gamma, close with the tab's × button,
@@ -349,6 +352,7 @@ try {
   console.log('source', { sourceBefore, sourceAfter: { scrollTop: sourceAfter.scrollTop, caret: sourceAfter.caret } })
   assert.equal(sourceAfter.caret, sourceBefore.caret, 'source caret restored')
   assert.ok(Math.abs(sourceAfter.scrollTop - sourceBefore.scrollTop) <= 2, 'source scroll restored')
+  assert.equal(sourceAfter.focused, true, 'the reopened source textarea has the focus')
   await toggleSource()
   await waitFor(() => app.evaluate(`!(${visibleSource})`), 'gamma did not leave source mode')
 

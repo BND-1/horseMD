@@ -173,6 +173,11 @@ export default function EditorArea({
                   // Selection/scroll restore must never break the editor.
                 }
               }
+              // A reopened tab (#197) takes the focus, without scrolling.
+              if (tab.restoreFocus && !el.__horsemdRestoreFocused && tab.id === activeIdRef.current) {
+                el.__horsemdRestoreFocused = true
+                try { el.focus({ preventScroll: true }) } catch { /* detached */ }
+              }
               return
             }
             const existing = sourceTextareas.current[tab.id]
@@ -332,6 +337,30 @@ export default function EditorArea({
                       // out by the time onReady fires.
                       if (restoreScroller) restoreScroller.scrollTop = tab.restoreScrollTop
                     }
+                  }
+                  // A reopened tab (#197) takes the focus once placed, without
+                  // scrolling: ProseMirror puts its own selection (the
+                  // restored caret) into the DOM on focus. onReady comes before
+                  // the editor turns editable (data-horsemd-ready), when focus()
+                  // does nothing; nor is focus taken from something the user
+                  // focused meanwhile.
+                  const focusKey = `focus:${restoreKey}`
+                  if (tab.restoreFocus && !usesTextarea && !restoredDocPosRef.current.has(focusKey)) {
+                    restoredDocPosRef.current.add(focusKey)
+                    const started = Date.now()
+                    const tryFocus = () => {
+                      if (tab.id !== activeIdRef.current) return
+                      const pm = editorHosts.current[tab.id]?.querySelector('.ProseMirror')
+                      if (!pm?.isConnected) return
+                      if (pm.dataset.horsemdReady !== 'true') {
+                        if (Date.now() - started < 5000) setTimeout(tryFocus, 40)
+                        return
+                      }
+                      const owner = document.activeElement
+                      if (owner && owner !== document.body && !pm.contains(owner)) return
+                      try { pm.focus({ preventScroll: true }) } catch { /* focus is a convenience */ }
+                    }
+                    tryFocus()
                   }
                 }}
                 onActiveBlock={(id) => {

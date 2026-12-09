@@ -1430,7 +1430,10 @@ export default function App() {
         // equals restoreNonce: caret without scrolling, then the viewport.
         restoreOffset: Number.isFinite(p.caretOffset) ? p.caretOffset : null,
         restoreScrollTop: Number.isFinite(p.scrollTop) && p.scrollTop > 0 ? p.scrollTop : null,
-        restoreNonce: 0
+        restoreNonce: 0,
+        // Reopen Closed Tab (#197): the editor takes the focus once it is
+        // placed, so typing goes on at the caret (VS Code).
+        ...(p.focus === true ? { restoreFocus: true } : {})
       }
       const at = insertAt
       const put = (items) => {
@@ -1486,7 +1489,8 @@ export default function App() {
           mtimeMs: null,
           ...view,
           caretOffset: entry.caretOffset,
-          scrollTop: entry.scrollTop
+          scrollTop: entry.scrollTop,
+          focus: true
         }], entry.index)
         trace('untitled')
         return
@@ -1529,7 +1533,8 @@ export default function App() {
         mtimeMs: typeof file?.mtimeMs === 'number' ? file.mtimeMs : null,
         ...view,
         caretOffset: sameText ? entry.caretOffset : null,
-        scrollTop: sameText ? entry.scrollTop : null
+        scrollTop: sameText ? entry.scrollTop : null,
+        focus: true
       }], entry.index)
       rememberRecentPath(setRecents, entry.path)
       trace('file', { positioned: sameText })

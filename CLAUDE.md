@@ -2233,7 +2233,10 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   untitled tabs without text. Reopen (`App.jsx` `reopenClosedTab` →
   `receiveTabs` at the old index, clamped): a file from DISK (edits
   discarded at the close stay discarded), caret / scroll only when the
-  length matches; open here → activated; open in another window →
+  length matches; the editor then takes the focus (`restoreFocus`,
+  EditorArea: rich waits for `data-horsemd-ready` — onReady comes while
+  the view is not yet editable and focus() did nothing — and never takes
+  it from another field); open here → activated; open in another window →
   `claimPaths` shows it there; gone → toast `tab.reopenMissing`, next entry.
   Reading mode does not block it. Traced (kind `tab`, step
   `reopen-closed-tab`). Locked by `test:reopen-closed-tab-ui`,

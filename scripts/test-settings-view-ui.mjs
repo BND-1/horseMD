@@ -333,18 +333,20 @@ async function main() {
       if (!document.body.classList.contains('theme-morandi-rose') || document.body.classList.contains('hm-has-custom-theme')) {
         throw new Error('Status bar theme did not switch away from custom theme: ' + document.body.className)
       }
+      // The desktop status bar has no language switch any more (2026-11-23,
+      // Settings › 通用 only; the phone's ••• sheet keeps one).
       const langButton = [...document.querySelectorAll('.statusbar .status-btn')].filter(visible)
-        .find((button) => /EN|中文/.test(textOf(button)))
-      if (!langButton) throw new Error('Missing status bar language button')
-      langButton.click()
-      await sleep(240)
-      const chinese = [...document.querySelectorAll('.block-switch-menu .block-menu-item')].filter(visible)
-        .find((button) => textOf(button) === '中文')
-      if (!chinese) throw new Error('Missing status bar Chinese option')
-      chinese.click()
+        .find((button) => /^(EN|中文)$/.test(textOf(button)))
+      if (langButton) throw new Error('Desktop status bar still has a language button')
+      await clickButton(
+        (button) => ['设置', 'Settings'].includes(button.getAttribute('aria-label') || button.title) || textOf(button) === '设置' || textOf(button) === 'Settings',
+        'settings for the language'
+      )
+      await clickNav(['通用', 'General'])
+      await clickButton((button) => textOf(button) === '中文', 'Chinese language')
       await sleep(450)
       session = JSON.parse(localStorage.getItem(sessionKey) || '{}')
-      if (session.lang !== 'zh') throw new Error('Status bar language did not persist zh: ' + JSON.stringify(session))
+      if (session.lang !== 'zh') throw new Error('Settings language did not persist zh: ' + JSON.stringify(session))
 
       await clickButton(
         (button) => ['设置', 'Settings'].includes(button.getAttribute('aria-label') || button.title) || textOf(button) === '设置' || textOf(button) === 'Settings',

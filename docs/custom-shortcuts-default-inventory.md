@@ -13,6 +13,7 @@
 | file.history | cmd.fileHistory | file | app |  |  |  |  |  | Renderer | 是 |
 | file.deleted | cmd.recentlyDeleted | file | app |  |  |  |  |  | Renderer | 是 |
 | file.attach | cmd.attachFile | file | document |  |  |  |  |  | Electron menu | 是 |
+| image.uploadAll | cmd.uploadLocalImages | editor | document |  |  |  |  |  | Renderer | 是 |
 | file.exportPdf | cmd.exportPdf | file | document | Mod+Shift+E | ⌘⇧E | Ctrl+Shift+E | CmdOrCtrl+Shift+E | CmdOrCtrl+Shift+E | Electron menu | 是 |
 | file.exportHtml | cmd.exportHtml | file | document |  |  |  |  |  | Electron menu | 是 |
 | file.exportPandocDocx | cmd.exportPandocDocx | file | document |  |  |  |  |  | Electron menu | 是 |
@@ -26,6 +27,7 @@
 | tab.reopenClosed | cmd.reopenClosedTab | file | app | Mod+Shift+T | ⌘⇧T | Ctrl+Shift+T | CmdOrCtrl+Shift+T | CmdOrCtrl+Shift+T | Electron menu | 是 |
 | tab.next | cmd.nextTab | view | app | Ctrl+Tab | ⌃Tab | Ctrl+Tab |  |  | Renderer | 是 |
 | tab.previous | cmd.previousTab | view | app | Ctrl+Shift+Tab | ⌃⇧Tab | Ctrl+Shift+Tab |  |  | Renderer | 是 |
+| app.settings | cmd.settings | view | app | Mod+Comma | ⌘, | Ctrl+, | CmdOrCtrl+, | CmdOrCtrl+, | Electron menu | 是 |
 | view.commandPalette | cmd.palette | view | app | Mod+P | ⌘P | Ctrl+P | CmdOrCtrl+P | CmdOrCtrl+P | Electron menu | 是 |
 | view.toggleSidebar | cmd.sidebar | view | app | Mod+Shift+B | ⌘⇧B | Ctrl+Shift+B |  |  | Renderer | 是 |
 | view.immersive | cmd.immersive | view | app | Mod+Shift+Enter | ⌘⇧Enter | Ctrl+Shift+Enter |  |  | Renderer | 是 |
@@ -41,6 +43,7 @@
 | view.toggleSource | cmd.source | view | document | Mod+Slash | ⌘/ | Ctrl+/ | CmdOrCtrl+/ | CmdOrCtrl+/ | Electron menu | 是 |
 | view.cycleTheme | cmd.theme | view | app |  |  |  |  |  | Electron menu | 是 |
 | window.toggleVisibility | cmd.toggleWindow | view | app | Alt+M | ⌥M | Alt+M |  |  | Global (main) | 是 |
+| window.alwaysOnTop | cmd.alwaysOnTop | view | app |  |  |  |  |  | Renderer | 是 |
 | editor.find | cmd.find | editor | document | Mod+F | ⌘F | Ctrl+F | CmdOrCtrl+F | CmdOrCtrl+F | Electron menu | 是 |
 | editor.replace | cmd.replace | editor | document | Mod+Alt+F | ⌘⌥F | Ctrl+Alt+F |  |  | Renderer | 是 |
 | editor.bold | cmd.bold | editor | editor | Mod+B | ⌘B | Ctrl+B |  |  | Editor | 否 |
