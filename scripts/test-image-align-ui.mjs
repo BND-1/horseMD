@@ -141,6 +141,7 @@ try {
     const current = await app.evaluate("document.querySelector('[data-image-align][aria-checked=true]')?.dataset.imageAlign")
     await click(await centreOf(`document.querySelector('[data-image-align=${align}]')`))
     await waitFor(() => app.evaluate(`Boolean(${block(src)})`), `${src} did not become an image block`)
+    await waitFor(() => loaded(src), `${src} did not load as an image block`)
     await sleep(300)
     return current
   }
@@ -360,6 +361,10 @@ try {
     assert.equal(await app.evaluate(`(${layer}).querySelector('[aria-pressed=true]')?.dataset.align ?? null`), null, `an image inside a paragraph shows no alignment (${src})`)
     await click(await centreOf(`(${layer}).querySelector('.hm-image-align button[data-align=${align}]')`))
     await waitFor(() => app.evaluate(`!(${inline(src)}) && Boolean(${block(src)})`), `${src} did not become an image block`)
+    // The block's picture is a new <img>: measure once it has loaded (a
+    // background window on Windows loads it seconds later; until then the
+    // box is Crepe's empty 100 px placeholder).
+    await waitFor(() => loaded(src), `${src} did not load as an image block`)
     await sleep(300)
   }
   let inParaExpected = inParaOriginal
