@@ -1,11 +1,48 @@
 import assert from 'node:assert/strict'
-import { chmod, mkdir, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { sleep } from './lib/cdp.mjs'
+import { typeTextLikeUser } from './lib/human-input.mjs'
 
 const PROFILE = '/tmp/horsemd-document-export-ui'
 const BIN = '/tmp/horsemd-document-export-bin'
+// Saved HTML + the front matter document (#198).
+const OUT = '/tmp/horsemd-document-export-out'
+const RTL_CSS = '#write { direction: rtl; }'
+// The main process, for the save dialog (answered with a path in OUT).
+const INSPECT_PORT = 9520 + Math.floor(Math.random() * 40)
+async function mainEval(expression) {
+  const [target] = await (await fetch(`http://127.0.0.1:${INSPECT_PORT}/json/list`)).json()
+  const ws = new WebSocket(target.webSocketDebuggerUrl)
+  await new Promise((resolve) => ws.addEventListener('open', resolve, { once: true }))
+  const reply = await new Promise((resolve) => {
+    ws.addEventListener('message', (message) => { const data = JSON.parse(message.data); if (data.id === 1) resolve(data) })
+    ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, includeCommandLineAPI: true, awaitPromise: true, returnByValue: true } }))
+  })
+  ws.close()
+  return reply.result?.result?.value
+}
+
+// The preview iframe is sandboxed (opaque origin: its document cannot be read
+// from here), so its exact srcdoc is drawn once more in a same-origin probe
+// frame and the article's computed direction read there.
+const PREVIEW_DIRECTION = `new Promise((resolve) => {
+  const src = document.querySelector('.hm-html-preview iframe')?.srcdoc || ''
+  if (!src) { resolve('no-preview'); return }
+  const frame = document.createElement('iframe')
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;height:600px;border:0'
+  const timer = setTimeout(() => { frame.remove(); resolve('timeout') }, 10000)
+  frame.addEventListener('load', () => {
+    clearTimeout(timer)
+    const article = frame.contentDocument?.getElementById('write')
+    const value = article ? frame.contentWindow.getComputedStyle(article).direction : 'missing'
+    frame.remove()
+    resolve(value)
+  }, { once: true })
+  frame.srcdoc = src
+  document.body.appendChild(frame)
+})`
 
 const waitFor = async (evaluate, expression, message, attempts = 100) => {
   for (let index = 0; index < attempts; index += 1) {
@@ -18,6 +55,8 @@ const waitFor = async (evaluate, expression, message, attempts = 100) => {
 async function main() {
   await rm(BIN, { recursive: true, force: true })
   await mkdir(BIN, { recursive: true })
+  await rm(OUT, { recursive: true, force: true })
+  await mkdir(OUT, { recursive: true })
   const fakePandoc = join(BIN, 'pandoc')
   await writeFile(fakePandoc, '#!/bin/sh\nprintf "pandoc 9.9.9-test\\n"\n', 'utf8')
   await chmod(fakePandoc, 0o755)
@@ -25,7 +64,7 @@ async function main() {
   const app = await launchBuiltElectron({
     profileDir: PROFILE,
     port: 9479,
-    appArgs: [join(process.cwd(), 'scripts/fixtures/document-export-rich.md')],
+    appArgs: [join(process.cwd(), 'scripts/fixtures/document-export-rich.md'), `--inspect=${INSPECT_PORT}`],
     env: { ...process.env, PATH: `${BIN}:${process.env.PATH || ''}` }
   })
   try {
@@ -35,15 +74,20 @@ async function main() {
     assert.equal(detected.version, '9.9.9-test')
     assert.match(detected.path, /horsemd-document-export-bin/)
 
-    await app.evaluate(`(() => {
-      const button = [...document.querySelectorAll('button')].find((node) => /command palette|命令面板/i.test(node.title || node.getAttribute('aria-label') || ''))
-      button?.click()
-      return !!button
-    })()`)
-    await waitFor(app.evaluate, `!!document.querySelector('.palette')`, 'Command palette did not open')
-    await app.evaluate(`([...document.querySelectorAll('.palette-item')].find((node) => /HTML/i.test(node.textContent || ''))?.click(), true)`)
-    await waitFor(app.evaluate, `!!document.querySelector('.hm-html-studio')`, 'HTML Studio did not open')
-    await waitFor(app.evaluate, `document.querySelector('.hm-html-preview')?.dataset.previewStatus === 'ready'`, 'HTML preview did not become ready')
+    const openHtmlStudio = async () => {
+      await app.evaluate(`(() => {
+        const button = [...document.querySelectorAll('button')].find((node) => /command palette|命令面板/i.test(node.title || node.getAttribute('aria-label') || ''))
+        button?.click()
+        return !!button
+      })()`)
+      await waitFor(app.evaluate, `!!document.querySelector('.palette')`, 'Command palette did not open')
+      await app.evaluate(`([...document.querySelectorAll('.palette-item')].find((node) => /HTML/i.test(node.textContent || ''))?.click(), true)`)
+      await waitFor(app.evaluate, `!!document.querySelector('.hm-html-studio')`, 'HTML Studio did not open')
+      await waitFor(app.evaluate, `document.querySelector('.hm-html-preview')?.dataset.previewStatus === 'ready'`, 'HTML preview did not become ready')
+    }
+    const previewSrc = () => app.evaluate(`document.querySelector('.hm-html-preview iframe')?.srcdoc || ''`)
+    const previewHas = (text, message) => waitFor(app.evaluate, `document.querySelector('.hm-html-preview')?.dataset.previewStatus === 'ready' && (document.querySelector('.hm-html-preview iframe')?.srcdoc || '').includes(${JSON.stringify(text)})`, message)
+    await openHtmlStudio()
 
     const initial = await app.evaluate(`(() => {
       const preview = document.querySelector('.hm-html-preview')
@@ -84,6 +128,56 @@ async function main() {
     assert.match(changed, /hm-html-cover/)
     assert.match(changed, /hm-html-toc/)
 
+    // Custom CSS (#198): typed into the last section, applied after the
+    // built-in style, kept for the next export, saved with the file.
+    assert.match(changed, /<article id="write" class="doc markdown-body">/)
+    assert.match(changed, /<html lang="(?:zh-CN|en)">/, 'no front matter: the interface language, no dir')
+    assert.match(changed, /style-src 'unsafe-inline' https:; font-src data: https:/)
+    assert.equal((changed.match(/<style>/g) || []).length, 1, 'no custom CSS yet')
+    assert.equal(await app.evaluate(PREVIEW_DIRECTION), 'ltr')
+    const cssSection = await app.evaluate(`(() => {
+      const sections = [...document.querySelectorAll('.hm-html-settings > section')]
+      const area = document.querySelector('.hm-html-settings textarea.hm-html-css-input')
+      return { last: sections.at(-1)?.contains(area) || false, value: area?.value ?? null, clear: !!document.querySelector('.hm-html-css-clear') }
+    })()`)
+    assert.deepEqual(cssSection, { last: true, value: '', clear: false })
+    assert.equal(await app.evaluate(`(document.querySelector('.hm-html-css-input').focus(), document.activeElement?.classList.contains('hm-html-css-input'))`), true)
+    await typeTextLikeUser(app.send, RTL_CSS)
+    await previewHas(RTL_CSS, 'Custom CSS did not reach the preview')
+    const styled = await previewSrc()
+    const styles = [...styled.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => match[1])
+    assert.equal(styles.length, 2, 'built-in style + custom style')
+    assert.match(styles[0], /color-scheme:dark/)
+    assert.equal(styles[1], RTL_CSS)
+    assert.equal(await app.evaluate(PREVIEW_DIRECTION), 'rtl', 'the preview article is right-to-left')
+    assert.equal(await app.evaluate(`!!document.querySelector('.hm-html-css-clear')`), true, 'clear button once there is CSS')
+
+    // Closed and reopened (another export): the CSS is still there.
+    await app.evaluate(`document.querySelector('.hm-pdf-close')?.click()`)
+    await waitFor(app.evaluate, `!document.querySelector('.hm-html-studio')`, 'HTML Studio did not close')
+    await waitFor(app.evaluate, `JSON.parse(localStorage.getItem('horsemd.settings.v1') || '{}').htmlExportCustomCss === ${JSON.stringify(RTL_CSS)}`, 'Custom CSS was not stored as a setting')
+    await openHtmlStudio()
+    assert.equal(await app.evaluate(`document.querySelector('.hm-html-css-input')?.value`), RTL_CSS)
+    await previewHas(RTL_CSS, 'Reopened preview lost the custom CSS')
+    assert.equal(await app.evaluate(PREVIEW_DIRECTION), 'rtl')
+
+    // Saved: the file holds the same CSS.
+    await mainEval(`(() => { const { dialog, shell } = require('electron'); const path = require('path'); dialog.showSaveDialog = async (_w, o) => ({ canceled: false, filePath: path.join(${JSON.stringify(OUT)}, path.basename((o || _w).defaultPath)) }); shell.openPath = async () => ''; return 1 })()`)
+    await waitFor(app.evaluate, `Boolean(document.querySelector('.hm-html-studio footer button.primary:not(:disabled)'))`, 'HTML export button stayed disabled')
+    await app.evaluate(`document.querySelector('.hm-html-studio footer button.primary').click()`)
+    await waitFor(app.evaluate, `!document.querySelector('.hm-html-studio')`, 'HTML Studio did not close after saving')
+    const saved = await readFile(join(OUT, 'document-export-rich.html'), 'utf8')
+    assert.ok(saved.includes(`<style>${RTL_CSS}</style></head>`), 'saved file: the custom style right after the built-in one')
+    assert.match(saved, /<article id="write" class="doc markdown-body">/)
+
+    // Front matter lang / dir (Pandoc metadata) → <html lang dir>.
+    const rtlDoc = join(OUT, 'frontmatter-rtl.md')
+    await writeFile(rtlDoc, '---\ntitle: RTL\nlang: ar\ndir: rtl\n---\n\n# مرحبا\n\nنص عربي.\n', 'utf8')
+    await app.evaluate(`window.dispatchEvent(new CustomEvent('hm:open-document', { detail: { path: ${JSON.stringify(rtlDoc)} } }))`)
+    await waitFor(app.evaluate, `document.querySelector('.tab.active')?.textContent.includes('frontmatter-rtl')`, 'Front matter document did not open')
+    await waitFor(app.evaluate, `Boolean([...document.querySelectorAll('.ProseMirror')].find((node) => node.offsetParent)?.textContent.includes('مرحبا'))`, 'Front matter document editor did not become ready')
+    await openHtmlStudio()
+    assert.match(await previewSrc(), /<html lang="ar" dir="rtl">/)
     await app.evaluate(`document.querySelector('.hm-pdf-close')?.click()`)
     await waitFor(app.evaluate, `!document.querySelector('.hm-html-studio')`, 'HTML Studio did not close')
     await app.evaluate(`(() => {
@@ -107,6 +201,7 @@ async function main() {
   } finally {
     await stopBuiltElectron(app, { removeProfile: true })
     await rm(BIN, { recursive: true, force: true })
+    await rm(OUT, { recursive: true, force: true })
   }
 }
 
