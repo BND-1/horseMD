@@ -27,6 +27,17 @@ const safeDecode = (value) => {
 
 const inside = (root, full) => full === root || full.startsWith(root + sep)
 
+// A theme file named by the renderer (`themes:read`, the HTML export's
+// current theme): a .css path inside the themes folder, maybe nested.
+// Traversal and anything outside the folder are refused.
+export function resolveThemeFile(themesDir, file) {
+  if (typeof file !== 'string' || !file || !/\.css$/i.test(file) || file.includes('..')) throw new Error('Invalid theme file.')
+  const root = resolve(themesDir)
+  const full = resolve(root, file)
+  if (full === root || !inside(root, full)) throw new Error('Invalid theme path.')
+  return { root, full }
+}
+
 // The local (relative) refs a CSS file @imports, as written (theme-list.js).
 export function localImportRefs(source) {
   const refs = []
