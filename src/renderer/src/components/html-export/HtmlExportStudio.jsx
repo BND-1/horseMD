@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createHtmlOptions, normalizeHtmlOptions } from '../../../../shared/html-options.js'
 import { useHtmlPreview } from '../../hooks/useHtmlPreview.js'
 import { Icon } from '../icons.jsx'
@@ -8,9 +8,14 @@ import ExportPhoneTabs, { isExportPhone } from '../export/ExportPhoneTabs.jsx'
 import '../pdf-export/pdf-export.css'
 import './html-export.css'
 
-export default function HtmlExportStudio({ request, saving, saveError, onCancel, onSave, t }) {
-  const [options, setOptions] = useState(() => createHtmlOptions(t('html.tocTitle')))
+export default function HtmlExportStudio({ request, saving, saveError, onCancel, onSave, t, customCss = '', onCustomCssChange }) {
+  const [options, setOptions] = useState(() => ({
+    ...createHtmlOptions(t('html.tocTitle'), t('html.documentLang')),
+    // The custom CSS is the user's, not the document's (#198): it is kept.
+    customCss: typeof customCss === 'string' ? customCss : ''
+  }))
   const normalized = useMemo(() => normalizeHtmlOptions(options), [options])
+  useCustomCssPersistence(options.customCss, customCss, onCustomCssChange)
   const preview = useHtmlPreview({ request, options: normalized })
   const phone = isExportPhone()
   const [phoneView, setPhoneView] = useState('preview')
@@ -44,3 +49,26 @@ export default function HtmlExportStudio({ request, saving, saveError, onCancel,
   )
 }
 
+// Written back through App's settings (one owner, so a later settings change
+// never puts an older copy back): 400 ms after typing stops, and when the
+// Studio closes (cancel, Esc, export).
+function useCustomCssPersistence(value, initial, onChange) {
+  const onChangeRef = useRef(onChange)
+  onChangeRef.current = onChange
+  const latestRef = useRef(value)
+  latestRef.current = value
+  const savedRef = useRef(initial)
+  useEffect(() => {
+    if (value === savedRef.current) return undefined
+    const timer = setTimeout(() => {
+      savedRef.current = value
+      onChangeRef.current?.(value)
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [value])
+  useEffect(() => () => {
+    if (latestRef.current === savedRef.current) return
+    savedRef.current = latestRef.current
+    onChangeRef.current?.(latestRef.current)
+  }, [])
+}

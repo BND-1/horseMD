@@ -131,8 +131,25 @@
 
 .hm-export-phone .hm-pdf-switch-copy small,
 .hm-export-phone .hm-pdf-switch em,
-.hm-export-phone .hm-html-output-note p {
+.hm-export-phone .hm-html-output-note p,
+.hm-export-phone .hm-html-css-help {
   font-size: 12px;
+}
+
+/* HTML custom CSS: 16 px text (iOS does not zoom), a 44 px clear button. */
+.hm-export-phone .hm-html-settings .hm-html-css-head {
+  min-height: 44px;
+  margin-bottom: 6px;
+}
+
+.hm-export-phone .hm-html-css-clear {
+  height: 44px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.hm-export-phone .hm-html-css-input {
+  font-size: 16px;
 }
 
 /* Preview */

@@ -1,8 +1,13 @@
-import { HTML_THEMES, HTML_WIDTHS } from '../../../../shared/html-options.js'
+import { useRef } from 'react'
+import { HTML_CUSTOM_CSS_MAX, HTML_THEMES, HTML_WIDTHS } from '../../../../shared/html-options.js'
 import ExportSwitch from '../export/ExportSwitch.jsx'
+
+// Typora's own advice for right-to-left text (support.typora.io/RTL).
+const CUSTOM_CSS_PLACEHOLDER = '#write {\n  direction: rtl;\n}'
 
 export default function HtmlSettings({ options, setOptions, t }) {
   const set = (key, value) => setOptions((previous) => ({ ...previous, [key]: value }))
+  const cssRef = useRef(null)
   return (
     <aside className="hm-pdf-settings hm-html-settings">
       <section>
@@ -42,6 +47,30 @@ export default function HtmlSettings({ options, setOptions, t }) {
       <section className="hm-html-output-note">
         <h3>{t('html.section.output')}</h3>
         <p>{t('html.singleFileHelp')}</p>
+      </section>
+      <section className="hm-html-custom-css">
+        <div className="hm-html-css-head">
+          <h3 id="hm-html-css-title">{t('html.section.customCss')}</h3>
+          {options.customCss && (
+            <button type="button" className="hm-html-css-clear" onClick={() => { set('customCss', ''); cssRef.current?.focus() }}>{t('html.customCssClear')}</button>
+          )}
+        </div>
+        <textarea
+          ref={cssRef}
+          className="hm-html-css-input"
+          aria-labelledby="hm-html-css-title"
+          aria-describedby="hm-html-css-help"
+          rows={8}
+          maxLength={HTML_CUSTOM_CSS_MAX}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          autoComplete="off"
+          placeholder={CUSTOM_CSS_PLACEHOLDER}
+          value={options.customCss}
+          onChange={(event) => set('customCss', event.target.value)}
+        />
+        <p id="hm-html-css-help" className="hm-html-css-help">{t('html.customCssHelp')}</p>
       </section>
     </aside>
   )

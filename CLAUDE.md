@@ -2497,6 +2497,17 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   refers to (no re-render on save). Output is no-script: the snapshot strips
   dangerous nodes/attrs, the template ships a strict CSP, the renderer preview
   is a no-permission sandbox iframe. Latest-request-only like PDF.
+  Custom CSS (#198, Typora's Export › HTML): option `customCss` (≤ 200 000
+  chars), a second `<style>` after ours with `</style` written `<\/style`;
+  global `settings.htmlExportCustomCss` (the Studio writes it through App's
+  `updateSettings`, 400 ms / on close). CSP `style-src` / `font-src` allow
+  `https:` (`@import`, web fonts); still no script. The article is
+  `#write.doc.markdown-body` (Typora's RTL `#write { direction: rtl; }`);
+  `<html lang dir>` from the front matter's `lang` / `dir` (snapshot
+  `frontmatter`, Pandoc metadata) else the interface language. The preview
+  inherits the renderer CSP: remote `@import` / fonts show only in the file.
+  Locked by `test:document-export` (`test-html-document.mjs`),
+  `test:document-export-ui`.
 - **Phone PDF / HTML export** (2026-11-16, `platform/mobile-export.js`,
   lazy from `capacitor-api.js`): phones run the same PDF / HTML Studio
   against the desktop preview/save contract. Images are inlined as data:

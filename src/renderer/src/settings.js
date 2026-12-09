@@ -4,6 +4,7 @@
 // modal and App can share one source of truth.
 
 import { IMAGE_SAVE_MODES } from './lib/image-folder.js'
+import { HTML_CUSTOM_CSS_MAX } from '../../shared/html-options.js'
 
 export const SETTINGS_KEY = 'horsemd.settings.v1'
 
@@ -221,6 +222,9 @@ export const DEFAULT_SETTINGS = {
   // Last-chosen PDF export density preset (comfort/standard/compact). Persisted
   // so the user's "compact format" choice survives across exports.
   lastPdfDensityPreset: 'standard',
+  // HTML export custom CSS (#198; Typora: Preferences › Export › HTML): the
+  // user's stylesheet after the built-in one, kept for every document.
+  htmlExportCustomCss: '',
   // Inline LaTeX deletion mode. "protect" prevents accidental whole-formula
   // deletion by selecting the formula on the first Backspace/Delete and only
   // deleting it on the second press. "fast" keeps the previous one-key delete.
@@ -396,7 +400,10 @@ export function loadSettings() {
       tableAutoWrap: raw.tableAutoWrap === true,
       lastPdfDensityPreset: ['comfort', 'standard', 'compact'].includes(raw.lastPdfDensityPreset)
         ? raw.lastPdfDensityPreset
-        : 'standard'
+        : 'standard',
+      htmlExportCustomCss: typeof raw.htmlExportCustomCss === 'string'
+        ? raw.htmlExportCustomCss.slice(0, HTML_CUSTOM_CSS_MAX)
+        : ''
     }
   } catch {
     return { ...DEFAULT_SETTINGS }

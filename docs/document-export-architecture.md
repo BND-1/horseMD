@@ -32,8 +32,10 @@ PDF 导出在以上三链路之外，但在「密度」上与 HTML 共用一份�
 PDF 与 HTML 使用编辑器 API 的结构化快照：
 
 ```js
-{ html, title, headings: [{ id, level, text }], images: [{ placeholder, src }] }
+{ html, title, headings: [{ id, level, text }], images: [{ placeholder, src }], frontmatter }
 ```
+
+`frontmatter` 是文件头 YAML 的原文（没有就是空串），只给 HTML 模板读 `lang` / `dir`（见下面「HTML 自定义 CSS」）。
 
 快照负责把可交互编辑 DOM 变成静态语义内容，包括渲染 Mermaid、MathML、任务列表和表格列宽。PDF/HTML 再分别负责打印分页或浏览器阅读样式。
 
@@ -49,7 +51,18 @@ Pandoc 不使用该 HTML 快照。它只读取当前 tab 的最新原始 Markdow
 - 子进程使用 `spawn/execFile` 且 `shell: false`；用户不能输入额外命令参数。
 - 自定义 Pandoc 路径只有经系统文件选择器选中并通过 `pandoc --version` 验证后才持久化。
 - 任务超时后 kill 并等待退出；stderr 持续读取但最多保留 64 KiB。
-- HTML 文档转义标题，内容来自已经净化的静态快照；默认 CSP 禁止脚本、对象、frame 和网络样式。
+- HTML 文档转义标题，内容来自已经净化的静态快照；CSP 禁止脚本、对象和 frame，样式和字体只放行内联、`data:` 与 `https:`（给自定义 CSS 的 `@import` 和网络字体）。
+
+### HTML 自定义 CSS（#198，2026-12-09）
+
+照 Typora「偏好设置 › 导出 › HTML」的做法，只做 CSS 一项（不开放任意 `<head>` / `<body>` 片段，导出依旧无脚本）：
+
+- 选项 `customCss`（`html-options.js` 规范化：去首尾空白，最长 200 000 字符），模板把它放进内置 `<style>` 之后的第二个 `<style>`，同等优先级时用户的规则生效；为空就不输出。文本里的 `</style`（不分大小写）写成 `<\/style`：在 CSS 字符串和注释里意思不变，但关不掉 `<style>` 元素。
+- 正文元素是 `<article id="write" class="doc markdown-body">`，Typora 的写法（官方 RTL 建议 `#write { direction: rtl; }`）原样能用。快照会去掉正文元素的 class / style，所以自定义 CSS 只能按标签和 id 选。
+- `<html lang dir>`：文件头 YAML 顶层的 `lang` / `dir`（Pandoc 的元数据约定；`dir` 只认 `rtl` / `ltr` / `auto`，`lang` 要像 BCP 47 标签）优先，和是否导出 YAML 表无关；没有就用界面语言（`html.documentLang`：`zh-CN` / `en`），不写 `dir`。
+- 持久化：全局设置 `settings.htmlExportCustomCss`。Studio 打开时读它，输入停 400 ms 或关闭 Studio 时经 App 的 `updateSettings` 写回（只有一个写入方，避免 App 之后保存设置时把旧值写回去）。
+- 预览是 renderer 里的 srcdoc iframe，继承 renderer 的 CSP（`style-src 'self' 'unsafe-inline'`、`font-src 'self' data:`）：`@import` 网络样式和网络字体只在导出的文件里生效，预览里退回默认字体。
+- 手机同一套模板和设置界面（设置页签最后一节）。
 
 ## 4. 任务模型
 
@@ -59,9 +72,9 @@ Pandoc 是用户显式的一次性任务：同一窗口同时只运行一个。�
 
 ## 5. 测试层
 
-- 纯逻辑：HTML 选项、主题、CSP、TOC、标题转义；Pandoc 白名单、参数、版本解析。
+- 纯逻辑：HTML 选项、主题、CSP、TOC、标题转义、自定义 CSS 转义、`lang` / `dir`；Pandoc 白名单、参数、版本解析。
 - 主进程：fixture executable 模拟成功、stderr、超时和非零退出，不依赖真实 Pandoc。
-- 后台 CDP：表格、任务列表、公式、Mermaid、图片和代码；HTML 设置/预览/保存；Pandoc 缺失引导；导出前后 dirty 与选择不变。
+- 后台 CDP：表格、任务列表、公式、Mermaid、图片和代码；HTML 设置/预览/保存（含自定义 CSS 输入、重开仍在、写进文件，文件头 `lang` / `dir`）；Pandoc 缺失引导；导出前后 dirty 与选择不变。
 
 ## 6. 平台
 
