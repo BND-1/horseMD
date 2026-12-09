@@ -183,6 +183,8 @@ async function main() {
     assert.match(initial.src, /<svg/)
     assert.match(initial.src, /data:image\/svg\+xml;base64/)
     assert.doesNotMatch(initial.src, /milkdown-code-block|language-picker|preview-panel/)
+    // A new install starts with 简洁 (#198 step 2: then the last choice).
+    assert.equal(await app.evaluate(`document.querySelector('.hm-html-settings select')?.value`), 'clean', 'default style is clean')
 
     await app.evaluate(`(() => {
       const selects = [...document.querySelectorAll('.hm-html-settings select')]
@@ -280,7 +282,8 @@ async function main() {
     assert.equal(style.options.length, 5, 'the four styles + the current theme')
     assert.equal(style.options.at(-1).value, 'current')
     assert.match(style.options.at(-1).text, new RegExp(`(?:当前主题：|Current theme: )${THEME_NAME}$`))
-    assert.equal(style.value, 'clean', 'default stays clean')
+    // Night was chosen above: the style is remembered (only the style).
+    assert.equal(style.value, 'night', 'the last style is remembered')
     assert.equal(style.ranges, 2)
     assert.match(await previewSrc(), /class="hm-html-shell"/)
 
