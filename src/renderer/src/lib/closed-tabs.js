@@ -11,7 +11,9 @@ const finite = (value) => (Number.isFinite(value) ? value : null)
 // to reopen (an untitled tab without text). A file is reopened from disk, so
 // only an untitled tab keeps its text. `length` is the length of the text the
 // caret / scroll refer to: a reopen restores them only onto text of that
-// length (the open-time position rule, #111).
+// length (the open-time position rule, #111). `clean`: an untitled tab whose
+// text was never edited (the welcome document) comes back clean; any other
+// untitled text comes back unsaved.
 export function closedTabEntry({
   id = null,
   path = null,
@@ -21,7 +23,8 @@ export function closedTabEntry({
   caretOffset = null,
   scrollTop = null,
   length = null,
-  text = ''
+  text = '',
+  clean = false
 } = {}) {
   const file = typeof path === 'string' && path ? path : null
   const body = file ? '' : (typeof text === 'string' ? text : '')
@@ -36,7 +39,8 @@ export function closedTabEntry({
     caretOffset: finite(caretOffset) != null && caretOffset >= 0 ? caretOffset : null,
     scrollTop: finite(scrollTop) != null && scrollTop > 0 ? scrollTop : null,
     length: finite(length),
-    text: body
+    text: body,
+    clean: !file && clean === true
   }
 }
 

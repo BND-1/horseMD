@@ -19,7 +19,8 @@ assert.deepEqual(file, {
   caretOffset: 12,
   scrollTop: 340,
   length: 99,
-  text: ''
+  text: '',
+  clean: false
 })
 // Plain data only: survives a structured clone unchanged (no functions, refs, DOM).
 assert.deepEqual(structuredClone(file), file)
@@ -29,6 +30,11 @@ assert.ok(Object.values(file).every((value) => value === null || ['string', 'num
 const untitled = closedTabEntry({ id: 't2_1', title: '未命名', text: '草稿\n第二行', length: 7, caretOffset: 3 })
 assert.equal(untitled.path, null)
 assert.equal(untitled.text, '草稿\n第二行')
+assert.equal(untitled.clean, false, 'untitled text comes back unsaved')
+// A never-edited untitled document (the welcome document) comes back clean;
+// `clean` means nothing for a file (reopened from disk).
+assert.equal(closedTabEntry({ id: 'w', title: '欢迎', text: '# 欢迎', clean: true }).clean, true)
+assert.equal(closedTabEntry({ id: 'f', path: '/w/e.md', clean: true }).clean, false)
 assert.equal(closedTabEntry({ id: 't3_1', title: '未命名', text: '' }), null)
 assert.equal(closedTabEntry({ id: 't3_2', title: '未命名', text: '  \n\n ' }), null)
 assert.equal(closedTabEntry({ id: 't3_3', title: '未命名' }), null)

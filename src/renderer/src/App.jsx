@@ -543,7 +543,8 @@ export default function App() {
         try { live = editorApis.current[id]?.flushMarkdown?.() ?? null } catch { live = null }
       }
       const text = typeof live === 'string' ? live : (tab.content ?? '')
-      return closedTabEntry({ id, title: tab.title, ...view, length: text.length, text })
+      const clean = !tab.pendingRichEdit && text === (tab.savedContent ?? '')
+      return closedTabEntry({ id, title: tab.title, ...view, length: text.length, text, clean })
     }
     // A file comes back from disk: a caret inside edits the close discards
     // is mapped onto the saved text it will show.
@@ -1479,7 +1480,9 @@ export default function App() {
           title: entry.title,
           kind: 'doc',
           content: entry.text,
-          savedContent: '',
+          // Unsaved, like a restored scratch tab; a never-edited one (the
+          // welcome document) stays clean.
+          savedContent: entry.clean ? entry.text : '',
           mtimeMs: null,
           ...view,
           caretOffset: entry.caretOffset,

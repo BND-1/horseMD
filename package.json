@@ -454,6 +454,8 @@
     "test:offset-through-change": "node scripts/test-offset-through-change.mjs",
     "test:external-reload-position-ui": "node scripts/test-external-reload-position-ui.mjs",
     "test:rename-f2-ui": "node scripts/test-rename-f2-ui.mjs",
+    "test:reopen-closed-tab-ui": "node scripts/test-reopen-closed-tab-ui.mjs",
+    "test:closed-tabs": "node scripts/test-closed-tabs.mjs",
     "test:outline-default-level-ui": "node scripts/test-outline-default-level-ui.mjs",
     "test:font-cjk-latin-ui": "node scripts/test-font-cjk-latin-ui.mjs",
     "test:settings-mobile-width-ui": "node scripts/test-settings-mobile-width-ui.mjs",
