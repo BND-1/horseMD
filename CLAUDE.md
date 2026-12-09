@@ -2533,6 +2533,34 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   inherits the renderer CSP: remote `@import` / fonts show only in the file.
   Locked by `test:document-export` (`test-html-document.mjs`),
   `test:document-export-ui`.
+  Current theme (#198 step 2, user decision: an option, not a switch):
+  样式 offers 当前主题：<name> (`'current'`, name as Settings › 外观 lists
+  it) only on the desktop while a custom theme is active. Default clean;
+  only the style is remembered (`settings.htmlExportTheme`, written on
+  change); a remembered 'current' with no theme active exports clean and
+  stays stored. Width / font size / line height hide (the theme decides).
+  Options carry `customTheme` (the theme file); MAIN reads it
+  (`resolveThemeFile` — shared with `themes:read` — + `loadThemeCss`), never
+  renderer CSS, and `theme-export-assets.js` embeds the theme's files inside
+  the themes folder as data: URLs (fonts / images, ?query dropped, svg #hash
+  kept, realpath-checked, ≤ 8 MB each / 32 MB total; others → `url("")`,
+  counted → `warnings.themeAssetsSkipped`; unreadable theme → clean +
+  `themeMissing`; never fails the export). `buildHtmlDocument(source, opts,
+  { themeCss })` (third argument from main only; without it = clean byte
+  for byte, so phones fall back): Typora's `body.typora-export >
+  .typora-export-content > #write` (cover + TOC inside), styles ours →
+  theme → custom CSS; ours (`THEMED_BASE_CSS`) is structural, every selector
+  in `:where()` (zero specificity), Typora's `--bg-color` / `--text-color`
+  else white + #333, no color-scheme. `typoraExportHtml` gives Typora's
+  shapes there only: list items without the editor's wrapper divs, no
+  `<code>` inside `pre.md-fences` (a theme's inline `code {}` must not
+  reach it), a cell's single `<p>` unwrapped. The snapshot carries the
+  class hooks for every export (no export stylesheet keys on them):
+  `pre.md-fences`, task `li.md-task-list-item.task-list-item` (+
+  `task-list-done checked` / `task-list-not-done`). Settings › CSS
+  snippets are not exported; PDF unchanged. Locked by
+  `test-html-document.mjs`, `test:theme-export-assets`,
+  `test:document-export-ui`.
 - **Phone PDF / HTML export** (2026-11-16, `platform/mobile-export.js`,
   lazy from `capacitor-api.js`): phones run the same PDF / HTML Studio
   against the desktop preview/save contract. Images are inlined as data:
