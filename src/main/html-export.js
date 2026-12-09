@@ -3,6 +3,9 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 import { buildHtmlDocument } from './html-document.js'
+import { HTML_CURRENT_THEME, normalizeHtmlOptions } from '../shared/html-options.js'
+import { loadThemeCss, resolveThemeFile } from './theme-css.js'
+import { inlineThemeAssets } from './theme-export-assets.js'
 import { stagePdfImages } from './pdf-images.js'
 import { createLatestTaskRunner } from './latest-task-runner.js'
 import { getSaveDirFor, recordSaveDir } from './export-prefs.js'
@@ -28,7 +31,26 @@ const embedStagedImages = async (source, directory) => {
   return { ...source, html }
 }
 
-export function createHtmlExportService({ getMainWindow, getParentWindow = () => getMainWindow() }) {
+// The 'current' style (#198): the editor's custom theme, read here from the
+// themes folder by its file name — never CSS from the renderer — with its
+// fonts and pictures embedded. Any failure is the clean style + a warning;
+// the export itself never fails because of the theme.
+export async function loadExportThemeCss(themesDir, file, { signal, load = loadThemeCss, inline = inlineThemeAssets } = {}) {
+  try {
+    if (!themesDir) return { themeCss: '', warnings: { themeMissing: true } }
+    const { root, full } = resolveThemeFile(themesDir, file)
+    const css = await load(full, root)
+    if (signal?.aborted) return { themeCss: '', warnings: {} }
+    const inlined = await inline(css, root)
+    const themeCss = String(inlined?.css || '')
+    if (!themeCss.trim()) return { themeCss: '', warnings: { themeMissing: true } }
+    return { themeCss, warnings: inlined.skipped > 0 ? { themeAssetsSkipped: inlined.skipped } : {} }
+  } catch {
+    return { themeCss: '', warnings: { themeMissing: true } }
+  }
+}
+
+export function createHtmlExportService({ getMainWindow, getParentWindow = () => getMainWindow(), getThemesDir = () => '' }) {
   const previews = new Map()
   const trackedSenders = new WeakSet()
 
@@ -55,11 +77,17 @@ export function createHtmlExportService({ getMainWindow, getParentWindow = () =>
       })
       if (signal.aborted) throw new Error('HTML preview canceled')
       const embedded = await embedStagedImages(prepared.source, tempDir)
+      const page = normalizeHtmlOptions(options)
+      const theme = page.theme === HTML_CURRENT_THEME
+        ? await loadExportThemeCss(getThemesDir(), page.customTheme, { signal })
+        : { themeCss: '', warnings: {} }
+      if (signal.aborted) throw new Error('HTML preview canceled')
       return {
-        html: buildHtmlDocument(embedded, options),
+        html: buildHtmlDocument(embedded, options, { themeCss: theme.themeCss }),
         warnings: {
           stagedImages: prepared.stagedImages,
-          unresolvedImages: prepared.unresolvedImages
+          unresolvedImages: prepared.unresolvedImages,
+          ...theme.warnings
         }
       }
     } finally {

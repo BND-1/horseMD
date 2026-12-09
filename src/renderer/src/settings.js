@@ -4,7 +4,7 @@
 // modal and App can share one source of truth.
 
 import { IMAGE_SAVE_MODES } from './lib/image-folder.js'
-import { HTML_CUSTOM_CSS_MAX } from '../../shared/html-options.js'
+import { HTML_CUSTOM_CSS_MAX, HTML_THEME_CHOICES } from '../../shared/html-options.js'
 
 export const SETTINGS_KEY = 'horsemd.settings.v1'
 
@@ -225,6 +225,11 @@ export const DEFAULT_SETTINGS = {
   // HTML export custom CSS (#198; Typora: Preferences › Export › HTML): the
   // user's stylesheet after the built-in one, kept for every document.
   htmlExportCustomCss: '',
+  // HTML export 样式 last chosen (clean / paper / reading / night, or
+  // 'current' = the editor's custom theme, #198). Only the style is kept,
+  // like lastPdfDensityPreset; 'current' with no custom theme active exports
+  // as clean without changing this.
+  htmlExportTheme: 'clean',
   // Inline LaTeX deletion mode. "protect" prevents accidental whole-formula
   // deletion by selecting the formula on the first Backspace/Delete and only
   // deleting it on the second press. "fast" keeps the previous one-key delete.
@@ -403,7 +408,8 @@ export function loadSettings() {
         : 'standard',
       htmlExportCustomCss: typeof raw.htmlExportCustomCss === 'string'
         ? raw.htmlExportCustomCss.slice(0, HTML_CUSTOM_CSS_MAX)
-        : ''
+        : '',
+      htmlExportTheme: HTML_THEME_CHOICES.includes(raw.htmlExportTheme) ? raw.htmlExportTheme : 'clean'
     }
   } catch {
     return { ...DEFAULT_SETTINGS }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createHtmlOptions, normalizeHtmlOptions } from '../../../../shared/html-options.js'
+import { createHtmlOptions, HTML_THEME_CHOICES, normalizeHtmlOptions } from '../../../../shared/html-options.js'
 import { useHtmlPreview } from '../../hooks/useHtmlPreview.js'
 import { Icon } from '../icons.jsx'
 import HtmlPreview from './HtmlPreview.jsx'
@@ -8,14 +8,30 @@ import ExportPhoneTabs, { isExportPhone } from '../export/ExportPhoneTabs.jsx'
 import '../pdf-export/pdf-export.css'
 import './html-export.css'
 
-export default function HtmlExportStudio({ request, saving, saveError, onCancel, onSave, t, customCss = '', onCustomCssChange }) {
+export default function HtmlExportStudio({
+  request, saving, saveError, onCancel, onSave, t, customCss = '', onCustomCssChange,
+  themeChoice = 'clean', onThemeChoiceChange, currentThemeFile = '', currentThemeName = ''
+}) {
   const [options, setOptions] = useState(() => ({
     ...createHtmlOptions(t('html.tocTitle'), t('html.documentLang')),
     // The custom CSS is the user's, not the document's (#198): it is kept.
-    customCss: typeof customCss === 'string' ? customCss : ''
+    customCss: typeof customCss === 'string' ? customCss : '',
+    // So is the style (only the style). 'current' while no custom theme is
+    // active exports as clean (normalizeHtmlOptions) and stays remembered.
+    theme: HTML_THEME_CHOICES.includes(themeChoice) ? themeChoice : 'clean'
   }))
-  const normalized = useMemo(() => normalizeHtmlOptions(options), [options])
+  // The theme file is the editor's current one, read when the preview is
+  // made (the main process loads its CSS by this name).
+  const normalized = useMemo(
+    () => normalizeHtmlOptions({ ...options, customTheme: currentThemeFile }),
+    [options, currentThemeFile]
+  )
   useCustomCssPersistence(options.customCss, customCss, onCustomCssChange)
+  const setTheme = (theme) => {
+    setOptions((previous) => ({ ...previous, theme }))
+    if (theme !== themeChoice) onThemeChoiceChange?.(theme)
+  }
+  const currentTheme = currentThemeFile ? { file: currentThemeFile, name: currentThemeName } : null
   const preview = useHtmlPreview({ request, options: normalized })
   const phone = isExportPhone()
   const [phoneView, setPhoneView] = useState('preview')
@@ -37,7 +53,14 @@ export default function HtmlExportStudio({ request, saving, saveError, onCancel,
       </header>
       {phone && <ExportPhoneTabs value={phoneView} onChange={setPhoneView} t={t} />}
       <div className="hm-pdf-studio-body">
-        <HtmlSettings options={options} setOptions={setOptions} t={t} />
+        <HtmlSettings
+          options={options}
+          setOptions={setOptions}
+          theme={normalized.theme}
+          setTheme={setTheme}
+          currentTheme={currentTheme}
+          t={t}
+        />
         <HtmlPreview {...preview} t={t} phone={phone} />
       </div>
       <footer className="hm-pdf-studio-footer">

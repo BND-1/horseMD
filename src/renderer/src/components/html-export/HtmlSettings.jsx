@@ -1,37 +1,48 @@
 import { useRef } from 'react'
-import { HTML_CUSTOM_CSS_MAX, HTML_THEMES, HTML_WIDTHS } from '../../../../shared/html-options.js'
+import { HTML_CURRENT_THEME, HTML_CUSTOM_CSS_MAX, HTML_THEMES, HTML_WIDTHS } from '../../../../shared/html-options.js'
 import ExportSwitch from '../export/ExportSwitch.jsx'
 
 // Typora's own advice for right-to-left text (support.typora.io/RTL).
 const CUSTOM_CSS_PLACEHOLDER = '#write {\n  direction: rtl;\n}'
 
-export default function HtmlSettings({ options, setOptions, t }) {
+// `theme`: the style in effect ('current' only while `currentTheme` — the
+// editor's custom theme, desktop — is there); `setTheme` also remembers it.
+export default function HtmlSettings({ options, setOptions, theme = options.theme, setTheme, currentTheme = null, t }) {
   const set = (key, value) => setOptions((previous) => ({ ...previous, [key]: value }))
+  const chooseTheme = setTheme || ((value) => set('theme', value))
   const cssRef = useRef(null)
+  // The theme decides the page: no width / font size / line height then.
+  const themed = theme === HTML_CURRENT_THEME && !!currentTheme
   return (
     <aside className="hm-pdf-settings hm-html-settings">
       <section>
         <h3>{t('html.section.style')}</h3>
         <label className="hm-pdf-field">
           <span>{t('html.theme')}</span>
-          <select value={options.theme} onChange={(event) => set('theme', event.target.value)}>
-            {HTML_THEMES.map((theme) => <option key={theme} value={theme}>{t(`html.theme.${theme}`)}</option>)}
+          <select value={themed ? HTML_CURRENT_THEME : theme} onChange={(event) => chooseTheme(event.target.value)}>
+            {HTML_THEMES.map((value) => <option key={value} value={value}>{t(`html.theme.${value}`)}</option>)}
+            {currentTheme && <option value={HTML_CURRENT_THEME}>{t('html.theme.current', { name: currentTheme.name || currentTheme.file })}</option>}
           </select>
         </label>
-        <label className="hm-pdf-field">
-          <span>{t('html.contentWidth')}</span>
-          <select value={options.contentWidth} onChange={(event) => set('contentWidth', event.target.value)}>
-            {HTML_WIDTHS.map((width) => <option key={width} value={width}>{t(`html.width.${width}`)}</option>)}
-          </select>
-        </label>
-        <label className="hm-pdf-field hm-pdf-scale">
-          <span>{t('html.fontSize')}</span>
-          <div><input type="range" min="12" max="24" step="1" value={options.fontSizePx} onChange={(event) => set('fontSizePx', Number(event.target.value))} /><output>{options.fontSizePx}px</output></div>
-        </label>
-        <label className="hm-pdf-field hm-pdf-scale">
-          <span>{t('html.lineHeight')}</span>
-          <div><input type="range" min="1.4" max="2.4" step="0.1" value={options.lineHeight} onChange={(event) => set('lineHeight', Number(event.target.value))} /><output>{Number(options.lineHeight).toFixed(1)}</output></div>
-        </label>
+        {themed && <p className="hm-html-theme-note">{t('html.themeDecidesLayout')}</p>}
+        {!themed && (
+          <>
+            <label className="hm-pdf-field">
+              <span>{t('html.contentWidth')}</span>
+              <select value={options.contentWidth} onChange={(event) => set('contentWidth', event.target.value)}>
+                {HTML_WIDTHS.map((width) => <option key={width} value={width}>{t(`html.width.${width}`)}</option>)}
+              </select>
+            </label>
+            <label className="hm-pdf-field hm-pdf-scale">
+              <span>{t('html.fontSize')}</span>
+              <div><input type="range" min="12" max="24" step="1" value={options.fontSizePx} onChange={(event) => set('fontSizePx', Number(event.target.value))} /><output>{options.fontSizePx}px</output></div>
+            </label>
+            <label className="hm-pdf-field hm-pdf-scale">
+              <span>{t('html.lineHeight')}</span>
+              <div><input type="range" min="1.4" max="2.4" step="0.1" value={options.lineHeight} onChange={(event) => set('lineHeight', Number(event.target.value))} /><output>{Number(options.lineHeight).toFixed(1)}</output></div>
+            </label>
+          </>
+        )}
       </section>
       <section>
         <h3>{t('html.section.structure')}</h3>

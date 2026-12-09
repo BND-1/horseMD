@@ -17,6 +17,15 @@
 
 let styleEl = null
 
+// A custom theme's name as Settings › 外观 lists it: the theme list entry's
+// `name` (the file name without .css), else the same taken from the path.
+export function customThemeName(file, themes = []) {
+  if (!file) return ''
+  const entry = (Array.isArray(themes) ? themes : []).find((theme) => theme?.file === file)
+  if (entry?.name) return entry.name
+  return String(file).split(/[\\/]/).pop().replace(/\.css$/i, '')
+}
+
 // Canonical tail order: the theme first, user snippets last (snippets compose
 // on top of the theme, issue #81).
 const ORDERED_STYLE_IDS = ['hm-custom-theme', 'hm-user-css']
