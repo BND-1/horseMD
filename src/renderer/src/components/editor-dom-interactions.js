@@ -178,7 +178,8 @@ export function mountEditorInteractionBindings({
     if (window.api?.platform === 'ios' || window.api?.platform === 'android') return
     const copySelection = captureEditorContextCopy(viewRef.current || view, event.target)
     // An image under the pointer adds the image group (editor-image-menu.js).
-    const image = imageMenuContext(event.target, (viewRef.current || view).dom)
+    const activeView = viewRef.current || view
+    const image = imageMenuContext(event.target, activeView.dom, activeView)
     // Preview remains read-only. CodeMirror owns non-empty code selections:
     // do not collapse them into a neighbouring ProseMirror caret to open a menu.
     if (isReadOnly?.() || copySelection?.kind === 'code') {

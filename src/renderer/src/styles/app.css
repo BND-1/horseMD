@@ -7049,6 +7049,151 @@ body.hm-table-resizing * {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
 }
 .hm-image-align-layer .hm-image-align[data-show='false'] { display: none; }
+/* Side / corner image resize handles & live badge (editor-image-resize.js). */
+.milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle {
+  position: absolute;
+  z-index: 4;
+  opacity: 0;
+  pointer-events: auto;
+  transition: opacity 0.16s ease, background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+.milkdown .milkdown-image-block:hover > .image-wrapper > .hm-image-resize-handle,
+.milkdown .milkdown-image-block.selected > .image-wrapper > .hm-image-resize-handle,
+.milkdown .milkdown-image-block > .image-wrapper.is-resizing > .hm-image-resize-handle {
+  opacity: 0.92;
+}
+.milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle.is-left,
+.milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle.is-right {
+  top: 50%;
+  transform: translateY(-50%);
+  width: 5px;
+  height: clamp(28px, 32%, 72px);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 42%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--bg) 78%, transparent);
+  cursor: ew-resize;
+}
+.milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle.is-left {
+  left: 6px;
+}
+.milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle.is-right {
+  right: 6px;
+}
+.milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle.is-left::after,
+.milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle.is-right::after {
+  content: '';
+  position: absolute;
+  inset: -10px -9px;
+}
+.milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle.is-left:hover,
+.milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle.is-right:hover,
+.milkdown .milkdown-image-block > .image-wrapper.is-resizing > .hm-image-resize-handle.is-left,
+.milkdown .milkdown-image-block > .image-wrapper.is-resizing > .hm-image-resize-handle.is-right {
+  background: var(--accent);
+}
+.milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle.is-corner {
+  right: 5px;
+  bottom: 5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border-right: 2.5px solid color-mix(in srgb, var(--text) 56%, transparent);
+  border-bottom: 2.5px solid color-mix(in srgb, var(--text) 56%, transparent);
+  background: transparent;
+  filter: drop-shadow(0 0 1px color-mix(in srgb, var(--bg) 85%, transparent));
+  cursor: nwse-resize;
+}
+.milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle.is-corner::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+.milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle.is-corner:hover,
+.milkdown .milkdown-image-block > .image-wrapper.is-resizing > .hm-image-resize-handle.is-corner {
+  border-color: var(--accent);
+  transform: scale(1.1);
+}
+.milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-badge {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%) translateY(4px);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 16%, transparent);
+  font-size: 11px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 5;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+.milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-badge.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+.milkdown .ProseMirror[contenteditable='false'] .milkdown-image-block > .image-wrapper > .hm-image-resize-handle,
+.milkdown .ProseMirror[contenteditable='false'] .milkdown-image-block > .image-wrapper > .hm-image-resize-badge,
+.app.is-mobile .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle,
+.app.is-mobile .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-badge,
+.app.is-ios .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle,
+.app.is-ios .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-badge,
+.app.is-android .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle,
+.app.is-android .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-badge {
+  display: none !important;
+}
+@media (pointer: coarse) {
+  .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle,
+  .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-badge {
+    display: none !important;
+  }
+}
+/* Context menu quick image resize preset row */
+.block-menu-resize-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px 6px;
+}
+.block-menu-resize-label {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.block-menu-resize-presets {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.block-menu-resize-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  border-radius: var(--control-radius-sm);
+  padding: 2px 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.block-menu-resize-btn:hover {
+  background: var(--popover-hover);
+  border-color: var(--accent);
+}
+.block-menu-resize-btn.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
 /* Hovering a table edge is reserved for Crepe's add-row/add-column control.
    The resize guide belongs to HorseMD instead of prosemirror-tables: Crepe's
    table node view is not compatible with the plugin's hover transactions. */

@@ -217,6 +217,10 @@ const standalone = [
     script: 'scripts/test-image-resize-ui.mjs'
   },
   {
+    name: 'Image paste resize: pasted image gets side/corner handles, live badge, 100% snap, undo/redo height sync, and 25/50/75/100% menu presets',
+    script: 'scripts/test-image-paste-resize-ui.mjs'
+  },
+  {
     name: '云同步 services: gallery, service forms, older connections shown as their services',
     script: 'scripts/test-sync-providers-ui.mjs'
   },

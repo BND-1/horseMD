@@ -248,7 +248,7 @@ export function mountEditorContentBindings({
   let lastImageClick = { src: null, at: 0 }
   const onImageClick = (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
-    if (event.target.closest?.('.caption-input, .operation, .operation-item, .image-resize-handle, button, input, textarea')) return
+    if (event.target.closest?.('.caption-input, .operation, .operation-item, .image-resize-handle, .hm-image-resize-handle, button, input, textarea')) return
     const image = event.target.closest?.('img') || event.target.closest?.('.image-wrapper')?.querySelector?.('img')
     if (!image || !view.dom.contains(image)) return
     const src = image.currentSrc || image.getAttribute('src')

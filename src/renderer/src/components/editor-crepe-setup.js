@@ -66,6 +66,7 @@ import { createSubSupFeatures, subscriptStringifyHandler, superscriptStringifyHa
 import { createReviewDecorationPlugin } from './editor-review.js'
 import { normalizeWebPasteHtml } from './editor-web-paste.js'
 import { imageBlockMarkdownSchema, remarkImageBlockWithPosition } from './editor-image-markdown.js'
+import { createImageResizeSyncPlugin } from './editor-image-resize.js'
 import { remarkStripLeadingSpaceSentinel } from '../lib/markdown-leading-space.js'
 import remarkCjkFriendly from 'remark-cjk-friendly'
 import remarkCjkFriendlyGfmStrikethrough from '../lib/remark-cjk-strikethrough.js'
@@ -337,7 +338,8 @@ export function createConfiguredCrepe({
       createMathBlockPromotionPlugin(),
       createListTypeSyncPlugin(),
       inlineCodeAtomsPlugin(),
-      textblockNewlinesPlugin()
+      textblockNewlinesPlugin(),
+      createImageResizeSyncPlugin()
     ])
 
     ctx.update(remarkStringifyOptionsCtx, (opts) => ({
