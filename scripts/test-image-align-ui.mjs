@@ -4,7 +4,8 @@
 // the plain `![…](…)`), save + cold reopen, undo, a resized image, images in
 // a list and a quote, a pasted image of an untitled document (moved into
 // ./assets on the first save), other HTML left alone, reading mode, HTML
-// export, the rich clipboard and what Pandoc gets.
+// export, the rich clipboard and what Pandoc gets; images inside a paragraph
+// (a CSDN export) made blocks of their own.
 import assert from 'node:assert/strict'
 import { copyFile, mkdtemp, readdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -78,6 +79,7 @@ const save = async () => {
   await waitFor(() => app.evaluate("!document.querySelector('.hm-save-fab')"), 'not saved')
 }
 const html = (align, src, alt = '', title = '') => `<p align="${align}"><img src="${src}" alt="${alt}"${title ? ` title="${title}"` : ''}></p>`
+let viaMenuInline
 
 try {
   await waitFor(() => app.evaluate('Boolean(globalThis.__hmSourceReprintHarness?.view())'), 'no editor')
@@ -125,6 +127,20 @@ try {
     await waitFor(() => app.evaluate("Boolean(document.querySelector('[data-image-align=left]')?.offsetParent)"), 'the submenu did not open')
     const current = await app.evaluate("document.querySelector('[data-image-align][aria-checked=true]')?.dataset.imageAlign")
     await click(await centreOf(`document.querySelector('[data-image-align=${align}]')`))
+    await sleep(300)
+    return current
+  }
+  // The same through an image inside a paragraph (§11).
+  viaMenuInline = async (src, align) => {
+    await app.evaluate(`([...(${editor}).querySelectorAll('.milkdown-image-inline img')].find((i) => decodeURIComponent(i.src).endsWith('/' + ${JSON.stringify(src)}))).scrollIntoView({ block: 'center' })`)
+    await sleep(200)
+    await click(await centreOf(`[...(${editor}).querySelectorAll('.milkdown-image-inline img')].find((i) => decodeURIComponent(i.src).endsWith('/' + ${JSON.stringify(src)}))`), 'right')
+    await waitFor(() => app.evaluate("Boolean(document.querySelector('[data-context-submenu-trigger=image-align]'))"), `no 图片对齐 in the menu of ${src}`)
+    await mouse('mouseMoved', await centreOf("document.querySelector('[data-context-submenu-trigger=image-align]')"))
+    await waitFor(() => app.evaluate("Boolean(document.querySelector('[data-image-align=left]')?.offsetParent)"), 'the submenu did not open')
+    const current = await app.evaluate("document.querySelector('[data-image-align][aria-checked=true]')?.dataset.imageAlign")
+    await click(await centreOf(`document.querySelector('[data-image-align=${align}]')`))
+    await waitFor(() => app.evaluate(`Boolean(${block(src)})`), `${src} did not become an image block`)
     await sleep(300)
     return current
   }
@@ -257,7 +273,172 @@ try {
   await pressKey(app.send, { key: 'z', code: 'KeyZ', modifiers: mod })
   await waitFor(() => app.evaluate(`!(${block('assets/')})`), 'undo did not take the picture away')
   await healthy('after undoing the paste')
-  console.log('PASS image align: hover buttons and context menu, bytes, undo, resized / list / quote / odd paths, save + reopen, centre = plain Markdown, clipboard, reading mode, pasted image on the first save, a picture pasted on an empty line')
+  await stopBuiltElectron(app, { removeProfile: true })
+
+  // 10. Images right under / above a heading (user test 2026-12-08: aligned
+  // images of an old document reopened centred). Milkdown sets the heading
+  // ids after every load; each such change used to drop the alignment of the
+  // image next to the heading, on screen and in exports / rich copies.
+  const headed = join(root, '标题.md')
+  const headedOriginal = `# 标题一\n\n${html('right', 'a.png')}\n\n## 标题二\n\n![](b.png)\n\n## 标题三\n\n尾段\n`
+  await writeFile(headed, headedOriginal)
+  app = await launch([headed])
+  await waitFor(() => app.evaluate('Boolean(globalThis.__hmSourceReprintHarness?.view())'), 'no editor for the headings')
+  await waitFor(() => loaded('a.png'), 'a.png under a heading')
+  await sleep(500)
+  assert.equal(await stands('a.png'), 'right', 'an aligned image right under a heading opened centred')
+  await button('b.png', 'left')
+  assert.equal(await stands('b.png'), 'left')
+  const typeAtEnd = async (text, extra) => {
+    const at = await app.evaluate(`(() => { const h = [...(${editor}).querySelectorAll('h1, h2')].find((n) => n.textContent === ${JSON.stringify(text)}); h.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.selectNodeContents(h); const b = r.getBoundingClientRect(); return { x: b.right - 2, y: b.y + b.height / 2 } })()`)
+    await click(at)
+    await pressKey(app.send, { key: 'End', code: 'End' })
+    await app.send('Input.insertText', { text: extra })
+    await sleep(400)
+  }
+  await typeAtEnd('标题二', '改')
+  await typeAtEnd('标题三', '改')
+  await typeAtEnd('标题一', '改')
+  assert.equal(await stands('a.png'), 'right', 'editing the heading above centred the image')
+  assert.equal(await stands('b.png'), 'left', 'editing the headings around the image centred it')
+  const headedExpected = `# 标题一改\n\n${html('right', 'a.png')}\n\n## 标题二改\n\n${html('left', 'b.png')}\n\n## 标题三改\n\n尾段\n`
+  await expectSource(headedExpected, 'after editing the headings')
+  const headedCopy = await app.evaluate(`(() => {
+    const v = globalThis.__hmSourceReprintHarness.view(); v.focus()
+    const range = document.createRange(); range.setStartBefore(v.dom.firstChild); range.setEndAfter(v.dom.lastChild); const s = getSelection(); s.removeAllRanges(); s.addRange(range)
+    const data = new DataTransfer(); v.dom.dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }))
+    return data.getData('text/html')
+  })()`)
+  assert.deepEqual([...headedCopy.matchAll(/<div style="text-align:(\w+);"><img[^>]*?\ssrc="([^"]+)"/g)].map((m) => `${m[1]} ${decodeURIComponent(m[2]).split('/').pop()}`), ['right a.png', 'left b.png'], `rich copy under headings: ${headedCopy}`)
+  await save()
+  assert.equal(await readFile(headed, 'utf8'), headedExpected)
+  await stopBuiltElectron(app)
+  app = await launch([headed])
+  await waitFor(() => app.evaluate('Boolean(globalThis.__hmSourceReprintHarness?.view())'), 'no editor after reopening the headings')
+  for (const [src, align] of [['a.png', 'right'], ['b.png', 'left']]) {
+    await waitFor(() => loaded(src), `${src} after reopening the headings`)
+    await sleep(300)
+    assert.equal(await stands(src), align, `${src} next to a heading after reopening`)
+  }
+  assert.equal(await app.evaluate("Boolean(document.querySelector('.hm-save-fab'))"), false, 'reopening the headings made the tab dirty')
+  await healthy('next to headings')
+  await stopBuiltElectron(app)
+
+  // 11. Images inside a paragraph (user test 2026-12-08, a CSDN export:
+  // `![](a)␣␣⏎![](b)␣␣⏎text`, `text![](c)text`). Any of the three makes the
+  // image a block of its own with that alignment; the text before / after
+  // stays as it was written. Not in a table cell, not a linked image, no
+  // hover buttons on an icon inside a sentence.
+  await copyFile('build/icons/128x128.png', join(root, 'f.png'))
+  await copyFile('build/icons/128x128.png', join(root, 'g.png'))
+  await copyFile('build/icons/16x16.png', join(root, 'icon.png'))
+  const inPara = join(root, '段内.md')
+  const inParaOriginal = [
+    '前文', '', '![图一](a.png)  ', '![](b.png)  ', '说明文字  ', '第二行', '',
+    '1.  第一步：  ', '    ![](c.png)后面的话', '2.  波特率![](d.png)', '',
+    '文字![](e.png)文字', '', '| 表 |', '| --- |', '| ![](f.png) |', '',
+    '[![](g.png)](https://example.com)', '', '图标![](icon.png)在句中', ''
+  ].join('\n')
+  await writeFile(inPara, inParaOriginal)
+  app = await launch([inPara])
+  await waitFor(() => app.evaluate('Boolean(globalThis.__hmSourceReprintHarness?.view())'), 'no editor for images inside paragraphs')
+  const inline = (src) => `[...(${editor}).querySelectorAll('.milkdown-image-inline')].find((n) => decodeURIComponent(n.querySelector('img')?.src || '').endsWith('/' + ${JSON.stringify(src)}))`
+  const layer = "[...document.querySelectorAll('.hm-image-align-layer')].find((l) => l.parentElement.offsetParent)"
+  const floating = () => app.evaluate(`(${layer})?.querySelector('.hm-image-align')?.dataset.show === 'true'`)
+  const hoverInline = async (src) => {
+    await waitFor(() => app.evaluate(`Boolean((${inline(src)})?.querySelector('img')?.naturalWidth)`), `${src} did not load`)
+    await app.evaluate(`(${inline(src)}).scrollIntoView({ block: 'center' })`)
+    await sleep(200)
+    await mouse('mouseMoved', { x: 4, y: 4 })
+    await sleep(450)
+    await mouse('mouseMoved', await centreOf(`(${inline(src)}).querySelector('img')`))
+    await sleep(250)
+  }
+  const inlineButton = async (src, align) => {
+    await hoverInline(src)
+    await waitFor(floating, `no align buttons over ${src}`)
+    assert.equal(await app.evaluate(`(${layer}).querySelector('[aria-pressed=true]')?.dataset.align ?? null`), null, `an image inside a paragraph shows no alignment (${src})`)
+    await click(await centreOf(`(${layer}).querySelector('.hm-image-align button[data-align=${align}]')`))
+    await waitFor(() => app.evaluate(`!(${inline(src)}) && Boolean(${block(src)})`), `${src} did not become an image block`)
+    await sleep(300)
+  }
+  let inParaExpected = inParaOriginal
+  await inlineButton('a.png', 'center')
+  assert.equal(await stands('a.png'), 'center')
+  inParaExpected = inParaExpected.replace('![图一](a.png)  \n![](b.png)', '![图一](a.png)\n\n![](b.png)')
+  await expectSource(inParaExpected, 'an image on its own line inside a paragraph centred')
+  await inlineButton('b.png', 'right')
+  assert.equal(await stands('b.png'), 'right')
+  inParaExpected = inParaExpected.replace('![](b.png)  \n说明文字', `${html('right', 'b.png')}\n\n说明文字`)
+  await expectSource(inParaExpected, 'the next image right-aligned')
+  // The context menu: 图片对齐 with nothing chosen.
+  assert.equal(await viaMenuInline('c.png', 'right'), undefined, 'the menu marked an alignment for an image inside a paragraph')
+  assert.equal(await stands('c.png'), 'right')
+  inParaExpected = inParaExpected.replace('1.  第一步：  \n    ![](c.png)后面的话', `1.  第一步：\n\n    ${html('right', 'c.png')}\n\n    后面的话`)
+  await expectSource(inParaExpected, 'an image inside a list item, text after it')
+  // The caret right before the image stays in the text: typing after the
+  // split goes there, the picture stays.
+  const caretAt = await app.evaluate(`(() => {
+    const li = [...(${editor}).querySelectorAll('li')].find((n) => n.textContent.includes('波特率'))
+    li.scrollIntoView({ block: 'center' })
+    const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT); let text
+    while ((text = walker.nextNode())) if (text.data.includes('波特率')) break
+    const r = document.createRange(); const end = text.data.indexOf('波特率') + 3; r.setStart(text, end - 1); r.setEnd(text, end)
+    const b = r.getBoundingClientRect(); return { x: b.right - 1, y: b.y + b.height / 2 }
+  })()`)
+  await click(caretAt)
+  await sleep(300)
+  await inlineButton('d.png', 'left')
+  assert.equal(await stands('d.png'), 'left')
+  assert.equal(await app.evaluate('globalThis.__hmSourceReprintHarness.view().state.selection.toJSON().type'), 'text', 'the caret became a selected picture')
+  await app.send('Input.insertText', { text: '乙' })
+  await sleep(300)
+  inParaExpected = inParaExpected.replace('2.  波特率![](d.png)', `2.  波特率乙\n\n    ${html('left', 'd.png')}`)
+  await expectSource(inParaExpected, 'an image after text in a list item, then typing at the caret')
+  await inlineButton('e.png', 'right')
+  inParaExpected = inParaExpected.replace('文字![](e.png)文字', `文字\n\n${html('right', 'e.png')}\n\n文字`)
+  await expectSource(inParaExpected, 'an image between text')
+  // One undo puts the image back between the text.
+  await pressKey(app.send, { key: 'z', code: 'KeyZ', modifiers: mod })
+  await waitFor(() => app.evaluate(`Boolean(${inline('e.png')})`), 'undo did not put the image back into the paragraph')
+  await expectSource(inParaExpected.replace(`文字\n\n${html('right', 'e.png')}\n\n文字`, '文字![](e.png)文字'), 'undo the split')
+  await pressKey(app.send, { key: 'z', code: 'KeyZ', modifiers: mod | 8 })
+  await expectSource(inParaExpected, 'redo the split')
+  // Not alignable: a table cell, a linked image (no buttons, no menu entry),
+  // an icon in a sentence (no hover buttons).
+  for (const src of ['f.png', 'g.png', 'icon.png']) {
+    await hoverInline(src)
+    await sleep(300)
+    assert.equal(await floating(), false, `align buttons over ${src}`)
+  }
+  for (const src of ['f.png', 'g.png']) {
+    await click(await centreOf(`(${inline(src)}).querySelector('img')`), 'right')
+    await waitFor(() => app.evaluate("Boolean(document.querySelector('[data-image-menu=copy]'))"), `no image menu on ${src}`)
+    assert.equal(await app.evaluate("Boolean(document.querySelector('[data-context-submenu-trigger=image-align]'))"), false, `图片对齐 offered for ${src}`)
+    await pressKey(app.send, { key: 'Escape', code: 'Escape' })
+    await sleep(200)
+  }
+  await healthy('images inside paragraphs')
+  await save()
+  assert.equal(await readFile(inPara, 'utf8'), inParaExpected)
+  await stopBuiltElectron(app)
+  app = await launch([inPara])
+  await waitFor(() => app.evaluate('Boolean(globalThis.__hmSourceReprintHarness?.view())'), 'no editor after reopening the split images')
+  for (const [src, align] of [['a.png', 'center'], ['b.png', 'right'], ['c.png', 'right'], ['d.png', 'left'], ['e.png', 'right']]) {
+    await waitFor(() => loaded(src), `${src} after reopening`)
+    await sleep(200)
+    assert.equal(await stands(src), align, `${src} after reopening`)
+  }
+  assert.equal(await app.evaluate("Boolean(document.querySelector('.hm-save-fab'))"), false, 'reopening the split images made the tab dirty')
+  // Reading mode: no hover buttons.
+  await app.evaluate(`(() => { const key = 'horsemd.settings.v1'; const next = JSON.stringify({ ...JSON.parse(localStorage.getItem(key) || '{}'), readingMode: true }); localStorage.setItem(key, next); window.dispatchEvent(new StorageEvent('storage', { key, newValue: next, storageArea: localStorage })) })()`)
+  await waitFor(() => app.evaluate(`(${editor}).getAttribute('contenteditable') === 'false'`), 'reading mode')
+  await hoverInline('icon.png')
+  await hoverInline('g.png')
+  await mouse('mouseMoved', await centreOf(`(${inline('g.png')}).querySelector('img')`))
+  assert.equal(await floating(), false, 'align buttons in reading mode')
+  await healthy('split images reopened')
+  console.log('PASS image align: hover buttons and context menu, bytes, undo, resized / list / quote / odd paths, save + reopen, centre = plain Markdown, clipboard, reading mode, pasted image on the first save, a picture pasted on an empty line, images next to headings, images inside paragraphs made blocks')
 } finally {
   await stopBuiltElectron(app, { removeProfile: true })
 }

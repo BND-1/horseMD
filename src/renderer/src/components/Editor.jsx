@@ -27,7 +27,7 @@ import { createImagePersister } from './editor-image-persistence.js'
 import { caretBelowImage, imageInsertion } from './editor-image-insert.js'
 import { runHeadingFold } from './editor-heading-fold.js'
 import { runTableMenuAction } from './editor-table-insert.js'
-import { imageBlockOf, setImageAlign, shownAlign } from './editor-image-align.js'
+import { alignTargetOf, setImageAlign, targetAlign } from './editor-image-align.js'
 import { removeHtmlSpanAtSelection } from './editor-html-span-commands.js'
 import { settleHtmlBlocks } from './editor-html-block.js'
 import { splitMarkdown, CHUNK_THRESHOLD, CHUNK_SIZE, appendChunks } from './editor-chunked-parse.js'
@@ -1928,9 +1928,10 @@ export default function Editor({
           return done
         }
         // Right-click an image › 对齐 (left / centre / right).
+        // null = not alignable, '' = an image inside a paragraph (none chosen).
         api.imageAlign = (block) => {
-          const target = imageBlockOf(viewRef.current, block)
-          return target ? shownAlign(target.node) : null
+          const target = alignTargetOf(viewRef.current, block)
+          return target ? targetAlign(target) : null
         }
         api.setImageAlign = (block, align) => {
           const v = viewRef.current
@@ -2445,7 +2446,7 @@ export default function Editor({
                     <span className="block-menu-name">{t(label)}</span>
                   </button>
                 ))}
-                {!ctxMenu.copyOnly && ctxMenu.image.block && apiRef.current?.imageAlign?.(ctxMenu.image.block) && (
+                {!ctxMenu.copyOnly && ctxMenu.image.block && apiRef.current?.imageAlign?.(ctxMenu.image.block) != null && (
                   <div className="block-menu-submenu-parent">
                     <button className="block-menu-item block-menu-submenu-trigger" data-context-submenu-trigger="image-align" aria-haspopup="menu">
                       <span className="block-menu-short" aria-hidden="true">≡</span>

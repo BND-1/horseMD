@@ -7007,8 +7007,9 @@ body.hm-table-resizing * {
 .milkdown .milkdown-image-block[data-hm-align='right'] > .image-wrapper { margin: 0 0 0 auto; }
 .milkdown .milkdown-image-block[data-hm-align='left'] > .caption-input { text-align: left; }
 .milkdown .milkdown-image-block[data-hm-align='right'] > .caption-input { text-align: right; }
-/* The three buttons sit beside Crepe's caption button, in its colours. */
-.milkdown .milkdown-image-block .hm-image-align {
+/* The three buttons sit beside Crepe's caption button, in its colours; for an
+   image inside a paragraph they float at its top-right corner. */
+.hm-image-align {
   display: flex;
   height: 32px;
   padding: 3px;
@@ -7016,7 +7017,7 @@ body.hm-table-resizing * {
   border-radius: 16px;
   background: color-mix(in srgb, var(--crepe-color-inverse) 60%, transparent);
 }
-.milkdown .milkdown-image-block .hm-image-align button {
+.hm-image-align button {
   display: grid;
   place-items: center;
   width: 28px;
@@ -7029,10 +7030,25 @@ body.hm-table-resizing * {
   opacity: 0.75;
   cursor: pointer;
 }
-.milkdown .milkdown-image-block .hm-image-align button:hover { opacity: 1; background: color-mix(in srgb, var(--crepe-color-on-inverse) 18%, transparent); }
-.milkdown .milkdown-image-block .hm-image-align button[aria-pressed='true'] { opacity: 1; background: color-mix(in srgb, var(--crepe-color-on-inverse) 28%, transparent); }
-.milkdown .milkdown-image-block .hm-image-align svg { width: 16px; height: 16px; }
+.hm-image-align button:hover { opacity: 1; background: color-mix(in srgb, var(--crepe-color-on-inverse) 18%, transparent); }
+.hm-image-align button[aria-pressed='true'] { opacity: 1; background: color-mix(in srgb, var(--crepe-color-on-inverse) 28%, transparent); }
+.hm-image-align svg { width: 16px; height: 16px; }
 .milkdown .ProseMirror[contenteditable='false'] .hm-image-align { display: none; }
+.hm-image-align-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  z-index: 6;
+}
+.hm-image-align-layer .hm-image-align {
+  position: absolute;
+  transform: translateX(-100%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+.hm-image-align-layer .hm-image-align[data-show='false'] { display: none; }
 /* Hovering a table edge is reserved for Crepe's add-row/add-column control.
    The resize guide belongs to HorseMD instead of prosemirror-tables: Crepe's
    table node view is not compatible with the plugin's hover transactions. */

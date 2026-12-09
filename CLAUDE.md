@@ -969,8 +969,31 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   latex writers drop raw HTML, and the picture with it; the alignment is
   lost). A rich copy writes every image block as `<div style="text-align…">
   <img></div>` (`materializeCopiedImageBlocks`): before, the caption button's
-  icon and the caption `<input>` were pasted with each image. Locked by
-  `test:aligned-image`, `test:image-align-ui`, `test:export-fidelity-ui`.
+  icon and the caption `<input>` were pasted with each image. A change
+  redraws the decoration of every image TOUCHING the changed range (user
+  test 2026-12-08: Milkdown sets heading ids after every load, and the old
+  redraw dropped the alignment of an image right next to a heading — aligned
+  images under a heading reopened, exported and copied centred). Only an
+  image alone in its paragraph is an image block. An image INSIDE a paragraph
+  (user test 2026-12-08, a CSDN export: `![](a)␣␣⏎![](b)␣␣⏎text`,
+  `text![](c)`; Notion / Feishu: every picture is a block) gets the same
+  three buttons as an overlay at its top-right corner (`.hm-image-align-layer`
+  beside the editor DOM — Milkdown's inline image view is a Vue app; ≥ 48 px,
+  so not an icon in a sentence; shown on pointerover AND pointermove — an
+  image scrolled under a resting pointer gets no pointerover; a finger's
+  pointerout does not hide it, a press elsewhere / scroll / key does) and
+  图片对齐 in the context menu, with nothing marked as chosen. Any of the
+  three splits it out (`inlineImageSplit`, one step, one undo): the text
+  before stays in the paragraph, the text after becomes the next one, the
+  blanks and line breaks between them go; the block's attrs are
+  `imageBlockAttrs` — the same function as the parse, so the editor holds what
+  reading the written Markdown gives. Not in a table cell, not a linked image,
+  not where the container refuses it (a list item must start with a
+  paragraph: an image first in an item stays). `<img>` with a width / style
+  still has no alignment. NB: N tabs = N editors, each with its own layer —
+  tests take the layer whose parent has an `offsetParent`. Locked by
+  `test:aligned-image`, `test:image-align-ui` (§10 headings, §11 images inside
+  paragraphs), `test:export-fidelity-ui`.
   An image pasted or dropped on an empty line is an image block at once
   (`editor-image-insert.js`; Air 2026-12-05: a pasted screenshot was an
   inline image, no buttons until the file was reopened as a block): no

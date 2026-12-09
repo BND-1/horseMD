@@ -33,8 +33,9 @@ export function imageMenuContext(target, root) {
     element: image,
     url,
     kind,
-    // An image on its own line can be aligned (editor-image-align.js).
-    block: image.closest('.milkdown-image-block'),
+    // An image on its own line can be aligned, and an image inside a
+    // paragraph made one (editor-image-align.js `alignTargetOf`).
+    block: image.closest('.milkdown-image-block, .milkdown-image-inline'),
     loaded: image.complete && image.naturalWidth > 0
   }
 }

@@ -17,6 +17,32 @@ function imageText(value) {
   return typeof value === 'string' ? value : ''
 }
 
+// The image-block attributes of a Markdown image `{ url, alt, title, align }`
+// — what opening the file gives. Also used when an image inside a paragraph is
+// made a block of its own (editor-image-align.js), so the editor holds exactly
+// what reading the written Markdown back gives.
+export function imageBlockAttrs({ url, alt: rawAlt, title: rawTitle, align }) {
+  const alt = imageText(rawAlt)
+  const title = imageText(rawTitle)
+  const legacyRatio = parseLegacyRatio(alt)
+  // A resized image with no caption is written `![0.79](url)` (no
+  // title): read the ratio back, or the write and the read disagree —
+  // every resize of such an image (a pasted WeChat article's `![](…)`)
+  // ended in「富文本与源码不一致」(Air 2026-11-29), and a saved one
+  // reopened full size with「0.79」as its caption. Without a title only
+  // the written spelling counts, so alt text like `![2024](…)` stays
+  // alt text at its own size (the ratio used to apply to any number:
+  // that image was drawn 2024 times taller).
+  const isLegacyImage = legacyRatio !== null && (Boolean(title) || writtenRatioPattern.test(alt))
+  return {
+    src: imageText(url),
+    alt: isLegacyImage ? '' : alt,
+    caption: isLegacyImage ? title : title || alt,
+    ratio: isLegacyImage ? legacyRatio : 1,
+    align: IMAGE_ALIGNS.includes(align) ? align : ''
+  }
+}
+
 // Crepe's image-block component uses Markdown's image `alt` field to persist
 // its resize ratio and puts the visible caption in `title`. That rewrites a
 // normal `![description](url)` as `![1.00](url)` after the next rich edit.
@@ -51,26 +77,7 @@ export const imageBlockMarkdownSchema = imageBlockSchema.extendSchema((prev) => 
     parseMarkdown: {
       match: ({ type }) => type === 'image-block',
       runner: (state, node, type) => {
-        const alt = imageText(node.alt)
-        const title = imageText(node.title)
-        const legacyRatio = parseLegacyRatio(alt)
-        // A resized image with no caption is written `![0.79](url)` (no
-        // title): read the ratio back, or the write and the read disagree —
-        // every resize of such an image (a pasted WeChat article's `![](…)`)
-        // ended in「富文本与源码不一致」(Air 2026-11-29), and a saved one
-        // reopened full size with「0.79」as its caption. Without a title only
-        // the written spelling counts, so alt text like `![2024](…)` stays
-        // alt text at its own size (the ratio used to apply to any number:
-        // that image was drawn 2024 times taller).
-        const isLegacyImage = legacyRatio !== null && (Boolean(title) || writtenRatioPattern.test(alt))
-
-        state.addNode(type, {
-          src: imageText(node.url),
-          alt: isLegacyImage ? '' : alt,
-          caption: isLegacyImage ? title : title || alt,
-          ratio: isLegacyImage ? legacyRatio : 1,
-          align: IMAGE_ALIGNS.includes(node.align) ? node.align : ''
-        })
+        state.addNode(type, imageBlockAttrs(node))
       }
     },
     toMarkdown: {
