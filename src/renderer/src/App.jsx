@@ -23,6 +23,7 @@ import SyncReportDialog from './components/SyncReportDialog.jsx'
 import HistoryDialog from './components/HistoryDialog.jsx'
 import DeletedFilesDialog from './components/DeletedFilesDialog.jsx'
 import { historySupported, openDeletedFiles, openFileHistory } from './lib/history-ui.js'
+import { customThemeName } from './customThemes.js'
 import {
   fontStack,
   writeFontStack,
@@ -2126,6 +2127,12 @@ export default function App() {
             onSave={saveHtmlExport}
             customCss={settings.htmlExportCustomCss}
             onCustomCssChange={(css) => updateSettings({ htmlExportCustomCss: css })}
+            // 样式 › 当前主题 (#198): desktop only, while a custom theme is
+            // active; the choice of style is remembered (not the rest).
+            themeChoice={settings.htmlExportTheme}
+            onThemeChoiceChange={(theme) => updateSettings({ htmlExportTheme: theme })}
+            currentThemeFile={!isMobile && window.api.capabilities?.customThemes !== false ? effectiveCustomTheme || '' : ''}
+            currentThemeName={effectiveCustomTheme ? customThemeName(effectiveCustomTheme, customThemes) : ''}
           />
         </Suspense>
       )}

@@ -3,7 +3,7 @@ import { createPdfExportService } from './pdf-export.js'
 import { createPandocExportService } from './pandoc-export.js'
 import { createHtmlExportService } from './html-export.js'
 
-export function registerDocumentIpc(ipcMain, { getMainWindow, getUserDataPath, markdownExtensions, isTrustedSender }) {
+export function registerDocumentIpc(ipcMain, { getMainWindow, getUserDataPath, getThemesDir, markdownExtensions, isTrustedSender }) {
   // Dialogs belong to the window that asked (main or a secondary window).
   const getParentWindow = (event) => {
     const sender = event?.sender
@@ -11,7 +11,7 @@ export function registerDocumentIpc(ipcMain, { getMainWindow, getUserDataPath, m
     return win && !win.isDestroyed() ? win : getMainWindow()
   }
   const pdfExport = createPdfExportService({ getMainWindow, getParentWindow })
-  const htmlExport = createHtmlExportService({ getMainWindow, getParentWindow })
+  const htmlExport = createHtmlExportService({ getMainWindow, getParentWindow, getThemesDir })
   const pandocExport = createPandocExportService({ getMainWindow, getParentWindow, getUserDataPath })
   const trusted = (event) => !isTrustedSender || isTrustedSender(event)
   ipcMain.handle('dialog:openFiles', async (event) => {

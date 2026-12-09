@@ -1,4 +1,4 @@
-import { normalizeHtmlDir, normalizeHtmlLang, normalizeHtmlOptions } from '../html-options.js'
+import { HTML_CURRENT_THEME, normalizeHtmlDir, normalizeHtmlLang, normalizeHtmlOptions } from '../html-options.js'
 import { frontmatterDocumentLanguage, withoutFrontmatter } from './frontmatter.js'
 
 // No script can run; images and — for custom CSS (#198): `@import` of a web
@@ -55,9 +55,16 @@ export function buildHtmlToc(headings, options = {}) {
   return `<nav class="hm-html-toc"><h2>${escapeHtml(page.tocTitle)}</h2>${render(root.children)}</nav>`
 }
 
-export function buildHtmlDocument(source, options = {}) {
+// `themeCss`: the editor's custom theme for the 'current' style, loaded by
+// the main process (never sent by the renderer). Without it — a phone, a
+// theme that could not be read — 'current' is the clean style.
+export function buildHtmlDocument(source, options = {}, { themeCss } = {}) {
   const payload = typeof source === 'string' ? { html: source, headings: [], title: '' } : source || {}
-  const page = normalizeHtmlOptions(options)
+  let page = normalizeHtmlOptions(options)
+  if (page.theme === HTML_CURRENT_THEME) {
+    if (typeof themeCss === 'string' && themeCss.trim()) return buildThemedHtmlDocument(payload, page, themeCss)
+    page = { ...page, theme: 'clean', customTheme: '' }
+  }
   const theme = THEMES[page.theme]
   const title = String(payload.title || 'HorseMD')
   const maxWidth = WIDTHS[page.contentWidth]
@@ -94,4 +101,89 @@ export function buildHtmlDocument(source, options = {}) {
   // `#write` / `.markdown-body` are Typora's hooks: its snippets
   // (`#write { direction: rtl; }`) work unchanged.
   return `<!doctype html><html lang="${escapeHtml(lang)}"${dir ? ` dir="${dir}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${HTML_EXPORT_CSP}"><title>${escapeHtml(title)}</title><style>${css}</style>${customStyle}</head><body><main class="hm-html-shell">${cover}${toc}<article id="write" class="doc markdown-body">${page.includeFrontmatter ? payload.html || '' : withoutFrontmatter(payload.html)}</article></main></body></html>`
+}
+
+// ---------------------------------------------------------------------------
+// The 'current' style (#198 step 2): the editor's Typora theme, laid out as
+// Typora exports — body.typora-export > .typora-export-content > #write —
+// so the theme's selectors match. Our own CSS is only what the document
+// needs to stand up (page, widths, tables, code rows, task boxes, formulas,
+// the YAML table, contents) with zero specificity (`:where`): any theme rule
+// wins. Its page and text colours are Typora's (`--bg-color` / `--text-color`,
+// else white and #333). Order: ours, the theme, the custom CSS.
+const MONO = 'var(--monospace,"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace)'
+export const THEMED_BASE_CSS = [
+  ':where(*),:where(*)::before,:where(*)::after{box-sizing:border-box}',
+  ':where(html){background-color:var(--bg-color,#fff);color:var(--text-color,#333);font-family:"Helvetica Neue",Helvetica,Arial,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;line-height:1.6;-webkit-text-size-adjust:100%}',
+  // Covers the window, so a theme painting only <body> paints all of it.
+  ':where(body){margin:0;min-height:100vh;background:inherit}',
+  ':where(#write){max-width:860px;margin:0 auto;padding:30px 30px 100px;overflow-wrap:break-word}',
+  ':where(.hm-html-cover){margin:0 0 2em}',
+  ':where(.hm-html-cover h1){margin:0}',
+  ':where(img){max-width:100%;height:auto}',
+  ':where(figure){margin:1.2em 0;overflow:auto;text-align:center}',
+  ':where(figure[data-hm-pdf-align="left"]){text-align:left}',
+  ':where(figure[data-hm-pdf-align="right"]){text-align:right}',
+  ':where(figcaption){margin-top:.3em;font-size:.9em;opacity:.75}',
+  ':where(table){border-collapse:collapse;border-spacing:0;max-width:100%}',
+  ':where(th,td){padding:.4em .7em;border:1px solid rgba(127,127,127,.35);text-align:left;vertical-align:top}',
+  ':where(td p,th p){margin:0}',
+  ':where(td p:empty,th p:empty)::after{content:"\\200B"}',
+  `:where(code,kbd,samp,pre){font-family:${MONO}}`,
+  ':where(pre){overflow:auto}',
+  ':where(.md-fences){display:block;margin:1em 0;padding:.7em 1em;border-radius:4px;background:rgba(127,127,127,.08);font-size:.9em;line-height:1.55;white-space:pre}',
+  ':where(.hm-code-line){display:block;min-height:1.55em;min-height:1lh;white-space:pre-wrap}',
+  ':where(.hm-code-line-num){display:inline-block;width:2.6em;margin-right:1em;padding-right:.9em;border-right:1px solid rgba(127,127,127,.35);opacity:.6;text-align:right;font-size:.86em;vertical-align:top;user-select:none;-webkit-user-select:none}',
+  ':where(.hm-code-line-text){white-space:pre-wrap}',
+  // Typora's task items: no bullet, the box in the gutter beside the first line.
+  ':where(.md-task-list-item){position:relative;list-style-type:none}',
+  ':where(.md-task-list-item>input){position:absolute;top:0;left:0;margin:calc(1em - 10px) 0 0 -1.2em}',
+  ':where(.md-task-list-item>p:first-of-type){margin-top:0}',
+  ':where(math[display="block"]){display:block;display:block math;text-align:center;max-width:100%;overflow-x:auto;overflow-y:hidden;margin:1em auto;padding:.2em 0}',
+  ':where(.hm-frontmatter-export){margin:0 0 2em;padding:.7em 1em;border:1px solid rgba(127,127,127,.35);border-radius:6px;font-size:.88em;line-height:1.55}',
+  ':where(.hm-frontmatter-export dl){display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:1.2em;row-gap:.3em;margin:0}',
+  `:where(.hm-frontmatter-export dt){opacity:.7;font-family:${MONO};font-size:.92em}`,
+  ':where(.hm-frontmatter-export dd){margin:0;overflow-wrap:anywhere;white-space:pre-wrap}',
+  ':where(.hm-frontmatter-export pre){margin:0;padding:0;border:0;background:transparent;white-space:pre-wrap}',
+  ':where(.hm-html-toc){margin:0 0 2.5em}',
+  ':where(.hm-html-toc ol){list-style:none;margin:.25em 0;padding-left:0}',
+  ':where(.hm-html-toc ol ol){padding-left:1.2em}',
+  ':where(.hm-html-toc li){margin:.25em 0}',
+  ':where(.hm-html-toc a){text-decoration:none}'
+].join('\n')
+
+// The export snapshot keeps the editor's wrappers; a theme styles Typora's
+// shapes by element, so the 'current' style rewrites them (the snapshot's own
+// output, matched exactly — the other styles and the PDF keep it as is):
+//   - list items: the editor's `<ul><div><li><div><div>…` becomes
+//     `<ul><li>…` (a task item `<li><input><p>…`), so `ul > li`, `li > p`
+//     and `.md-task-list-item > input` match as in Typora;
+//   - a fenced block is `pre.md-fences` with the code straight inside — a
+//     theme's inline `code { … }` (background, border, colour) never reaches
+//     Typora's code blocks, and must not reach ours;
+//   - a table cell holds its text, not a <p> (a theme's `p { margin }` would
+//     make every row taller). An empty cell keeps one line.
+export function typoraExportHtml(html) {
+  return String(html || '')
+    .replace(/<div>(<li\b)/g, '$1')
+    .replace(/(<\/li>)<\/div>/g, '$1')
+    .replace(/(<li\b[^>]*>)((?:<input\b[^>]*>)?)<div><div>/g, '$1$2')
+    .replace(/<\/div><\/div>(<\/li>)/g, '$1')
+    .replace(/<pre class="md-fences"([^>]*)><code>([\s\S]*?)<\/code><\/pre>/g, '<pre class="md-fences"$1>$2</pre>')
+    .replace(/(<t[dh]\b[^>]*>)<p>((?:(?!<\/?p\b)[\s\S])*?)<\/p>(<\/t[dh]>)/g, (_match, open, content, close) =>
+      `${open}${content || '<br>'}${close}`)
+}
+
+function buildThemedHtmlDocument(payload, page, themeCss) {
+  const title = String(payload.title || 'HorseMD')
+  const cover = page.includeDocumentTitle && title
+    ? `<header class="hm-html-cover"><h1>${escapeHtml(title)}</h1></header>`
+    : ''
+  const toc = buildHtmlToc(payload.headings, page)
+  const customStyle = page.customCss ? `<style>${escapeStyleText(page.customCss)}</style>` : ''
+  const meta = frontmatterDocumentLanguage(payload.frontmatter)
+  const lang = normalizeHtmlLang(meta.lang) || page.lang
+  const dir = normalizeHtmlDir(meta.dir)
+  const content = typoraExportHtml(page.includeFrontmatter ? payload.html || '' : withoutFrontmatter(payload.html))
+  return `<!doctype html><html lang="${escapeHtml(lang)}"${dir ? ` dir="${dir}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${HTML_EXPORT_CSP}"><title>${escapeHtml(title)}</title><style>${THEMED_BASE_CSS}</style><style>${escapeStyleText(themeCss)}</style>${customStyle}</head><body class="typora-export"><div class="typora-export-content"><article id="write" class="doc markdown-body">${cover}${toc}${content}</article></div></body></html>`
 }

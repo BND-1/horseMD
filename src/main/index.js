@@ -1,6 +1,6 @@
 import { app, BrowserWindow, ipcMain, Menu, shell, net, safeStorage, session, clipboard, Tray, nativeImage, globalShortcut, powerMonitor, dialog, utilityProcess } from 'electron'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { dirname, join, basename, extname, resolve, sep } from 'node:path'
+import { dirname, join, basename, extname, resolve } from 'node:path'
 import fs from 'node:fs/promises'
 import { existsSync, statSync, realpathSync, renameSync, appendFileSync, constants as fsConstants } from 'node:fs'
 import { exec } from 'node:child_process'
@@ -20,7 +20,7 @@ import { watchHostModulePath } from './workspace-watcher.js'
 import { registerGlobalSearchIpc } from './globalsearch.js'
 import { registerImageActionIpc } from './image-actions.js'
 import { defaultMenuAcceleratorFor, menuAcceleratorFor, normalizeMenuKeybindingPayload } from './menu-keybindings.js'
-import { loadThemeCss } from './theme-css.js'
+import { loadThemeCss, resolveThemeFile } from './theme-css.js'
 import { userCommandEnv, userCommandPath } from './shell-path.js'
 import { createWindowManager } from './windows.js'
 import { createMainWindowState } from './window-state.js'
@@ -759,6 +759,8 @@ app.on('window-all-closed', () => {
 registerDocumentIpc(ipcMain, {
   getMainWindow: () => mainWindow,
   getUserDataPath: () => app.getPath('userData'),
+  // The HTML export's current-theme style reads the theme itself (#198).
+  getThemesDir: () => themesDir(),
   markdownExtensions: MD_EXTS,
   isTrustedSender: isAppSender
 })
@@ -877,10 +879,7 @@ ipcMain.handle('themes:list', async () => {
 
 ipcMain.handle('themes:read', async (_e, file) => {
   // A .css path inside the themes dir (may be nested). Reject traversal.
-  if (!file || !/\.css$/i.test(file) || file.includes('..')) throw new Error('Invalid theme file.')
-  const root = resolve(themesDir())
-  const full = resolve(root, file)
-  if (full !== root && !full.startsWith(root + sep)) throw new Error('Invalid theme path.')
+  const { root, full } = resolveThemeFile(themesDir(), file)
   // Relative url(...) and local @import resolve against each CSS file (#154).
   return loadThemeCss(full, root)
 })

@@ -1,4 +1,8 @@
 export const HTML_THEMES = ['clean', 'paper', 'reading', 'night']
+// The editor's custom (Typora) theme (#198 step 2): desktop only, offered
+// while one is active. The main process loads its CSS by file name.
+export const HTML_CURRENT_THEME = 'current'
+export const HTML_THEME_CHOICES = [...HTML_THEMES, HTML_CURRENT_THEME]
 export const HTML_WIDTHS = ['compact', 'standard', 'wide', 'full']
 export const HTML_DIRS = ['rtl', 'ltr', 'auto']
 // Custom CSS (#198) is the user's own stylesheet: a generous cap that no
@@ -17,7 +21,9 @@ export const DEFAULT_HTML_OPTIONS = Object.freeze({
   tocTitle: 'Contents',
   // <html lang>: the interface language unless the front matter sets one.
   lang: 'zh-CN',
-  customCss: ''
+  customCss: '',
+  // With theme 'current': the theme file, relative to the themes folder.
+  customTheme: ''
 })
 
 const clamp = (value, min, max, fallback) => {
@@ -44,9 +50,29 @@ export function normalizeHtmlCustomCss(value) {
   return css.length > HTML_CUSTOM_CSS_MAX ? css.slice(0, HTML_CUSTOM_CSS_MAX) : css
 }
 
+// A theme file as the theme list names it: a relative `.css` path inside the
+// themes folder (`name.css`, `folder/name.css`), else ''. The main process
+// checks it again against the folder (theme-css.js `resolveThemeFile`).
+export function normalizeHtmlThemeFile(value) {
+  if (typeof value !== 'string') return ''
+  const file = value.trim()
+  if (!file || file.length > 1024 || !/\.css$/i.test(file) || file.includes('..') || file.includes('\0')) return ''
+  if (/^(?:[\\/]|[A-Za-z]:)/.test(file)) return ''
+  return file
+}
+
+// 'current' needs a theme file; without one (no custom theme active, a
+// phone) the export is the clean style.
+const normalizeTheme = (theme, customTheme) => {
+  if (theme === HTML_CURRENT_THEME) return customTheme ? theme : DEFAULT_HTML_OPTIONS.theme
+  return HTML_THEMES.includes(theme) ? theme : DEFAULT_HTML_OPTIONS.theme
+}
+
 export function normalizeHtmlOptions(options = {}) {
+  const customTheme = normalizeHtmlThemeFile(options.customTheme)
+  const theme = normalizeTheme(options.theme, customTheme)
   return {
-    theme: HTML_THEMES.includes(options.theme) ? options.theme : DEFAULT_HTML_OPTIONS.theme,
+    theme,
     contentWidth: HTML_WIDTHS.includes(options.contentWidth) ? options.contentWidth : DEFAULT_HTML_OPTIONS.contentWidth,
     fontSizePx: clamp(options.fontSizePx, 12, 24, DEFAULT_HTML_OPTIONS.fontSizePx),
     lineHeight: clamp(options.lineHeight, 1.4, 2.4, DEFAULT_HTML_OPTIONS.lineHeight),
@@ -56,7 +82,8 @@ export function normalizeHtmlOptions(options = {}) {
     tocDepth: Math.round(clamp(options.tocDepth, 1, 6, DEFAULT_HTML_OPTIONS.tocDepth)),
     tocTitle: String(options.tocTitle || DEFAULT_HTML_OPTIONS.tocTitle).slice(0, 100),
     lang: normalizeHtmlLang(options.lang) || DEFAULT_HTML_OPTIONS.lang,
-    customCss: normalizeHtmlCustomCss(options.customCss)
+    customCss: normalizeHtmlCustomCss(options.customCss),
+    customTheme: theme === HTML_CURRENT_THEME ? customTheme : ''
   }
 }
 

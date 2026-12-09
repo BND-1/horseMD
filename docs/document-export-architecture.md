@@ -58,11 +58,30 @@ Pandoc 不使用该 HTML 快照。它只读取当前 tab 的最新原始 Markdow
 照 Typora「偏好设置 › 导出 › HTML」的做法，只做 CSS 一项（不开放任意 `<head>` / `<body>` 片段，导出依旧无脚本）：
 
 - 选项 `customCss`（`html-options.js` 规范化：去首尾空白，最长 200 000 字符），模板把它放进内置 `<style>` 之后的第二个 `<style>`，同等优先级时用户的规则生效；为空就不输出。文本里的 `</style`（不分大小写）写成 `<\/style`：在 CSS 字符串和注释里意思不变，但关不掉 `<style>` 元素。
-- 正文元素是 `<article id="write" class="doc markdown-body">`，Typora 的写法（官方 RTL 建议 `#write { direction: rtl; }`）原样能用。快照会去掉正文元素的 class / style，所以自定义 CSS 只能按标签和 id 选。
+- 正文元素是 `<article id="write" class="doc markdown-body">`，Typora 的写法（官方 RTL 建议 `#write { direction: rtl; }`）原样能用。快照会去掉正文元素的 class / style，只留 Typora 的两个钩子（见下节）：代码块 `pre.md-fences`，任务项 `li.md-task-list-item.task-list-item`（勾选的再加 `task-list-done checked`，没勾的 `task-list-not-done`）；其余按标签和 id 选。
 - `<html lang dir>`：文件头 YAML 顶层的 `lang` / `dir`（Pandoc 的元数据约定；`dir` 只认 `rtl` / `ltr` / `auto`，`lang` 要像 BCP 47 标签）优先，和是否导出 YAML 表无关；没有就用界面语言（`html.documentLang`：`zh-CN` / `en`），不写 `dir`。
 - 持久化：全局设置 `settings.htmlExportCustomCss`。Studio 打开时读它，输入停 400 ms 或关闭 Studio 时经 App 的 `updateSettings` 写回（只有一个写入方，避免 App 之后保存设置时把旧值写回去）。
 - 预览是 renderer 里的 srcdoc iframe，继承 renderer 的 CSP（`style-src 'self' 'unsafe-inline'`、`font-src 'self' data:`）：`@import` 网络样式和网络字体只在导出的文件里生效，预览里退回默认字体。
 - 手机同一套模板和设置界面（设置页签最后一节）。
+
+### HTML 当前主题（#198 第二步，2026-12-09）
+
+编辑器正用着自定义（Typora）主题时，「样式」下拉多一项「当前主题：<名字>」（值 `'current'`，名字和设置 › 外观一样取主题列表的 `name`，`customThemes.js` `customThemeName`）。只在桌面、有自定义主题时出现；手机从不出现。
+
+- **选项**：`theme: 'current'` + `customTheme: '<主题文件，相对主题文件夹>'`（`normalizeHtmlThemeFile`：`.css`、相对路径、不含 `..`）。没有主题文件时 `normalizeHtmlOptions` 把 `'current'` 归成 `clean`，其他样式不带 `customTheme`。
+- **记住样式**：`settings.htmlExportTheme`（默认 `clean`），用户改「样式」时经 App 的 `updateSettings` 写入；只记样式，不记其余选项（同 PDF 的 `lastPdfDensityPreset`）。记的是 `current` 而现在没有自定义主题：这次按简洁导出，存的值不动。选 `current` 时隐藏宽度 / 字号 / 行高，换成一行说明「字号、行高和宽度由主题决定」。
+- **主题 CSS 只由主进程读**（不收 renderer 的 CSS）：`html-export.js` `loadExportThemeCss` 用 `theme-css.js` 的 `resolveThemeFile`（与 `themes:read` 同一个：主题文件夹内的 `.css`，拒绝 `..` 和越界）+ `loadThemeCss`（内联本地 `@import`、相对 `url()` 变绝对 `file://`、保留 `?query` / `#hash`、远程 `@import` 提到最前）。主题文件夹由 `index.js` 的 `themesDir` 经 `registerDocumentIpc({ getThemesDir })` 传入。
+- **主题里的文件进 HTML**：`theme-export-assets.js` `inlineThemeAssets(css, root)` 把指向主题文件夹内的 `file://` `url()` 换成 `data:` URL（字体 woff2 / woff / ttf / otf / eot，图片 png / jpg / jpeg / gif / webp / svg / avif / bmp；去掉 `?query`，`#hash` 只给 svg 留）。单个文件 ≤ 8 MB、合计 ≤ 32 MB，每个文件只读一次；按真实路径（realpath）检查，文件夹里的符号链接指不到外面。文件夹外、找不到、太大、别的类型的都写成 `url("")` 并计数；`@import` 一个 `file:` 地址的整条去掉（`@import url("")` 会请求页面自己）。`https:` / `http:` / `data:` / `url(#id)` 原样保留（导出 CSP 放行网络样式和字体）。
+- **警告**：读不到主题 → 用简洁 + `warnings.themeMissing`；有文件没嵌进去 → `warnings.themeAssetsSkipped: n`。预览底部各一行。主题出任何错都不让导出失败。
+- **模板**：`buildHtmlDocument(source, options, { themeCss })`，第三个参数只由主进程填。`current` 但 `themeCss` 为空（手机 `mobile-export.js`、读取失败）就完全等于 clean。有主题时：
+  - Typora 的导出结构：`<body class="typora-export"><div class="typora-export-content"><article id="write" class="doc markdown-body">封面 + 目录 + 正文</article></div></body>`；封面和目录在 `#write` 里，由主题排版。
+  - `<head>` 里依次是：我们的基础 CSS → 主题（`escapeStyleText`）→ 自定义 CSS。不写 `color-scheme`。
+  - 基础 CSS（`THEMED_BASE_CSS`）只管结构，每个选择器都包在 `:where()` 里，优先级为 0，主题任何规则都赢：页面用 Typora 的 `--bg-color` / `--text-color`（没有就白底 #333）、`body` 占满窗口（主题只给 body 上色也铺满）、`#write` 860 px 居中 + `30px 30px 100px`（Typora 默认）、图片 / figure 对齐 / 说明、表格、代码行号、Typora 式任务框（`.md-task-list-item > input` 绝对定位在左侧）、块级公式、YAML 表、目录。颜色只用中性灰，不用我们样式的变量。
+  - 正文换成 Typora 的形状（`typoraExportHtml`，只匹配快照自己的输出；其他样式和 PDF 不变）：列表项去掉编辑器的包装（`<ul><div><li><div><div>…` → `<ul><li>…`，任务项成 `li > input + p`），`pre.md-fences` 里去掉 `<code>`（主题的行内 `code {}` 背景 / 边框 / 颜色碰不到 Typora 的代码块，也不该碰到我们的），表格单元格去掉唯一的 `<p>`（主题的 `p { margin }` 会把每行撑高；空单元格写 `<br>` 保持一行高）。
+- **Typora 类名**加在快照里（`editor-pdf-content.js`，PDF / 所有 HTML 样式都带，但没有任何导出样式表按它们选）：代码块 `<pre class="md-fences">`（`flattenCodeMirrorBlocks`，在 `data-hm-pdf-preserve` 里所以留得住），任务项的类在 `stripEditorAttributes` 之后加（`markTaskListItemsForExport`）。
+- **预览**：srcdoc iframe 继承 renderer CSP（`font-src 'self' data:`），所以嵌进去的 `data:` 字体和图片预览里就能看到；主题的网络 `@import` 和网络字体只在导出的文件里生效。renderer CSP 不放宽。
+- **不包括**：PDF；设置 › CSS 的用户片段（`hm-user-css`）不进导出，需要就写在「自定义 CSS」里。
+- 测试：`scripts/test-html-document.mjs`（结构、基础 CSS 全在 `:where` 里、顺序、`</style` 转义、退回 clean、内置样式逐字节不变、Typora 形状），`scripts/test-theme-export-assets.mjs`（类型 / mime、`?query`、svg `#hash`、越界 / 缺失 / 超限 / 别的类型、只读一次、符号链接、`https` 保留），`scripts/test-document-export-ui.mjs`（真实 Electron：选项出现、控件隐藏、预览里主题 CSS 带 `data:` 且无 `file://`、字体真的加载、重开记住、主题读不到时的警告、关掉主题后选项消失）。
 
 ## 4. 任务模型
 
