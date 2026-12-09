@@ -1,6 +1,6 @@
 import { app, BrowserWindow, ipcMain, Menu, shell, net, safeStorage, session, clipboard, Tray, nativeImage, globalShortcut, powerMonitor, dialog, utilityProcess } from 'electron'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { dirname, join, basename, extname, resolve, sep } from 'node:path'
+import { dirname, join, basename, extname, resolve } from 'node:path'
 import fs from 'node:fs/promises'
 import { existsSync, statSync, realpathSync, renameSync, appendFileSync, constants as fsConstants } from 'node:fs'
 import { exec } from 'node:child_process'
