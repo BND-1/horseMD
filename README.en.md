@@ -82,7 +82,8 @@ Command palette — fuzzy-jump to any file or command:
 ## Themes
 
 Six polished themes — warm light/dark plus four muted **Morandi** palettes —
-switchable with `Ctrl+Shift+T` or the status-bar picker.
+switchable with the status-bar picker or *Cycle Theme* in the command palette
+(you can bind it to a shortcut in Settings).
 
 | Warm Light | Warm Dark | Morandi Dusk |
 | :---: | :---: | :---: |
@@ -102,13 +103,14 @@ Most application shortcuts can be customized in **Settings → Keyboard**. Text-
 | Save / Save As     | `Ctrl/Cmd+S` / `…+Shift+S`    |
 | Export as PDF      | `Ctrl/Cmd+Shift+E`            |
 | Close tab          | `Ctrl/Cmd+W`                  |
+| Reopen closed tab  | `Ctrl/Cmd+Shift+T`            |
 | Command palette    | `Ctrl/Cmd+P`                  |
 | Find in file       | `Ctrl/Cmd+F`                  |
 | Bold               | `Ctrl/Cmd+B`                  |
 | Toggle sidebar     | `Ctrl/Cmd+Shift+B`            |
 | Toggle outline     | `Ctrl+Shift+L`                |
 | Toggle source mode | `Ctrl/Cmd+/`                  |
-| Toggle theme       | `Ctrl+Shift+T`                |
+| Toggle theme       | Status bar / palette (customizable) |
 | Cycle tabs         | `Ctrl+Tab` / `Ctrl+Shift+Tab` |
 
 ## Install

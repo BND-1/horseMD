@@ -1483,6 +1483,8 @@ function buildMenu() {
         ...(isMac ? [] : [{ type: 'separator' }, settingsItem]),
         { type: 'separator' },
         { label: 'Close Tab', accelerator: menuAccelerator('tab.close'), click: menuCmd('closeTab') },
+        // #197: the focused document window's most recently closed tab.
+        { label: 'Reopen Closed Tab', accelerator: menuAccelerator('tab.reopenClosed'), click: menuCmd('reopenClosedTab') },
         // macOS: give "Close Window" Shift+Cmd+W so it doesn't fight Close Tab
         // for Cmd+W (role 'close' otherwise defaults to Cmd+W). Windows: Quit.
         isMac ? { role: 'close', accelerator: 'Shift+CmdOrCtrl+W' } : { role: 'quit' }

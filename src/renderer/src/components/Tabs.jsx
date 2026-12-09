@@ -17,6 +17,10 @@ export default function Tabs({
   onClose,
   onNew,
   onCloseOthers,
+  // 重新打开关闭的标签页 (#197): reopens this window's most recently closed
+  // tab; `hasClosedTabs()` is asked when the menu opens (disabled when none).
+  onReopenClosed,
+  hasClosedTabs,
   onOpenRight,
   onRename,
   onDuplicate,
@@ -361,6 +365,16 @@ export default function Tabs({
                   {onCloseOthers && tabs.length > 1 && (
                     <button className="tab-menu-item" onClick={run(() => onCloseOthers(tab.id))}>
                       {t('tab.closeOthers')}
+                    </button>
+                  )}
+                  {onReopenClosed && (
+                    <button
+                      className="tab-menu-item"
+                      data-tab-menu-reopen-closed=""
+                      disabled={!hasClosedTabs?.()}
+                      onClick={run(() => onReopenClosed())}
+                    >
+                      {t('cmd.reopenClosedTab')}
                     </button>
                   )}
                   {onDelete && (

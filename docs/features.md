@@ -10,10 +10,12 @@
 - 在资源管理器双击 `.md` → 不新开程序，而是在已有窗口加一个标签
 - 从 Finder / 文件资源管理器把一个或多个文件拖入桌面窗口 → 分别打开为标签；正文内图片拖入仍由编辑器插图逻辑处理
 - 新建：标签条末尾的 **+**、顶栏右侧独立的 **+** 按钮、`Ctrl+N`，都调同一个 `newTab`（新建未命名草稿，首次 `Ctrl+S` 选位置保存）
+- **重新打开关闭的标签页**（#197，VS Code / Chrome / Obsidian）：`Ctrl/Cmd+Shift+T`、文件菜单、命令面板或标签右键菜单，按关闭的先后倒着一个个打开，回到原来的位置，源码模式、光标和滚动位置也还原。文件从磁盘重新读取（关闭时放弃的修改不会回来），已不存在的文件会提示并跳过；未命名文档带回关闭时的文字（仍是未保存）。每个窗口各记自己的最近 20 个，只在内存里，重启后清空
 
 **实现**：
 - 主进程 `requestSingleInstanceLock()` + `second-instance` 事件，把第二次启动的 argv 转发给已有窗口（`src/main/index.js`）
 - 渲染层 `openPaths()` 用 `tabsRef` 同步快照去重，避免 setState 竞态导致重复标签（`useFileOps.js`）
+- 重新打开：`lib/closed-tabs.js`（纯数据的记录 + 栈）、`hooks/useClosedTabs.js`；`useFileOps.js` 的 `closeTab` / `closeOthers` 在关闭确认通过后记录，`App.jsx` 的 `reopenClosedTab` 用 `receiveTabs` 放回原位置
 
 ## 2. 文件夹工作区（侧边栏文件树）
 
@@ -123,7 +125,7 @@ WYSIWYG 由 Milkdown Crepe 提供。在它之上自研了**改标题层级**的�
 
 ## 9. 主题（含莫兰迪）
 
-6 套配色：暖光、暖夜、莫兰迪·灰绿 / 豆沙 / 雾蓝 / 暮。右下角状态栏带色块的主题选择器；`Ctrl/Cmd+Shift+T` 循环切换。设置 → 外观可开启“跟随系统外观”，分别选择日间和夜间的内置主题（默认暖光 / 暖夜）；操作系统变更浅色或深色偏好时会即时切换。
+6 套配色：暖光、暖夜、莫兰迪·灰绿 / 豆沙 / 雾蓝 / 暮。右下角状态栏带色块的主题选择器；命令面板 / 视图菜单的「切换主题」循环切换（默认没有快捷键，可在设置里自己绑；`Ctrl/Cmd+Shift+T` 从 #197 起是重新打开关闭的标签页）。设置 → 外观可开启“跟随系统外观”，分别选择日间和夜间的内置主题（默认暖光 / 暖夜）；操作系统变更浅色或深色偏好时会即时切换。
 
 **实现**：
 - `themes.js` 注册表，每套主题 = 一个 `base`（light/dark，驱动 Crepe 明暗规则）+ 可选 `theme-*` 类（覆盖调色板变量）
@@ -481,9 +483,10 @@ Markdown 表格渲染更紧凑：去掉单元格内段落的 margin 和 Crepe �
 | 保存 / 另存为 | `Ctrl/Cmd+S` / `Ctrl/Cmd+Shift+S` |
 | 导出为 PDF | `Ctrl/Cmd+Shift+E` |
 | 关闭标签 / 循环标签 | `Ctrl/Cmd+W` / `Ctrl+Tab` |
+| 重新打开关闭的标签页 | `Ctrl/Cmd+Shift+T` |
 | 命令面板 / 查找 | `Ctrl/Cmd+P` / `Ctrl/Cmd+F` |
 | 侧边栏 / 大纲 | `Ctrl/Cmd+Shift+B` / `Ctrl/Cmd+Shift+L` |
-| 源码模式 / 主题 | `Ctrl/Cmd+/` / `Ctrl/Cmd+Shift+T` |
+| 源码模式 | `Ctrl/Cmd+/` |
 | 标题层级 / 正文 | `Ctrl/Cmd+1`…`6` / `Ctrl/Cmd+0` |
 
 > 注：`Ctrl/Cmd+B` 使用编辑器的标准加粗行为；侧边栏使用 `Ctrl/Cmd+Shift+B`。

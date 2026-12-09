@@ -41,7 +41,10 @@ import { useOutline } from './hooks/useOutline.js'
 import { useOutlineFolds } from './hooks/useOutlineFolds.js'
 import { useAppLifecycle } from './hooks/useAppLifecycle.js'
 import { useColDrag } from './hooks/useColDrag.js'
-import { useFileOps } from './hooks/useFileOps.js'
+import { forgetRecentPath, rememberRecentPath, useFileOps } from './hooks/useFileOps.js'
+import { useClosedTabs } from './hooks/useClosedTabs.js'
+import { closedTabEntry } from './lib/closed-tabs.js'
+import { mapOffsetThroughChange } from './lib/offset-through-change.js'
 import { useAutoSave } from './hooks/useAutoSave.js'
 import { useDrawerSwipe } from './hooks/useDrawerSwipe.js'
 import { useMobileBarsAutoHide } from './hooks/useMobileBarsAutoHide.js'
@@ -64,7 +67,7 @@ import { useFollowSettingsWindow, usePublishAutoSync, usePublishGlobalShortcutSt
 import { useDropOpen } from './hooks/useDropOpen.js'
 import { buildElectronAcceleratorPayload, buildGlobalAcceleratorPayload } from './lib/commands/electron-accelerators.js'
 import { createMenuHandlers, useGlobalKeys, useCommands } from './lib/menuHandlers.js'
-import { genId, isAbsolutePath, isHeavyDoc, isPlainTextDoc, loadSession, loadFolderRootsFromSession } from './paths.js'
+import { baseName, genId, isAbsolutePath, isHeavyDoc, isPlainTextDoc, loadSession, loadFolderRootsFromSession } from './paths.js'
 import { useTabDragGuard, windowRole } from './lib/tab-transfer.js'
 import { createReviewActions } from './lib/reviewActions.js'
 import { createEditorApiRegistry } from './lib/editor-api-registry.js'
@@ -489,6 +492,69 @@ export default function App() {
 
   // Source/rich view state and anchor restoration live in useSourceModeSwitch.
 
+  // A tab's view as another window (tab transfer) or a reopen (#197) needs
+  // it: source mode, the rich-forced choice of a heavy document, the caret
+  // (a raw Markdown offset) and the viewport.
+  const readTabView = useCallback((id, tab) => {
+    const textarea = sourceTextareas.current[id]
+    const api = editorApis.current[id]
+    let caretOffset = null
+    let scrollTop = null
+    if (textarea) {
+      caretOffset = textarea.selectionStart ?? null
+      scrollTop = textarea.scrollTop || null
+    } else if (api) {
+      try { caretOffset = api.markdownOffsetFromSelection?.() ?? null } catch { caretOffset = null }
+      const scroller = editorHosts.current[id]
+      // A hidden tab (display:none) reads 0: no viewport to carry.
+      scrollTop = scroller?.offsetParent ? (scroller.scrollTop || null) : null
+    } else if (tab && (tab.restoreNonce ?? 0) === tab.reloadNonce) {
+      // Never mounted: carry its pending open-time restore.
+      caretOffset = tab.restoreOffset ?? null
+      scrollTop = tab.restoreScrollTop ?? null
+    }
+    return {
+      sourceMode: sourceModeIds.has(id),
+      sourceEdited: sourceEditedIds.current.has(id),
+      richForced: richForced.has(id),
+      caretOffset: Number.isFinite(caretOffset) ? caretOffset : null,
+      scrollTop: Number.isFinite(scrollTop) ? scrollTop : null
+    }
+  }, [editorApis, editorHosts, richForced, sourceEditedIds, sourceModeIds, sourceTextareas])
+
+  // 重新打开关闭的标签页 (#197): the tabs this window closed (memory only).
+  // An entry is plain data (lib/closed-tabs.js): a closed tab must release
+  // its editor.
+  const { record: recordClosedTab, take: takeClosedTab, has: hasClosedTabs } = useClosedTabs()
+  // The command handlers are built before reopenClosedTab (below receiveTabs).
+  const reopenClosedTabRef = useRef(null)
+  const captureClosedTab = useCallback((id) => {
+    const tab = tabsRef.current.find((item) => item.id === id)
+    if (!tab || (tab.kind && tab.kind !== 'doc')) return null
+    const view = readTabView(id, tab)
+    if (!tab.path) {
+      // An untitled document keeps its last text (it has no other copy): the
+      // textarea's, else the committed Markdown — serialized now only when a
+      // rich edit is still within Milkdown's 200 ms (no forced reprint of an
+      // editor that is about to go).
+      let live = null
+      if (sourceTextareas.current[id]) live = getMarkdownForTab(id)
+      else if (tab.pendingRichEdit) {
+        try { live = editorApis.current[id]?.flushMarkdown?.() ?? null } catch { live = null }
+      }
+      const text = typeof live === 'string' ? live : (tab.content ?? '')
+      return closedTabEntry({ id, title: tab.title, ...view, length: text.length, text })
+    }
+    // A file comes back from disk: a caret inside edits the close discards
+    // is mapped onto the saved text it will show.
+    const saved = tab.savedContent ?? ''
+    const current = typeof tab.content === 'string' ? tab.content : saved
+    const caretOffset = current !== saved && view.caretOffset != null
+      ? mapOffsetThroughChange(current, saved, view.caretOffset)
+      : view.caretOffset
+    return closedTabEntry({ id, path: tab.path, title: tab.title, ...view, caretOffset, length: saved.length })
+  }, [editorApis, getMarkdownForTab, readTabView, sourceTextareas])
+
   // File operations (open/new/update/close/save/rename/dup/delete/export) +
   // workspace + watcher live in hooks/useFileOps.js (phase-2 US-5). Split ops
   // (openRight/toggleSplit/startSplitDrag/openFileRight) + split state stay
@@ -553,6 +619,8 @@ export default function App() {
     editorApis,
     sourceTextareas,
     editorHosts,
+    captureClosedTab,
+    recordClosedTab,
     watchFolders: !isSecondary
   })
 
@@ -1090,6 +1158,7 @@ export default function App() {
     saveTab,
     attachFiles,
     closeTab,
+    reopenClosedTab: () => reopenClosedTabRef.current?.(),
     toggleSource: toggleSourceView,
     cycleTheme,
     getPdfSourceForTab,
@@ -1224,7 +1293,6 @@ export default function App() {
     const tab = tabsRef.current.find((item) => item.id === id)
     if (!tab || tab.kind === 'settings') return null
     const textarea = sourceTextareas.current[id]
-    const api = editorApis.current[id]
     // A source-mode tab that is not showing keeps its source edits in
     // tab.content only: its hidden rich editor has not taken them yet.
     const content = !textarea && sourceEditedIds.current.has(id)
@@ -1234,21 +1302,6 @@ export default function App() {
       fireToast(tRef.current('tab.moveFailed'), { sticky: true })
       return null
     }
-    let caretOffset = null
-    let scrollTop = null
-    if (textarea) {
-      caretOffset = textarea.selectionStart ?? null
-      scrollTop = textarea.scrollTop || null
-    } else if (api) {
-      try { caretOffset = api.markdownOffsetFromSelection?.() ?? null } catch { caretOffset = null }
-      const scroller = editorHosts.current[id]
-      // A hidden tab (display:none) reads 0: no viewport to carry.
-      scrollTop = scroller?.offsetParent ? (scroller.scrollTop || null) : null
-    } else if ((tab.restoreNonce ?? 0) === tab.reloadNonce) {
-      // Never mounted: carry its pending open-time restore.
-      caretOffset = tab.restoreOffset ?? null
-      scrollTop = tab.restoreScrollTop ?? null
-    }
     return {
       path: tab.path || null,
       title: tab.title,
@@ -1257,13 +1310,9 @@ export default function App() {
       savedContent: tab.savedContent ?? '',
       mtimeMs: tab.mtimeMs ?? null,
       heavy: !!tab.heavy,
-      sourceMode: sourceModeIds.has(id),
-      sourceEdited: sourceEditedIds.current.has(id),
-      richForced: richForced.has(id),
-      caretOffset: Number.isFinite(caretOffset) ? caretOffset : null,
-      scrollTop: Number.isFinite(scrollTop) ? scrollTop : null
+      ...readTabView(id, tab)
     }
-  }, [commitLive, editorApis, editorHosts, getMarkdownForTab, richForced, sourceEditedIds, sourceModeIds, sourceTextareas, tRef])
+  }, [commitLive, getMarkdownForTab, readTabView, sourceEditedIds, sourceTextareas, tRef])
 
   // The tab now lives in another window: drop it here without the
   // unsaved-changes confirm, then persist the session right away (a crash
@@ -1405,6 +1454,86 @@ export default function App() {
     }
     return ids
   }, [commitLive, liveContentRef, openPaths, setTabSourceMode, sourceEditedIds, tRef])
+
+  // 重新打开关闭的标签页 (#197, Mod+Shift+T; VS Code / Chrome / Obsidian):
+  // the most recently closed tab of this window, back at its old index with
+  // its view (receiveTabs). A file comes back from disk — edits discarded at
+  // the close stay discarded (VS Code) — and its caret / scroll only onto
+  // text of the length it had; a file open here is shown, one open in another
+  // window is shown there (claimPaths), one that is gone is skipped with a
+  // toast and the next entry is tried. An untitled document comes back with
+  // its text, unsaved. Nothing to reopen: nothing happens.
+  const reopenClosedTab = useCallback(async () => {
+    const trace = (what, data = {}) => {
+      if (window.api.inputTraceEnabled !== true) return
+      window.api.writeInputTrace?.({ t: Date.now(), kind: 'tab', step: 'reopen-closed-tab', what, ...data })
+    }
+    const norm = (path) => String(path || '').replace(/\\/g, '/')
+    for (;;) {
+      const entry = takeClosedTab()
+      if (!entry) return
+      const view = { sourceMode: entry.sourceMode, richForced: entry.richForced }
+      if (!entry.path) {
+        await receiveTabs([{
+          path: null,
+          title: entry.title,
+          kind: 'doc',
+          content: entry.text,
+          savedContent: '',
+          mtimeMs: null,
+          ...view,
+          caretOffset: entry.caretOffset,
+          scrollTop: entry.scrollTop
+        }], entry.index)
+        trace('untitled')
+        return
+      }
+      const key = norm(entry.path)
+      const open = tabsRef.current.find((tab) => tab.kind !== 'settings' && tab.path && norm(tab.path) === key)
+      if (open) {
+        setActiveId(open.id)
+        setHome(false)
+        trace('already-open')
+        return
+      }
+      if (window.api.claimPaths) {
+        try {
+          const own = await window.api.claimPaths([entry.path])
+          if (Array.isArray(own) && !own.length) {
+            trace('other-window')
+            return
+          }
+        } catch { /* main unavailable: open here */ }
+      }
+      let file = null
+      try {
+        file = await window.api.readFile(entry.path)
+      } catch (error) {
+        const missing = /ENOENT/.test(String(error?.message || ''))
+        if (missing) forgetRecentPath(setRecents, entry.path)
+        fireToast(tRef.current(missing ? 'tab.reopenMissing' : 'error.openFailed', { name: baseName(entry.path) }))
+        trace(missing ? 'missing' : 'unreadable')
+        continue
+      }
+      const content = typeof file?.content === 'string' ? file.content : ''
+      const sameText = entry.length === content.length
+      await receiveTabs([{
+        path: entry.path,
+        title: baseName(entry.path),
+        kind: 'doc',
+        content,
+        savedContent: content,
+        mtimeMs: typeof file?.mtimeMs === 'number' ? file.mtimeMs : null,
+        ...view,
+        caretOffset: sameText ? entry.caretOffset : null,
+        scrollTop: sameText ? entry.scrollTop : null
+      }], entry.index)
+      rememberRecentPath(setRecents, entry.path)
+      trace('file', { positioned: sameText })
+      return
+    }
+  }, [receiveTabs, takeClosedTab, tRef])
+  reopenClosedTabRef.current = reopenClosedTab
 
   useEffect(() => window.api.onTabReceive?.((message) => {
     void receiveTabs(message?.payloads || [], Number.isInteger(message?.index) ? message.index : null)
@@ -1550,6 +1679,8 @@ export default function App() {
         onClose={closeTab}
         onNew={newTab}
         onCloseOthers={closeOthers}
+        onReopenClosed={reopenClosedTab}
+        hasClosedTabs={hasClosedTabs}
         onOpenRight={isMobile ? undefined : openRight}
         onRename={renameTabFile}
         onDuplicate={duplicateTabFile}

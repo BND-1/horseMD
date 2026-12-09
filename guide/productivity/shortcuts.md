@@ -34,6 +34,7 @@ HorseMD 会阻止普通单字母、`Enter`、`Tab`、`Esc`、复制、粘贴、�
 | 保存 | `Ctrl/Cmd+S` |
 | 另存为 | `Ctrl/Cmd+Shift+S` |
 | 关闭标签 | `Ctrl/Cmd+W` |
+| 重新打开关闭的标签页 | `Ctrl/Cmd+Shift+T` |
 | 下一个标签 | `Ctrl+Tab` |
 | 上一个标签 | `Ctrl+Shift+Tab` |
 
@@ -49,7 +50,6 @@ HorseMD 会阻止普通单字母、`Enter`、`Tab`、`Esc`、复制、粘贴、�
 | 切换大纲 | `Ctrl/Cmd+Shift+L` |
 | 大纲全部展开 / 全部折叠 | `Ctrl/Cmd+Alt+]` / `Ctrl/Cmd+Alt+[` |
 | 切换源码模式 | `Ctrl/Cmd+/` |
-| 切换主题 | `Ctrl/Cmd+Shift+T` |
 | 标题 1～6 | `Ctrl/Cmd+1`～`Ctrl/Cmd+6` |
 | 转为正文 | `Ctrl/Cmd+0` |
 | 黄色高亮 | `Ctrl/Cmd+Alt+H` |

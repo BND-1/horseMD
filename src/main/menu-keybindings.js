@@ -15,6 +15,7 @@ export const MENU_COMMAND_IDS = new Set([
   'file.exportPandocMediawiki',
   'file.exportPandocTxt',
   'tab.close',
+  'tab.reopenClosed',
   'view.commandPalette',
   'app.settings',
   'view.showOutline',
@@ -41,6 +42,7 @@ export const MENU_COMMAND_ALIASES = {
   exportPandocMediawiki: 'file.exportPandocMediawiki',
   exportPandocTxt: 'file.exportPandocTxt',
   closeTab: 'tab.close',
+  reopenClosedTab: 'tab.reopenClosed',
   palette: 'view.commandPalette',
   settings: 'app.settings',
   toggleOutline: 'view.showOutline',
@@ -58,12 +60,14 @@ export const DEFAULT_MENU_ACCELERATORS = {
   'file.saveAs': 'CmdOrCtrl+Shift+S',
   'file.exportPdf': 'CmdOrCtrl+Shift+E',
   'tab.close': 'CmdOrCtrl+W',
+  // #197: Reopen Closed Tab took CmdOrCtrl+Shift+T from Toggle Theme, which
+  // has no default accelerator since.
+  'tab.reopenClosed': 'CmdOrCtrl+Shift+T',
   'view.commandPalette': 'CmdOrCtrl+P',
   'app.settings': 'CmdOrCtrl+,',
   'view.showOutline': 'CmdOrCtrl+Shift+L',
   'view.globalSearch': 'CmdOrCtrl+Shift+F',
   'view.toggleSource': 'CmdOrCtrl+/',
-  'view.cycleTheme': 'CmdOrCtrl+Shift+T',
   'editor.find': 'CmdOrCtrl+F'
 }
 
