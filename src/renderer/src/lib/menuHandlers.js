@@ -36,6 +36,7 @@ const COMMAND_PALETTE_ICONS = {
   'file.exportPandocRtf': 'file',
   'file.exportPandocMediawiki': 'file',
   'file.exportPandocTxt': 'file',
+  'tab.reopenClosed': 'history',
   'view.toggleSidebar': 'sidebar',
   'view.immersive': 'expand',
   'view.showFiles': 'folder',
@@ -140,6 +141,7 @@ export function createMenuHandlers({
   saveTab,
   attachFiles,
   closeTab,
+  reopenClosedTab,
   toggleSource,
   cycleTheme,
   getPdfSourceForTab,
@@ -212,6 +214,9 @@ export function createMenuHandlers({
     exportPandocMediawiki: () => exportPandoc('mediawiki'),
     exportPandocTxt: () => exportPandoc('txt'),
     closeTab: () => activeId && closeTab(activeId),
+    // 重新打开关闭的标签页 (#197): this window's own closed tabs (main and
+    // secondary each keep theirs); not blocked by reading mode.
+    reopenClosedTab: () => reopenClosedTab?.(),
     palette: () => setPaletteOpen((v) => !v),
     toggleSidebar: () => setSidebarOpen((v) => !v),
     toggleImmersive: () => toggleImmersive?.(),

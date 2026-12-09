@@ -152,10 +152,50 @@ const commandsWithDefaults = COMMAND_DEFINITIONS.filter((command) => command.def
 assert.ok(commandsWithDefaults.length >= 15)
 // app.settings (Settings…, Mod+,; 2026-11-28) is the 57th, in the palette;
 // window.alwaysOnTop (窗口置顶, 2026-11-30) the 58th; image.uploadAll
-// (上传所有本地图片, #196) the 59th.
-assert.equal(COMMAND_DEFINITIONS.length, 59)
+// (上传所有本地图片, #196) the 59th; tab.reopenClosed (重新打开关闭的标签页,
+// #197) the 60th, in the palette.
+assert.equal(COMMAND_DEFINITIONS.length, 60)
 assert.equal(COMMAND_DEFINITIONS.filter((command) => command.configurable === false).length, 4)
-assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 44)
+assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 45)
+// 重新打开关闭的标签页 (#197): Mod+Shift+T (VS Code / Chrome / Obsidian), a
+// File-menu accelerator, in the palette, also on Home (app context). It took
+// the shortcut from 切换主题, which keeps its command, menu item and palette
+// entry with no default shortcut (Typora / Obsidian bind none).
+const reopenCommand = COMMAND_DEFINITIONS.find((command) => command.id === 'tab.reopenClosed')
+assert.ok(reopenCommand)
+assert.deepEqual(reopenCommand.defaultKeybindings, ['Mod+Shift+T'])
+assert.equal(reopenCommand.handler, 'reopenClosedTab')
+assert.equal(reopenCommand.electronAccelerator, true)
+assert.equal(reopenCommand.palette, true)
+assert.equal(reopenCommand.context, 'app')
+assert.equal(resolveCommandId('reopenClosedTab'), 'tab.reopenClosed')
+assert.equal(getCommandHandler('tab.reopenClosed'), 'reopenClosedTab')
+assert.ok(i18nKeyCount('cmd.reopenClosedTab') >= 2, 'reopen title in both languages')
+assert.ok(i18nKeyCount('tab.reopenMissing') >= 2, 'reopen missing-file toast in both languages')
+const themeCommand = COMMAND_DEFINITIONS.find((command) => command.id === 'view.cycleTheme')
+assert.ok(themeCommand)
+assert.deepEqual(themeCommand.defaultKeybindings, [])
+assert.equal(themeCommand.handler, 'toggleTheme')
+assert.equal(themeCommand.palette, true)
+assert.equal(themeCommand.electronAccelerator, true)
+assert.deepEqual(getEffectiveKeybindingMap()['view.cycleTheme'], [])
+assert.deepEqual(getEffectiveKeybindingMap()['tab.reopenClosed'], ['Mod+Shift+T'])
+assert.equal(buildElectronAcceleratorPayload(getEffectiveKeybindingMap())['tab.reopenClosed'], 'CmdOrCtrl+Shift+T')
+assert.equal(buildElectronAcceleratorPayload(getEffectiveKeybindingMap())['view.cycleTheme'], null)
+assert.equal(getCommandShortcut('view.cycleTheme', getEffectiveKeybindingMap(), 'darwin'), '')
+assert.equal(getCommandShortcut('tab.reopenClosed', getEffectiveKeybindingMap(), 'darwin'), '⌘⇧T')
+assert.equal(getCommandShortcut('tab.reopenClosed', getEffectiveKeybindingMap(), 'win32'), 'Ctrl+Shift+T')
+// A user's own theme binding (horsemd.keybindings.v1) keeps working.
+const ownTheme = getEffectiveKeybindingMap(normalizeKeybindingOverrides({ 'view.cycleTheme': ['Mod+Alt+T'] }))
+assert.deepEqual(ownTheme['view.cycleTheme'], ['Mod+Alt+T'])
+assert.equal(buildElectronAcceleratorPayload(ownTheme)['view.cycleTheme'], 'CmdOrCtrl+Alt+T')
+assert.deepEqual(findKeybindingConflicts(ownTheme), [])
+// One that still says Mod+Shift+T now clashes with the reopen default: the
+// keyboard settings report it (the user decides; nothing is rewritten).
+assert.deepEqual(
+  findKeybindingConflicts(getEffectiveKeybindingMap({ 'view.cycleTheme': ['Mod+Shift+T'] }), 'darwin'),
+  [{ binding: 'Shift+Meta+T', commandIds: ['tab.reopenClosed', 'view.cycleTheme'] }]
+)
 // 上传所有本地图片: palette only, no default shortcut, hidden without the
 // preload API (phones), resolved from the handler name.
 const uploadAllCommand = COMMAND_DEFINITIONS.find((command) => command.id === 'image.uploadAll')
@@ -284,7 +324,7 @@ for (const handler of [
   assert.equal(shouldBlockForSettings(handler, 'settings'), true, `settings should block ${handler}`)
   assert.equal(shouldBlockForSettings(handler, 'doc'), false, `doc should not block ${handler}`)
 }
-for (const handler of ['new', 'open', 'openFolder', 'palette', 'toggleTheme', 'closeTab']) {
+for (const handler of ['new', 'open', 'openFolder', 'palette', 'toggleTheme', 'closeTab', 'reopenClosedTab']) {
   assert.equal(shouldBlockForSettings(handler, 'settings'), false, `settings should allow ${handler}`)
 }
 
@@ -316,6 +356,20 @@ assert.deepEqual(normalizeMenuKeybindingPayload([]), { ok: false, error: 'invali
 assert.deepEqual(normalizeMenuKeybindingPayload({ 'file.save': '<script>' }), { ok: false, error: 'invalid-accelerator' })
 assert.equal(defaultMenuAcceleratorFor('file.save'), 'CmdOrCtrl+S')
 assert.equal(DEFAULT_MENU_ACCELERATORS['view.toggleSource'], 'CmdOrCtrl+/')
+// #197: File › Reopen Closed Tab owns CmdOrCtrl+Shift+T; View › Toggle Theme
+// has no default accelerator (also before the renderer pushes its map).
+assert.equal(DEFAULT_MENU_ACCELERATORS['tab.reopenClosed'], 'CmdOrCtrl+Shift+T')
+assert.equal(defaultMenuAcceleratorFor('view.cycleTheme'), undefined)
+assert.equal(Object.values(DEFAULT_MENU_ACCELERATORS).filter((value) => value === 'CmdOrCtrl+Shift+T').length, 1)
+assert.equal(menuAcceleratorFor({}, 'view.cycleTheme', defaultMenuAcceleratorFor('view.cycleTheme')), undefined)
+assert.deepEqual(normalizeMenuKeybindingPayload({ reopenClosedTab: 'CmdOrCtrl+Shift+T', 'view.cycleTheme': null }), {
+  ok: true,
+  keybindings: { 'tab.reopenClosed': 'CmdOrCtrl+Shift+T', 'view.cycleTheme': null },
+  ignoredCommandIds: []
+})
+// Every Electron-accelerator command the renderer sends is one main knows.
+assert.deepEqual(normalizeMenuKeybindingPayload(buildElectronAcceleratorPayload(getEffectiveKeybindingMap())).ignoredCommandIds
+  .filter((id) => id === 'tab.reopenClosed' || id === 'view.cycleTheme'), [])
 assert.equal(menuAcceleratorFor({ 'file.save': 'CmdOrCtrl+Alt+S' }, 'file.save', 'CmdOrCtrl+S'), 'CmdOrCtrl+Alt+S')
 assert.equal(menuAcceleratorFor({ 'file.save': null }, 'file.save', 'CmdOrCtrl+S'), undefined)
 assert.equal(menuAcceleratorFor({}, 'file.save', 'CmdOrCtrl+S'), 'CmdOrCtrl+S')

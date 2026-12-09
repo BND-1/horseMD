@@ -86,7 +86,8 @@ CodeMirror 焦点和 ProseMirror transaction。
 | 保存、另存为 | `CmdOrCtrl+S/Shift+S` | Electron 菜单 |
 | 导出 PDF、关闭标签 | `CmdOrCtrl+Shift+E/W` | Electron 菜单 |
 | 命令面板 | `CmdOrCtrl+P` | Electron 菜单 |
-| 大纲、源码、主题 | `CmdOrCtrl+Shift+L`、`CmdOrCtrl+/`、`CmdOrCtrl+Shift+T` | Electron 菜单 |
+| 大纲、源码 | `CmdOrCtrl+Shift+L`、`CmdOrCtrl+/` | Electron 菜单 |
+| 重新打开关闭的标签页（#197；切换主题原来的 `CmdOrCtrl+Shift+T`，切换主题此后无默认键位） | `CmdOrCtrl+Shift+T` | Electron 菜单 |
 | 侧边栏 | `Ctrl/Cmd+Shift+B` | renderer capture listener |
 | 查找、替换 | `Ctrl/Cmd+F`、`Ctrl/Cmd+Alt+F` | renderer capture listener；查找同时存在菜单 accelerator |
 | 上/下一个标签 | `Ctrl+Tab`、`Ctrl+Shift+Tab` | renderer listener，macOS 也仍是 Ctrl |

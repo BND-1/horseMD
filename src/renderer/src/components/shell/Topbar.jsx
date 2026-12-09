@@ -21,6 +21,9 @@ export default function Topbar({
   onClose,
   onNew,
   onCloseOthers,
+  // 重新打开关闭的标签页 (#197), see Tabs.jsx.
+  onReopenClosed,
+  hasClosedTabs,
   onOpenRight,
   onRename,
   onDuplicate,
@@ -67,6 +70,8 @@ export default function Topbar({
         onClose={onClose}
         onNew={onNew}
         onCloseOthers={onCloseOthers}
+        onReopenClosed={onReopenClosed}
+        hasClosedTabs={hasClosedTabs}
         onOpenRight={onOpenRight}
         onRename={onRename}
         onDuplicate={onDuplicate}

@@ -43,6 +43,7 @@ export const LEGACY_COMMAND_ALIASES = {
   exportPandocMediawiki: 'file.exportPandocMediawiki',
   exportPandocTxt: 'file.exportPandocTxt',
   closeTab: 'tab.close',
+  reopenClosedTab: 'tab.reopenClosed',
   nextTab: 'tab.next',
   previousTab: 'tab.previous',
   palette: 'view.commandPalette',
@@ -233,6 +234,20 @@ export const COMMAND_DEFINITIONS = [
     electronAccelerator: true
   },
   {
+    // 重新打开关闭的标签页 (#197; VS Code / Chrome / Obsidian): this window's
+    // most recently closed tab. Mod+Shift+T came from view.cycleTheme, which
+    // has no default shortcut since (Typora / Obsidian have none).
+    id: 'tab.reopenClosed',
+    handler: 'reopenClosedTab',
+    titleKey: 'cmd.reopenClosedTab',
+    fallbackTitle: 'Reopen Closed Tab',
+    category: COMMAND_CATEGORIES.FILE,
+    context: COMMAND_CONTEXTS.APP,
+    defaultKeybindings: ['Mod+Shift+T'],
+    electronAccelerator: true,
+    palette: true
+  },
+  {
     id: 'tab.next',
     handler: 'nextTab',
     titleKey: 'cmd.nextTab',
@@ -402,12 +417,16 @@ export const COMMAND_DEFINITIONS = [
     palette: true
   },
   {
+    // No default shortcut since #197 (Mod+Shift+T reopens a closed tab;
+    // Typora / Obsidian bind none; Ctrl+Alt+T opens a terminal on Ubuntu).
+    // View menu, palette and the status-bar theme switch stay; a user's own
+    // binding still works.
     id: 'view.cycleTheme',
     handler: 'toggleTheme',
     titleKey: 'cmd.theme',
     category: COMMAND_CATEGORIES.VIEW,
     context: COMMAND_CONTEXTS.APP,
-    defaultKeybindings: ['Mod+Shift+T'],
+    defaultKeybindings: [],
     electronAccelerator: true,
     palette: true
   },

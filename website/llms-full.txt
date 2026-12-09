@@ -51,7 +51,7 @@ HorseMD 是一款桌面 Markdown 编辑器，定位是「一个免费的 Typora 
 
 ### 三、个性化与外观
 
-16. **六套主题**：暖光（默认亮）、暖夜（暗）、莫兰迪·灰绿、莫兰迪·豆沙、莫兰迪·雾蓝、莫兰迪·暮。状态栏 / 设置页色块切换，`Ctrl+Shift+T` 循环。
+16. **六套主题**：暖光（默认亮）、暖夜（暗）、莫兰迪·灰绿、莫兰迪·豆沙、莫兰迪·雾蓝、莫兰迪·暮。状态栏 / 设置页色块切换，命令面板「切换主题」循环（默认无快捷键，可自定义）。
 17. **自定义主题（Typora 兼容）**：把 `.css` 丢进主题文件夹即可，**可直接迁移 Typora 主题**（递归扫描、相对 `url()` 改绝对路径、`#write` / `markdown-body` 钩子兼容）。
 18. **设置页**：左下角齿轮进入，集中承载所有可配置项 —— 排版（字号 / 行距 / 段距 / 页宽 + 实时预览）、外观（主题 + 显示隐藏文件）、校对（拼写检查开关）、语言、图床、关于。状态栏的排版 / 主题 / 语言是它的快捷版。
 19. **拼写检查**：设置页开关，默认**关**（不强制红线）；跨标签一致、重启保持。
@@ -89,7 +89,8 @@ HorseMD 是一款桌面 Markdown 编辑器，定位是「一个免费的 Typora 
 | 关闭标签 / 循环标签 | Ctrl+W / Ctrl+Tab | Cmd+W / Ctrl+Tab |
 | 命令面板 / 查找 | Ctrl+P / Ctrl+F | Cmd+P / Cmd+F |
 | 侧边栏 / 大纲 | Ctrl+Shift+B / Ctrl+Shift+L | Cmd+Shift+B / Cmd+Shift+L |
-| 源码模式 / 主题循环 | Ctrl+/ / Ctrl+Shift+T | Cmd+/ / Cmd+Shift+T |
+| 源码模式 | Ctrl+/ | Cmd+/ |
+| 重新打开关闭的标签页 | Ctrl+Shift+T | Cmd+Shift+T |
 | 替换 / 导出 PDF | Ctrl+Alt+F / Ctrl+Shift+E | Cmd+Alt+F / Cmd+Shift+E |
 | 标题 H1–H6 / 转正文 | Ctrl+1…6 / Ctrl+0 | Cmd+1…6 / Cmd+0 |
 

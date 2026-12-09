@@ -15,6 +15,9 @@
 //   isMobile/t/tRef — i18n + mobile save-dialog branch
 //   setRenameState/setSaveNameState — rename / mobile-save modal triggers
 //   setSidebarOpen/initialFolderRoots — forwarded to useWorkspace
+//   captureClosedTab/recordClosedTab — 重新打开关闭的标签页 (#197): the
+//     view of a tab about to close (App.jsx, plain data) and the window's
+//     closed-tab stack (hooks/useClosedTabs.js)
 import { useCallback, useEffect, useRef } from 'react'
 import { isTabDirty } from '../lib/tab-state.js'
 import {
@@ -36,6 +39,23 @@ import { useWorkspace } from './useWorkspace.js'
 
 // Every successful save → automatic sync of its folder (hooks/useAutoSync.js).
 const notifySaved = (path) => window.dispatchEvent(new CustomEvent('hm:file-saved', { detail: { path } }))
+
+// 最近打开 (Home): `fp` first, at most 8 — every open, and a reopened tab.
+export function rememberRecentPath(setRecents, fp) {
+  const n = fp.replace(/\\/g, '/')
+  setRecents((prev) =>
+    [
+      { path: fp, name: baseName(fp), dir: dirName(fp), openedAt: Date.now() },
+      ...prev.filter((r) => (r.path || '').replace(/\\/g, '/') !== n)
+    ].slice(0, 8)
+  )
+}
+
+// A file that is gone leaves 最近打开.
+export function forgetRecentPath(setRecents, fp) {
+  const n = fp.replace(/\\/g, '/')
+  setRecents((prev) => prev.filter((r) => (r.path || '').replace(/\\/g, '/') !== n))
+}
 
 // Cmd/Ctrl+S under auto-save: say twice that it is not needed, then stay quiet.
 const AUTO_SAVE_HINT_KEY = 'horsemd.autosaveHint.v1'
@@ -82,6 +102,8 @@ export function useFileOps({
   editorApis,
   sourceTextareas,
   editorHosts,
+  captureClosedTab,
+  recordClosedTab,
   watchFolders = true
 }) {
   const workspace = useWorkspace({ initialFolderRoots, setSidebarOpen, watchFolders })
@@ -101,15 +123,7 @@ export function useFileOps({
     }
     let lastId = null
     const seen = new Set()
-    const remember = (fp) => {
-      const n = fp.replace(/\\/g, '/')
-      setRecents((prev) =>
-        [
-          { path: fp, name: baseName(fp), dir: dirName(fp), openedAt: Date.now() },
-          ...prev.filter((r) => (r.path || '').replace(/\\/g, '/') !== n)
-        ].slice(0, 8)
-      )
-    }
+    const remember = (fp) => rememberRecentPath(setRecents, fp)
     for (const path of paths) {
       const norm = path.replace(/\\/g, '/')
       if (seen.has(norm)) continue // dedupe within this call
@@ -158,7 +172,7 @@ export function useFileOps({
         // recents list so the dead link disappears, and show a friendly message
         // instead of the raw IPC error.
         const missing = e?.message?.includes('ENOENT')
-        setRecents((prev) => prev.filter((r) => (r.path || '').replace(/\\/g, '/') !== norm))
+        forgetRecentPath(setRecents, path)
         // Startup restore skips missing files quietly; an explicit open (clicking
         // a Recent, File > Open) still tells the user what happened.
         if (!silent) {
@@ -307,6 +321,9 @@ export function useFileOps({
   const closeTab = useCallback(
     (id) => {
       commitAllLive() // flush textarea edits so the unsaved-check below is accurate
+      // 重新打开关闭的标签页 (#197): its view while the editor is still
+      // mounted; recorded only once the close goes through.
+      const closing = captureClosedTab?.(id) || null
       setTabs((prev) => {
         const tab = prev.find((x) => x.id === id)
         if (isTabDirty(tab)) {
@@ -318,6 +335,7 @@ export function useFileOps({
         liveTimersRef.current.delete(id)
         liveContentRef.current.delete(id)
         const idx = prev.findIndex((x) => x.id === id)
+        if (tab && closing) recordClosedTab?.(closing, idx)
         const next = prev.filter((x) => x.id !== id)
         setActiveId((cur) => {
           if (cur !== id) return cur
@@ -327,7 +345,7 @@ export function useFileOps({
         return next
       })
     },
-    [commitAllLive, setTabs, setActiveId, liveTimersRef, liveContentRef, tRef]
+    [commitAllLive, setTabs, setActiveId, liveTimersRef, liveContentRef, tRef, captureClosedTab, recordClosedTab]
   )
 
   // A tab that moved to another window (tab tear-off): drop it here WITHOUT
@@ -458,6 +476,14 @@ export function useFileOps({
   // Close every tab except `keepId` (from the tab right-click menu).
   const closeOthers = useCallback((keepId) => {
     commitAllLive()
+    const closing = new Map()
+    if (captureClosedTab) {
+      for (const t of tabsRef.current) {
+        if (t.id === keepId) continue
+        const entry = captureClosedTab(t.id)
+        if (entry) closing.set(t.id, entry)
+      }
+    }
     setTabs((prev) => {
       const others = prev.filter((t) => t.id !== keepId)
       const firstDirty = others.find(isTabDirty)
@@ -470,11 +496,18 @@ export function useFileOps({
         liveTimersRef.current.delete(t.id)
         liveContentRef.current.delete(t.id)
       }
+      // Recorded right to left, each at its own index (= the index it has
+      // when the tabs right of it are gone): reopening them one by one, the
+      // leftmost first, puts every tab back where it was.
+      for (let i = prev.length - 1; i >= 0; i -= 1) {
+        const entry = closing.get(prev[i].id)
+        if (entry && prev[i].id !== keepId) recordClosedTab?.(entry, i)
+      }
       setActiveId(keepId)
       setSplitId(null)
       return prev.filter((t) => t.id === keepId)
     })
-  }, [commitAllLive, setTabs, setActiveId, setSplitId, liveTimersRef, liveContentRef, tRef])
+  }, [commitAllLive, setTabs, setActiveId, setSplitId, liveTimersRef, liveContentRef, tRef, tabsRef, captureClosedTab, recordClosedTab])
 
   // Put `content` (what is on disk now, at `mtimeMs`) into tab `id`, whose
   // state was `current`: a mounted rich editor takes it in place (the

@@ -23,6 +23,7 @@
 | file.exportPandocMediawiki | cmd.exportPandocMediawiki | file | document |  |  |  |  |  | Electron menu | 是 |
 | file.exportPandocTxt | cmd.exportPandocTxt | file | document |  |  |  |  |  | Electron menu | 是 |
 | tab.close | cmd.closeTab | file | document | Mod+W | ⌘W | Ctrl+W | CmdOrCtrl+W | CmdOrCtrl+W | Electron menu | 是 |
+| tab.reopenClosed | cmd.reopenClosedTab | file | app | Mod+Shift+T | ⌘⇧T | Ctrl+Shift+T | CmdOrCtrl+Shift+T | CmdOrCtrl+Shift+T | Electron menu | 是 |
 | tab.next | cmd.nextTab | view | app | Ctrl+Tab | ⌃Tab | Ctrl+Tab |  |  | Renderer | 是 |
 | tab.previous | cmd.previousTab | view | app | Ctrl+Shift+Tab | ⌃⇧Tab | Ctrl+Shift+Tab |  |  | Renderer | 是 |
 | view.commandPalette | cmd.palette | view | app | Mod+P | ⌘P | Ctrl+P | CmdOrCtrl+P | CmdOrCtrl+P | Electron menu | 是 |
@@ -38,7 +39,7 @@
 | editor.fold.none | cmd.unfoldAllHeadings | view | app |  |  |  |  |  | Renderer | 是 |
 | view.globalSearch | cmd.globalSearch | view | app | Mod+Shift+F | ⌘⇧F | Ctrl+Shift+F | CmdOrCtrl+Shift+F | CmdOrCtrl+Shift+F | Electron menu | 是 |
 | view.toggleSource | cmd.source | view | document | Mod+Slash | ⌘/ | Ctrl+/ | CmdOrCtrl+/ | CmdOrCtrl+/ | Electron menu | 是 |
-| view.cycleTheme | cmd.theme | view | app | Mod+Shift+T | ⌘⇧T | Ctrl+Shift+T | CmdOrCtrl+Shift+T | CmdOrCtrl+Shift+T | Electron menu | 是 |
+| view.cycleTheme | cmd.theme | view | app |  |  |  |  |  | Electron menu | 是 |
 | window.toggleVisibility | cmd.toggleWindow | view | app | Alt+M | ⌥M | Alt+M |  |  | Global (main) | 是 |
 | editor.find | cmd.find | editor | document | Mod+F | ⌘F | Ctrl+F | CmdOrCtrl+F | CmdOrCtrl+F | Electron menu | 是 |
 | editor.replace | cmd.replace | editor | document | Mod+Alt+F | ⌘⌥F | Ctrl+Alt+F |  |  | Renderer | 是 |

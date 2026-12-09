@@ -95,7 +95,7 @@ Review marks annotate a draft while keeping the source readable:
 | Sidebar / Outline | \`Ctrl+Shift+B\` / \`Ctrl+Shift+L\` |
 | Source mode | \`Ctrl+/\` |
 | Headings | \`Ctrl+1\`…\`Ctrl+6\` (\`Ctrl+0\` → text) |
-| Cycle theme | \`Ctrl+Shift+T\` |
+| Reopen closed tab | \`Ctrl+Shift+T\` |
 
 Happy writing! ✨
 `
@@ -186,7 +186,7 @@ $$\\int_{0}^{\\infty} e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}$$
 | 侧边栏 / 大纲 | \`Ctrl+Shift+B\` / \`Ctrl+Shift+L\` |
 | 源码模式 | \`Ctrl+/\` |
 | 标题层级 | \`Ctrl+1\`…\`Ctrl+6\`（\`Ctrl+0\` 转正文） |
-| 切换主题 | \`Ctrl+Shift+T\` |
+| 重新打开关闭的标签页 | \`Ctrl+Shift+T\` |
 
 祝写作愉快！✨
 `

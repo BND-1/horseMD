@@ -517,6 +517,10 @@ const standalone = [
     script: 'scripts/test-rename-f2-ui.mjs'
   },
   {
+    name: 'Reopen closed tab: Mod+Shift+T menu item, old index + view, close others, untitled text, missing files (#197)',
+    script: 'scripts/test-reopen-closed-tab-ui.mjs'
+  },
+  {
     name: 'File tree leaves out image folders (assets, *.assets) without Markdown; 显示隐藏文件 shows them (#194)',
     script: 'scripts/test-tree-image-folders-ui.mjs'
   },

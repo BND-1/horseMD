@@ -2216,6 +2216,28 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   renderer-only capture listeners (reading mode moves focus off the editor);
   the context menu offers fold / fold every H<n> / unfold all, also when
   read-only. Locked by `test:heading-fold-ui`.
+- **Reopen closed tab** (#197; VS Code / Chrome / Obsidian): command
+  `tab.reopenClosed` (`Mod+Shift+T`, File › Reopen Closed Tab after Close
+  Tab, palette, tab menu after 关闭其他 — disabled when there is nothing).
+  It took the key from `view.cycleTheme`, which keeps its command, View
+  menu item and palette entry with NO default shortcut (a stored user
+  binding still works; one still on Mod+Shift+T shows as a conflict).
+  Recorded per window, in memory only, ≤ 20, plain data
+  (`lib/closed-tabs.js`, `hooks/useClosedTabs.js`): every doc tab
+  `closeTab` closes and each tab `closeOthers` removes (right to left, so
+  reopening restores the layout), after the unsaved confirm passed —
+  path / title / index / source mode / caret (raw offset, mapped onto the
+  saved text when dirty) / scrollTop; an untitled tab its text (clean only
+  if never edited, e.g. the welcome document). Not recorded: settings
+  tabs, deleted files, tabs moved to another window, a closing window,
+  untitled tabs without text. Reopen (`App.jsx` `reopenClosedTab` →
+  `receiveTabs` at the old index, clamped): a file from DISK (edits
+  discarded at the close stay discarded), caret / scroll only when the
+  length matches; open here → activated; open in another window →
+  `claimPaths` shows it there; gone → toast `tab.reopenMissing`, next entry.
+  Reading mode does not block it. Traced (kind `tab`, step
+  `reopen-closed-tab`). Locked by `test:reopen-closed-tab-ui`,
+  `test:closed-tabs`, `test:keybindings`, `test:closed-tab-memory-ui`.
 - **Closed tabs release their editor** (2026-10-26, Windows "twice
   Typora's memory"): every closed tab used to stay in memory (15 rounds of
   opening/closing 5 files: 184 → 465 MB, 228 Crepe instances). Anything
