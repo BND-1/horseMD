@@ -133,7 +133,9 @@ async function main() {
     assert.match(changed, /<article id="write" class="doc markdown-body">/)
     assert.match(changed, /<html lang="(?:zh-CN|en)">/, 'no front matter: the interface language, no dir')
     assert.match(changed, /style-src 'unsafe-inline' https:; font-src data: https:/)
-    assert.equal((changed.match(/<style>/g) || []).length, 1, 'no custom CSS yet')
+    // Only <head> counts: a Mermaid SVG in the body carries its own <style>.
+    const headOf = (html) => html.slice(0, html.indexOf('</head>'))
+    assert.equal((headOf(changed).match(/<style>/g) || []).length, 1, 'no custom CSS yet')
     assert.equal(await app.evaluate(PREVIEW_DIRECTION), 'ltr')
     const cssSection = await app.evaluate(`(() => {
       const sections = [...document.querySelectorAll('.hm-html-settings > section')]
@@ -145,7 +147,7 @@ async function main() {
     await typeTextLikeUser(app.send, RTL_CSS)
     await previewHas(RTL_CSS, 'Custom CSS did not reach the preview')
     const styled = await previewSrc()
-    const styles = [...styled.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => match[1])
+    const styles = [...headOf(styled).matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => match[1])
     assert.equal(styles.length, 2, 'built-in style + custom style')
     assert.match(styles[0], /color-scheme:dark/)
     assert.equal(styles[1], RTL_CSS)
