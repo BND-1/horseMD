@@ -50,7 +50,13 @@ const main = [
   'div[alt="entry-title"] { display: flex; justify-content: space-between; align-items: center; }',
   'button { letter-spacing: 7px; }'
 ].join('\n')
-const darkTheme = ':root { --bg-color: #363b40; }\nbody { background: var(--bg-color); }\nh2 { color: rgb(200, 10, 10); }'
+// Sets the page's font on body (newsprint) and draws its own h1 line.
+const darkTheme = [
+  ':root { --bg-color: #363b40; }',
+  "body { background: var(--bg-color); font-family: 'Times New Roman', serif; }",
+  'h2 { color: rgb(200, 10, 10); }',
+  'h1 { border-bottom: 2px solid rgb(1, 2, 3); }'
+].join('\n')
 // 1×1 PNG.
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -111,6 +117,8 @@ try {
       textLine: parseFloat(getComputedStyle(text).lineHeight),
       paragraphMargin: getComputedStyle(ed.querySelector(':scope > p:not(:has(.hm-html-block))')).marginTop,
       writePaddingLeft: parseFloat(getComputedStyle(ed).paddingLeft),
+      h1Line: getComputedStyle(h1).borderBottomWidth,
+      themeFont: document.body.classList.contains('hm-theme-font'),
       defaultBg: document.body.classList.contains('hm-theme-default-bg'),
       pageBg: getComputedStyle(ed.closest('.editor-scroll')).backgroundColor,
       iconFont: [...document.fonts].some((face) => face.family.replace(/["']/g, '') === 'HM Theme Icon' && face.status === 'loaded'),
@@ -128,6 +136,8 @@ try {
   assert.ok(state.labelCenter > 0 && state.labelCenter < state.textLine, `bullet sits on the first text line (${state.labelCenter} of ${state.textLine})`)
   assert.equal(state.paragraphMargin, '0px', 'theme `p { margin: 0 }` beats our paragraph spacing')
   assert.ok(Math.abs(state.writePaddingLeft - 75.59) < 1, `theme #write padding applies (${state.writePaddingLeft})`)
+  assert.equal(state.h1Line, '0px', 'no line under h1 unless the theme draws one (Typora)')
+  assert.equal(state.themeFont, false, 'a theme that sets no page font keeps our document font')
   assert.ok(state.defaultBg && state.pageBg === 'rgb(255, 255, 255)', 'a theme without a background gets Typora\'s white page')
   assert.ok(state.iconFont, 'font URL with ?t= query loads')
   assert.notEqual(state.chromeLetterSpacing, '7px', 'theme element rules stay out of the app chrome')
@@ -135,14 +145,38 @@ try {
 
   await pickTheme(app, 'dark-bg.css')
   await waitFor(() => app.evaluate(`getComputedStyle(${editor}.querySelector('h2')).color === 'rgb(200, 10, 10)'`), 'second theme did not apply')
-  const dark = await app.evaluate(`({ defaultBg: document.body.classList.contains('hm-theme-default-bg'), pageBg: getComputedStyle(document.body).backgroundColor })`)
+  const fonts = `(() => {
+    const ed = ${editor}
+    const font = (node) => getComputedStyle(node).fontFamily
+    return { paragraph: font(ed.querySelector(':scope > p:not(:has(.hm-html-block))')), heading: font(ed.querySelector('h2')), item: font(ed.querySelector('.milkdown-list-item-block li .children p')),
+      h1Line: getComputedStyle(ed.querySelector('h1')).borderBottomWidth + ' ' + getComputedStyle(ed.querySelector('h1')).borderBottomColor,
+      chrome: font([...document.querySelectorAll('.status-btn')].find((node) => node.offsetParent)) }
+  })()`
+  const dark = await app.evaluate(`({ defaultBg: document.body.classList.contains('hm-theme-default-bg'), pageBg: getComputedStyle(document.body).backgroundColor, ...${fonts} })`)
   assert.equal(dark.defaultBg, false, 'a theme with its own body background keeps it')
   assert.equal(dark.pageBg, 'rgb(54, 59, 64)', 'theme body background shows')
+  for (const key of ['paragraph', 'heading', 'item']) assert.match(dark[key], /^"Times New Roman", serif$/, `the theme's page font reaches the document's ${key} (${dark[key]})`)
+  assert.equal(dark.h1Line, '2px rgb(1, 2, 3)', "the theme's own h1 line shows")
+
+  // A document font chosen in Settings still wins over the theme's.
+  const setFont = (value) => app.evaluate(`(() => {
+    const key = 'horsemd.settings.v1'
+    const next = JSON.stringify({ ...JSON.parse(localStorage.getItem(key) || '{}'), fontWrite: ${JSON.stringify(value)}, fontWriteLatin: ${JSON.stringify(value)} })
+    localStorage.setItem(key, next)
+    window.dispatchEvent(new StorageEvent('storage', { key, newValue: next, storageArea: localStorage }))
+  })()`)
+  await setFont('Courier New')
+  await waitFor(() => app.evaluate(`document.querySelector('.app').classList.contains('hm-user-font-write')`), 'chosen font not applied')
+  const chosen = await app.evaluate(fonts)
+  for (const key of ['paragraph', 'heading']) assert.match(chosen[key], /^"Courier New"/, `a chosen document font wins over the theme (${key}: ${chosen[key]})`)
+  await setFont('')
+  await waitFor(() => app.evaluate(`!document.querySelector('.app').classList.contains('hm-user-font-write')`), 'chosen font not cleared')
+  assert.match((await app.evaluate(fonts)).paragraph, /^"Times New Roman"/, 'clearing the chosen font gives the theme font back')
 
   assert.equal(await readFile(file, 'utf8'), doc, 'file on disk unchanged')
   const toasts = await app.evaluate(`[...document.querySelectorAll('.toast, .hm-toast')].map((node) => node.textContent).join(' | ')`)
   assert.ok(!/不一致|mismatch/i.test(toasts), `no source mismatch toast: ${toasts}`)
-  console.log('PASS custom theme Typora base: @import + ?t= font load, bare element rules win, raw <img>, compact HTML blocks, outside bullets, white default page, chrome untouched')
+  console.log('PASS custom theme Typora base: @import + ?t= font load, bare element rules win, raw <img>, compact HTML blocks, outside bullets, white default page, theme page font + h1 line, chosen font wins, chrome untouched')
 } finally {
   await stopBuiltElectron(app)
   await rm(root, { recursive: true, force: true })

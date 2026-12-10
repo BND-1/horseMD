@@ -416,6 +416,20 @@ body.hm-has-custom-theme .milkdown .ProseMirror th,
 body.hm-has-custom-theme .milkdown .ProseMirror td {
   color: inherit;
 }
+/* Typora: a theme that sets the page's font (html / body / :root / #write,
+   `hm-theme-font`) sets the document's font. Our stack on .milkdown and
+   Crepe's on the headings hid it (newsprint's PT Serif showed only in the
+   HTML export). A document font chosen in Settings still wins. */
+body.hm-theme-font .app:not(.hm-user-font-write) .milkdown,
+body.hm-theme-font .app:not(.hm-user-font-write) .milkdown .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+  font-family: inherit;
+}
+/* Typora draws no line under h1; a theme that wants one draws it (#write h1
+   has an ID and wins). */
+body.hm-has-custom-theme .milkdown .ProseMirror h1 {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
 
 /* =====================================================
    Base Styles

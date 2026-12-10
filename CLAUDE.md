@@ -471,7 +471,12 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   (p padding, li margin, quote/code/table fills, html-block margin, code-block
   wrapper) and floats the Crepe list label into the gutter (native outside
   marker); `hm-theme-default-bg` (theme paints no html/body/:root/#write
-  background) = Typora's white page + #333. `<img>` is an allowed inline raw
+  background) = Typora's white page + #333; `hm-theme-font` (the theme sets
+  font-family there) → .milkdown and the headings inherit it, unless a
+  document font is chosen in Settings (`.app.hm-user-font-write`): our stack
+  and Crepe's heading font had hidden every theme's page font (newsprint's
+  PT Serif showed only in the HTML export, 2026-12-10). No line under h1
+  unless the theme draws one (Typora). `<img>` is an allowed inline raw
   HTML tag. Locked by `test:theme-css` + `test:custom-theme-typora-base-ui`.
   The theme list (`main/theme-list.js`, #195: typora-vue-theme dropped in
   whole listed its `vue/fonts.css`, Typora's `*.user.css` showed up too):

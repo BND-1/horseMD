@@ -128,6 +128,8 @@ export function boostUserSelector(selector) {
 const ROOT_SELECTOR_RE = /^(html|body|:root)(?![\w-])/i
 const paintsBackground = (style) =>
   Boolean(style.backgroundColor || style.backgroundImage || style.getPropertyValue('--bg-color'))
+// `font` shorthand fills font-family in CSSOM too.
+const setsFont = (style) => Boolean(style.fontFamily)
 
 // The page itself: html / body / :root / #write as the selector's subject,
 // not a descendant like `#write pre`.
@@ -150,9 +152,10 @@ const paintsPage = (selector) => {
 const scopeRules = (rules, meta, mapSelector, print = false) => {
   for (const rule of rules) {
     if (rule.type === 1 /* STYLE_RULE */) {
-      if (!print && !meta.background && paintsBackground(rule.style) &&
-        splitSelectorList(rule.selectorText).some(paintsPage)) {
-        meta.background = true
+      if (!print && (!meta.background || !meta.font)) {
+        const page = splitSelectorList(rule.selectorText).some(paintsPage)
+        if (page && paintsBackground(rule.style)) meta.background = true
+        if (page && setsFont(rule.style)) meta.font = true
       }
       const scoped = splitSelectorList(rule.selectorText).map(mapSelector).join(', ')
       if (scoped !== rule.selectorText) rule.selectorText = scoped
@@ -164,12 +167,14 @@ const scopeRules = (rules, meta, mapSelector, print = false) => {
   }
 }
 
-// Returns { css, background }: `background` is whether the CSS paints the
-// page itself (html / body / :root / #write); a theme that does not gets
-// Typora's default white page (`hm-theme-default-bg`).
+// Returns { css, background, font }: `background` is whether the CSS paints
+// the page itself (html / body / :root / #write); a theme that does not gets
+// Typora's default white page (`hm-theme-default-bg`). `font`: whether it
+// sets the page's font there — then the document takes it, as in Typora
+// (`hm-theme-font`; our own document font would hide it).
 const rewriteCss = (css, mapSelector) => {
-  if (typeof CSSStyleSheet === 'undefined') return { css, background: true }
-  const meta = { background: false }
+  if (typeof CSSStyleSheet === 'undefined') return { css, background: true, font: false }
+  const meta = { background: false, font: false }
   try {
     // Constructed sheets ignore @import; local theme imports were inlined by
     // the main process, remote ones are kept in front (they must lead).
@@ -177,9 +182,9 @@ const rewriteCss = (css, mapSelector) => {
     const sheet = new CSSStyleSheet()
     sheet.replaceSync(css.replace(/@import\s[^;]+;/gi, ''))
     scopeRules(sheet.cssRules, meta, mapSelector)
-    return { css: [...imports, ...[...sheet.cssRules].map((rule) => rule.cssText)].join('\n'), background: meta.background }
+    return { css: [...imports, ...[...sheet.cssRules].map((rule) => rule.cssText)].join('\n'), background: meta.background, font: meta.font }
   } catch {
-    return { css, background: true }
+    return { css, background: true, font: false }
   }
 }
 
@@ -189,7 +194,7 @@ export const boostUserCss = (css) => rewriteCss(css, boostUserSelector).css
 export function applyCustomTheme(css) {
   if (!css) {
     if (styleEl) styleEl.textContent = ''
-    document.body.classList.remove('hm-has-custom-theme', 'hm-theme-default-bg')
+    document.body.classList.remove('hm-has-custom-theme', 'hm-theme-default-bg', 'hm-theme-font')
     return
   }
   if (!styleEl) {
@@ -203,6 +208,7 @@ export function applyCustomTheme(css) {
   styleEl.textContent = scoped.css
   document.body.classList.add('hm-has-custom-theme')
   document.body.classList.toggle('hm-theme-default-bg', !scoped.background)
+  document.body.classList.toggle('hm-theme-font', Boolean(scoped.font))
   enforceStyleOrder()
 }
 

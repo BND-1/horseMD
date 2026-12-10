@@ -1652,7 +1652,7 @@ export default function App() {
 
   return (
     <I18nProvider lang={lang} setLang={setLang}>
-    <div className={`app${platformClass}${isMobile && sidebarOpen ? ' drawer-open' : ''}${settings.selectionToolbar === false ? ' hm-selection-toolbar-disabled' : ''} hm-toolbar-size-${settings.selectionToolbarSize || 'medium'}${immersive ? ' hm-immersive' : ''}${immersive && !isMobile ? ' hm-immersive-edges' : ''}${immersiveReveal ? ' hm-reveal' : ''}${isSecondary ? ' hm-secondary-window' : ''}${isMobile && mobileBars.scrollHidden && onDocument && !home && !sidebarOpen ? ' hm-bars-hidden' : ''}`} style={appFontStyle}>
+    <div className={`app${platformClass}${isMobile && sidebarOpen ? ' drawer-open' : ''}${settings.selectionToolbar === false ? ' hm-selection-toolbar-disabled' : ''} hm-toolbar-size-${settings.selectionToolbarSize || 'medium'}${immersive ? ' hm-immersive' : ''}${immersive && !isMobile ? ' hm-immersive-edges' : ''}${immersiveReveal ? ' hm-reveal' : ''}${isSecondary ? ' hm-secondary-window' : ''}${fwStack ? ' hm-user-font-write' : ''}${isMobile && mobileBars.scrollHidden && onDocument && !home && !sidebarOpen ? ' hm-bars-hidden' : ''}`} style={appFontStyle}>
       {dropOpenActive && <DropOpenOverlay t={t} />}
       {!isSecondary && <ActivityBar
         home={home}
