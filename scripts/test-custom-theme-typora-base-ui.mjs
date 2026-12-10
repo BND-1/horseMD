@@ -156,7 +156,9 @@ try {
   assert.equal(dark.defaultBg, false, 'a theme with its own body background keeps it')
   assert.equal(dark.pageBg, 'rgb(54, 59, 64)', 'theme body background shows')
   for (const key of ['paragraph', 'heading', 'item']) assert.match(dark[key], /^"Times New Roman", serif$/, `the theme's page font reaches the document's ${key} (${dark[key]})`)
-  assert.equal(dark.h1Line, '2px rgb(1, 2, 3)', "the theme's own h1 line shows")
+  // Windows at a fractional scale draws 2px as 1.92px.
+  const [lineWidth, ...lineColor] = dark.h1Line.split(' ')
+  assert.ok(parseFloat(lineWidth) > 1.5 && lineColor.join(' ') === 'rgb(1, 2, 3)', `the theme's own h1 line shows (${dark.h1Line})`)
 
   // A document font chosen in Settings still wins over the theme's.
   const setFont = (value) => app.evaluate(`(() => {

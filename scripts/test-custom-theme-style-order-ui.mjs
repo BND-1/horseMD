@@ -126,10 +126,12 @@ const main = async () => {
       throw new Error(`equal-specificity tie lost to the later stylesheet: ${JSON.stringify(state)}`)
     }
 
-    await rm(root, { recursive: true, force: true })
     console.log('PASS custom theme style order UI: stylesheets arriving after the custom theme can no longer override it; the observer keeps the owned style at the head tail')
   } finally {
     await stopBuiltElectron(app, { removeProfile: true })
+    // After the app is gone: Windows refuses to delete the profile's lockfile
+    // while it runs (EBUSY).
+    await rm(root, { recursive: true, force: true })
   }
 }
 
