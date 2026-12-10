@@ -36,6 +36,7 @@
     "test:list-partial-copy-ui": "node scripts/test-list-partial-copy-ui.mjs",
     "test:list-marker-copy-ui": "node scripts/test-list-marker-copy-ui.mjs",
     "test:codeblock-custom-language-ui": "node scripts/test-codeblock-custom-language-ui.mjs",
+    "test:codeblock-tab-selection-ui": "node scripts/test-codeblock-tab-selection-ui.mjs",
     "test:pdf-empty-table-rows-ui": "node scripts/test-pdf-empty-table-rows-ui.mjs",
     "test:theme-css": "node scripts/test-theme-css.mjs",
     "test:theme-list": "node scripts/test-theme-list.mjs",

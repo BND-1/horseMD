@@ -653,6 +653,11 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   — the feature pushes `config.extensions` AFTER `indentWithTab`). **No prototype mod,
   no `editorViewOptionsCtx`/nodeView change** (those would clobber component node views).
   Shift-Tab (dedent) untouched; prose Tab unaffected (CM-scoped only).
+  It runs CodeMirror's `insertTab`: a tab at an empty caret, and with
+  something selected the selected lines move right by one indent unit
+  (#199, Windows: Tab replaced a selection with a tab — the selected code was
+  gone — while Shift-Tab moved it left; Typora / CodeMirror 5 and VS Code
+  indent). Locked by `test:codeblock-tab-selection-ui`.
 - **Tab reorder** (`useFileOps.js` `reorderTabs`, #31): HTML5 drag in `Tabs.jsx`
   (draggable + onDragStart/Over/Drop/End). Close-button area cancels drag. Session
   persists tabs in array order (existing logic). Mobile skips draggable.

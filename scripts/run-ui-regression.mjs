@@ -429,6 +429,10 @@ const standalone = [
     script: 'scripts/test-codeblock-custom-language-ui.mjs'
   },
   {
+    name: 'Code-block Tab with a selection indents its lines, keeps the code (#199)',
+    script: 'scripts/test-codeblock-tab-selection-ui.mjs'
+  },
+  {
     name: 'PDF: a table with blank body rows keeps full row height',
     script: 'scripts/test-pdf-empty-table-rows-ui.mjs'
   },
