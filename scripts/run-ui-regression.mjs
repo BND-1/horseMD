@@ -529,6 +529,10 @@ const standalone = [
     script: 'scripts/test-tree-image-folders-ui.mjs'
   },
   {
+    name: 'File tree on a network share follows changes made by another machine (new / deleted / renamed files, quick open, reopen, focus); a local folder keeps its watcher only',
+    script: 'scripts/test-network-tree-ui.mjs'
+  },
+  {
     name: 'Outline default level, one-click expand all, Mod+Alt+[ / ], per-doc folds (#122)',
     script: 'scripts/test-outline-default-level-ui.mjs'
   },

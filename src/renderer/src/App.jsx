@@ -589,6 +589,7 @@ export default function App() {
     files,
     refreshNonce,
     bumpRefresh,
+    patchListedDir,
     reloadTabFromDisk
   } = useFileOps({
     tabs,
@@ -1747,6 +1748,7 @@ export default function App() {
                 onExportPandoc={exportPathWithPandoc}
                 onShowHistory={historySupported() ? openFileHistory : undefined}
                 refreshNonce={refreshNonce}
+                onDirRelisted={patchListedDir}
                 syncSupported={syncWorkspaces.supported}
                 syncFolderPaths={syncWorkspaces.registered.map((entry) => entry.rootPath)}
                 onEnableSyncFolder={enableSyncFolder}

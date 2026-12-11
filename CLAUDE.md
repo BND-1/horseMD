@@ -2434,7 +2434,40 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   (`workspace-watcher.js`) remains for plain-Node tests. Open files are
   watched by polling (`watch:file`), no kqueue. `test:workspace-watcher`
   runs both modes, `test:workspace-watch-host` the restart logic,
-  `test:watch-host-crash-ui` SIGABRTs the real process (packaged too). Also: main-process network calls
+  `test:watch-host-crash-ui` SIGABRTs the real process (packaged too).
+  Files on a network share (`main/network-volume.js`; user report
+  2026-12-10: an agent on the mini edited a document open on the Air through
+  the mini's SMB share, and the Air showed it late): macOS's SMB client
+  answers stat / open / read for a path with the file it looked up before,
+  seconds after the server replaced the file by a rename (how agents and most
+  editors save) — 2–3 s measured, 2–13 s in a day of edits. Reading the
+  folder's first entry makes it look the name up again (0.1–0.2 s; stat or
+  open of the folder does not). On macOS a path on an smbfs / nfs / afpfs /
+  webdav / ftp mount (`/sbin/mount`, cached 30 s) is watched by
+  `watchNetworkFile` (1 s, that look-up before every stat, two equal reads
+  200 ms apart; an error other than ENOENT — a share asleep — keeps the last
+  state), and `fs:readFile` / `fs:writeFile` look it up first (else an
+  auto-save's mtime check could miss the change and save over it). Measured
+  on the Air through the real modules: change seen in 0.4–0.5 s, the old
+  chokidar poll 1.5–2.5 s. Other systems unchanged (not measured). Locked by
+  `test:network-volume`.
+  The file tree there (`useSidebarTree.js`, 2026-12-11): FSEvents on an SMB
+  share reports only this Mac's own changes, so files an agent on the other
+  machine creates / deletes / renames never reached the tree (or quick
+  open). Roots on a share (`fs:networkPaths`, asked at start and on window
+  focus — a share mounted later counts) get their SHOWN folders (open, and
+  every folder above them open) read again every 3 s
+  (`window.__hmNetworkTreePollMs` in tests), on window focus /
+  visibilitychange, and when a loaded folder is opened again; a listing
+  there is fresh (new file listed within 0.1 s). `fs:readDir(dir, {strict:
+  true})` throws instead of answering [] so a share away (laptop asleep)
+  keeps the tree. A changed folder patches the quick-open list
+  (`useWorkspace` `patchListedDir`) — never a whole re-listing: the Air's
+  workspace (/Volumes/vibe_the_wrold) takes 4 min / 9 785 folders to list.
+  Local roots keep the watcher only; Windows / Linux / phones ask nothing
+  (`networkPaths` false / absent). `HORSEMD_TEST_NETWORK_PATHS` (with
+  HORSEMD_TEST_RUN=1) makes folders count as on a share. Locked by
+  `test:network-tree-ui`. Also: main-process network calls
   use Electron's `net.fetch` (Chromium stack), not Node's global `fetch` (its
   c-ares resolver can abort an unsigned app under launchd).
 - **Don't commit `dist/` or `out/`** (gitignored). `build/icon.*` IS tracked.

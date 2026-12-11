@@ -27,6 +27,9 @@ export default function Sidebar({
   // 历史版本… on a file row (undefined where there is no history store).
   onShowHistory,
   refreshNonce,
+  // A folder on a network share was read again and lists other entries
+  // (useWorkspace patchListedDir: the quick-open list follows).
+  onDirRelisted,
   syncSupported = false,
   syncFolderPaths = [],
   onEnableSyncFolder,
@@ -71,7 +74,7 @@ export default function Sidebar({
   const dragPathRef = useRef(null)
   const [dragOver, setDragOver] = useState(null)
   const { childrenMap, expanded, setExpanded, loadDir, toggle, activeRowRef } =
-    useSidebarTree({ folderRoots, activePath, refreshNonce })
+    useSidebarTree({ folderRoots, activePath, refreshNonce, onDirRelisted, active: !collapsed })
   const folderRootsKey = folderRoots.join('\n')
   const defaultRoot = folderRoots[0] || null
   const rootSet = new Set(folderRoots.map(normalizePathKey))

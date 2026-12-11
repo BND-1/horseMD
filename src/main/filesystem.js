@@ -3,17 +3,22 @@ import { constants as fsConstants, existsSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import { conflictCopyName, conflictSuffixFor } from './sync/conflict-name.js'
 import { writeFileAtomic } from './atomic-write.js'
+import { networkVolumes } from './network-volume.js'
 import { historyStore, recordBeforeSave, recordBeforeTrash, recordManualSave } from './history/history-service.js'
 
 export { writeFileAtomic }
 
 const IGNORED_DIRS = new Set(['.git', 'node_modules', '.DS_Store', '.obsidian', '.horsemd', 'out', 'dist'])
 
-export async function readDirectoryTree(dir, { showHidden = false, markdownPattern } = {}) {
+// `strict`: a folder that cannot be read throws instead of reading as empty
+// (the tree re-reading a folder on a share keeps what it shows while the
+// share is away).
+export async function readDirectoryTree(dir, { showHidden = false, markdownPattern, strict = false } = {}) {
   let entries
   try {
     entries = await fs.readdir(dir, { withFileTypes: true })
-  } catch {
+  } catch (error) {
+    if (strict) throw error
     return []
   }
 
@@ -104,10 +109,16 @@ export async function classifyFileSystemPaths(paths, { stat = fs.stat } = {}) {
   return classified
 }
 
-export function registerFileSystemIpc(ipcMain, { shell, markdownPattern }) {
+export function registerFileSystemIpc(ipcMain, { shell, markdownPattern, network = networkVolumes }) {
   let showHidden = false
+  // On a network share, look the file up again first: the share's client may
+  // still answer with the file another machine just replaced
+  // (network-volume.js) — an old text on reload, a missed change before an
+  // auto-save.
+  const refresh = (path) => network.refresh(path).catch(() => false)
 
   ipcMain.handle('fs:readFile', async (_event, path) => {
+    await refresh(path)
     const content = await fs.readFile(path, 'utf8')
     const stat = await fs.stat(path)
     return { content, mtimeMs: stat.mtimeMs }
@@ -118,6 +129,7 @@ export function registerFileSystemIpc(ipcMain, { shell, markdownPattern }) {
     // silently overwriting) when the file has since been changed by another
     // app or removed — an explicit Save is the only path allowed to clobber.
     const expected = options?.expectedMtimeMs
+    await refresh(path)
     if (typeof expected === 'number') {
       let current
       try {
@@ -185,9 +197,18 @@ export function registerFileSystemIpc(ipcMain, { shell, markdownPattern }) {
     return true
   })
 
-  ipcMain.handle('fs:readDir', async (_event, dir) =>
-    readDirectoryTree(dir, { showHidden, markdownPattern })
+  ipcMain.handle('fs:readDir', async (_event, dir, options) =>
+    readDirectoryTree(dir, { showHidden, markdownPattern, strict: options?.strict === true })
   )
+
+  // Which of these folders are on a network share (the tree re-reads those,
+  // useSidebarTree.js).
+  ipcMain.handle('fs:networkPaths', async (_event, paths) => {
+    if (!Array.isArray(paths)) return []
+    return Promise.all(paths.slice(0, 500).map((path) =>
+      Promise.resolve().then(() => network.isNetworkPath(path)).then(Boolean, () => false)
+    ))
+  })
 
   ipcMain.handle('fs:listFiles', async (_event, root) =>
     listMarkdownFiles(root, { showHidden, markdownPattern })

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  dirName,
   isAbsolutePath,
   isRestrictedPath,
   normalizePathKey,
@@ -68,6 +69,32 @@ export function useWorkspace({ initialFolderRoots, setSidebarOpen, watchFolders 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [folderRootsKey])
 
+  // The tree read a folder on a network share again and found other entries
+  // (useSidebarTree.js): that folder's files in the quick-open list are
+  // replaced by what it lists now. Listing the whole workspace again would
+  // take minutes over a share (Air, 2026-12-11: 9 785 folders, 4 min).
+  const patchListedDir = useCallback((dir, nodes) => {
+    const key = normalizePathKey(dir)
+    const root = (folderRootsKey ? folderRootsKey.split('\n') : [])
+      .filter((candidate) => {
+        const rootKey = normalizePathKey(candidate)
+        return key === rootKey || key.startsWith(rootKey + '/')
+      })
+      .sort((a, b) => b.length - a.length)[0]
+    if (!root || !Array.isArray(nodes)) return
+    const listed = nodes.filter((node) => node.type === 'file')
+    const listedPaths = new Set(listed.map((node) => node.path))
+    setFiles((current) => {
+      const inDir = (path) => normalizePathKey(dirName(path)) === key
+      const kept = current.filter((file) => !inDir(file.path) || listedPaths.has(file.path))
+      const have = new Set(kept.map((file) => file.path))
+      const added = listed
+        .filter((node) => !have.has(node.path))
+        .map((node) => ({ name: node.name, path: node.path, rel: node.path.slice(root.length + 1).replace(/\\/g, '/') }))
+      return added.length || kept.length !== current.length ? [...kept, ...added] : current
+    })
+  }, [folderRootsKey])
+
   useEffect(() => {
     const off = window.api.onWatchChanged(() => {
       bumpRefresh()
@@ -83,6 +110,7 @@ export function useWorkspace({ initialFolderRoots, setSidebarOpen, watchFolders 
     removeFolder,
     files,
     refreshNonce,
-    bumpRefresh
+    bumpRefresh,
+    patchListedDir
   }
 }

@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import chokidar from 'chokidar'
 import { createWorkspaceWatcher } from './workspace-watcher.js'
 import { DEFAULT_WATCH_EXTENSIONS, isRestrictedWatchRoot, workspaceWatchOptions } from './workspace-watch-policy.js'
+import { lookUpAgain, networkVolumes, watchNetworkFile } from './network-volume.js'
 
 export { isAbsoluteWatchPath, isRestrictedWatchRoot } from './workspace-watch-policy.js'
 
@@ -11,7 +12,12 @@ export function registerWatcherIpc(ipcMain, {
   markdownExtensions = DEFAULT_WATCH_EXTENSIONS,
   // The app: the watcher process (workspace-watch-host.js). Tests without
   // Electron: a worker thread per folder.
-  folderWatcher = createWorkspaceWatcher
+  folderWatcher = createWorkspaceWatcher,
+  // An open file on a network share is polled by watchNetworkFile (a fresh
+  // look-up before every stat, see network-volume.js); any other by chokidar.
+  isNetworkPath = networkVolumes.isNetworkPath,
+  networkFileWatcher = watchNetworkFile,
+  lookUp = lookUpAgain
 }) {
   const folderWatchers = new Map()
   const fileWatchers = new Map()
@@ -69,9 +75,11 @@ export function registerWatcherIpc(ipcMain, {
     return sender && typeof sender.id === 'number' ? { key: sender.id, sender } : { key: 0, sender: null }
   }
   const closeFileWatcher = (path, entry) => {
+    entry.closed = true
     clearTimeout(entry.timer)
-    fileWatchers.delete(path)
-    return Promise.resolve(entry.watcher.close()).catch(() => {})
+    if (fileWatchers.get(path) === entry) fileWatchers.delete(path)
+    // Its watcher may not exist yet (still asking whether it is on a share).
+    return Promise.resolve(entry.watcher?.close()).catch(() => {})
   }
   const dropOwner = (key) => {
     for (const [path, entry] of [...fileWatchers]) {
@@ -105,19 +113,31 @@ export function registerWatcherIpc(ipcMain, {
       existing.owners.set(key, sender)
       return true
     }
-    const watcher = fileWatcherFactory.watch(path, {
-      ignoreInitial: true,
-      usePolling: true,
-      interval: 1000,
-      binaryInterval: 1200,
-      awaitWriteFinish: { stabilityThreshold: 200, pollInterval: 50 }
-    })
-    const entry = { watcher, timer: null, owners: new Map([[key, sender]]) }
+    // In the map before the first await, so a second call shares it.
+    const entry = { watcher: null, timer: null, closed: false, network: false, owners: new Map([[key, sender]]) }
+    fileWatchers.set(path, entry)
+    try {
+      entry.network = await isNetworkPath(path)
+    } catch {
+      entry.network = false
+    }
+    if (entry.closed) return true
+    const watcher = entry.network
+      ? networkFileWatcher(path)
+      : fileWatcherFactory.watch(path, {
+        ignoreInitial: true,
+        usePolling: true,
+        interval: 1000,
+        binaryInterval: 1200,
+        awaitWriteFinish: { stabilityThreshold: 200, pollInterval: 50 }
+      })
+    entry.watcher = watcher
     const notify = () => {
       clearTimeout(entry.timer)
       entry.timer = setTimeout(async () => {
         let mtimeMs = 0
         try {
+          if (entry.network) await lookUp(path)
           mtimeMs = (await fs.stat(path)).mtimeMs
         } catch {
           /* file may have been removed */
@@ -127,7 +147,6 @@ export function registerWatcherIpc(ipcMain, {
     }
     watcher.on('change', notify).on('add', notify)
     watcher.on('error', (error) => console.error('watch:file error (ignored):', error?.message || error))
-    fileWatchers.set(path, entry)
     return true
   })
 
