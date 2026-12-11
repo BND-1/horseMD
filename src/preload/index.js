@@ -123,6 +123,8 @@ const api = {
   showInFolder: (path) => ipcRenderer.invoke('shell:showInFolder', path),
   // Image context menu (main/image-actions.js): url = the image's displayed URL.
   imageCopyAt: (x, y) => ipcRenderer.invoke('image:copyAt', x, y),
+  // 粘贴 / 粘贴为纯文本 from the context menus: 'paste' | 'pasteAndMatchStyle'.
+  editCommand: (name) => ipcRenderer.invoke('edit:command', name),
   imageFilePath: (url) => ipcRenderer.invoke('image:filePath', url),
   imageReveal: (url) => ipcRenderer.invoke('image:reveal', url),
   imageSaveAs: (url) => ipcRenderer.invoke('image:saveAs', url),

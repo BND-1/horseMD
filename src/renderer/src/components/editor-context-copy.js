@@ -5,16 +5,19 @@ import { EditorView as CodeMirrorView } from '@codemirror/view'
 // document or read virtualized .cm-line DOM as the selected code's contents.
 // The normal copy event retains HorseMD's text/plain + text/html +
 // text/markdown contract (and CodeMirror's own partial-copy handling).
+// 剪切 (#200) is the same with the browser's cut: ProseMirror / CodeMirror
+// write the clipboard as for Cmd/Ctrl+X and delete the selection.
 export function captureEditorContextCopy(view, target, {
   findCodeMirror = element => CodeMirrorView.findFromDOM(element),
-  executeCopy = document => document.execCommand('copy')
+  executeCopy = document => document.execCommand('copy'),
+  executeCut = document => document.execCommand('cut')
 } = {}) {
   if (!view?.dom?.isConnected || view.isDestroyed) return null
   const document = view.dom.ownerDocument
   const snapshot = view.state.doc
   const owned = () => !view.isDestroyed && view.dom.isConnected && view.state.doc === snapshot
-  const perform = () => {
-    try { return executeCopy(document) === true } catch { return false }
+  const perform = (cut = false) => {
+    try { return (cut ? executeCut : executeCopy)(document) === true } catch { return false }
   }
   const codeRoot = target?.closest?.('.cm-editor')
   if (codeRoot && view.dom.contains(codeRoot)) {
@@ -23,16 +26,18 @@ export function captureEditorContextCopy(view, target, {
     const codeSelection = codeView?.state.selection
     if (!codeSelection?.ranges.some(range => !range.empty)) return null
     const codeDocument = codeView.state.doc
+    const run = (cut) => {
+      if (!owned() || !codeRoot.isConnected || codeView.state.doc !== codeDocument) return false
+      try {
+        codeView.dispatch({ selection: codeSelection })
+        codeView.focus()
+        return perform(cut)
+      } catch { return false }
+    }
     return Object.freeze({
       kind: 'code',
-      copy() {
-        if (!owned() || !codeRoot.isConnected || codeView.state.doc !== codeDocument) return false
-        try {
-          codeView.dispatch({ selection: codeSelection })
-          codeView.focus()
-          return perform()
-        } catch { return false }
-      }
+      copy: () => run(false),
+      cut: () => run(true)
     })
   }
 
@@ -64,6 +69,14 @@ export function captureEditorContextCopy(view, target, {
         view.focus()
         if (plainOnly) view.dom.__hmPlainCopy = true
         try { return perform() } finally { delete view.dom.__hmPlainCopy }
+      } catch { return false }
+    },
+    cut() {
+      if (!owned()) return false
+      try {
+        view.dispatch(view.state.tr.setSelection(selection))
+        view.focus()
+        return perform(true)
       } catch { return false }
     }
   })

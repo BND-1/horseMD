@@ -405,6 +405,10 @@ const standalone = [
     script: 'scripts/test-context-copy-ui.mjs'
   },
   {
+    name: 'Context menus (#200): cut / paste / paste as plain text / select all in rich, code and source mode',
+    script: 'scripts/test-context-paste-ui.mjs'
+  },
+  {
     name: 'Find bar open: an edit then a rich→source switch keeps the caret at the edit',
     script: 'scripts/test-find-open-mode-switch-ui.mjs'
   },

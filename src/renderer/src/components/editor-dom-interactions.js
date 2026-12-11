@@ -189,7 +189,9 @@ export function mountEditorInteractionBindings({
       const at = copySelection?.kind === 'code' ? null : readView.posAtCoords({ left: event.clientX, top: event.clientY })
       const headingFold = at ? headingFoldContext(readView.state, at.pos) : null
       setCtxMenu(copySelection || headingFold || image ? {
-        x: event.clientX, y: event.clientY, copySelection, copyOnly: true, headingFold, image
+        x: event.clientX, y: event.clientY, copySelection, copyOnly: true, headingFold, image,
+        // Selected code while editing: 剪切 / 粘贴 too (#200), no block actions.
+        editable: !isReadOnly?.()
       } : null)
       return
     }

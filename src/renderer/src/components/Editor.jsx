@@ -18,7 +18,8 @@ import {
   applySerializerStyleToRemark,
   createSerializerStyleHolder
 } from '../lib/serializer-style.js'
-import { TextSelection } from '@milkdown/prose/state'
+import { AllSelection, TextSelection } from '@milkdown/prose/state'
+import { fitMenuInWindow, fitSubmenuForEvent } from './editor-context-menu-fit.js'
 import { BLOCK_TYPES } from '../blocks.js'
 import { useI18n } from '../i18n.jsx'
 import { copyToClipboard, fireToast } from '../ui.js'
@@ -2413,10 +2414,8 @@ export default function Editor({
           }} ref={(el) => {
             // The image group makes the menu taller than the 360 px the
             // position assumes: keep its bottom inside the window.
-            if (!el) return
-            const r = el.getBoundingClientRect()
-            if (r.bottom > window.innerHeight - 8) el.style.top = Math.max(8, window.innerHeight - 8 - r.height) + 'px'
-          }}>
+            if (el) fitMenuInWindow(el)
+          }} onMouseOver={fitSubmenuForEvent} onFocus={fitSubmenuForEvent}>
             {ctxMenu.image && (
               <>
                 {imageMenuItems(ctxMenu.image).map(([action, short, label, enabled]) => (
@@ -2515,6 +2514,23 @@ export default function Editor({
                 <div className="block-menu-divider" />
               </>
             )}
+            {(!ctxMenu.copyOnly || ctxMenu.editable) && (
+              <button
+                className="block-menu-item"
+                data-context-cut
+                disabled={!ctxMenu.copySelection}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  const cut = ctxMenu.copySelection?.cut() === true
+                  setCtxMenu(null)
+                  if (!cut) fireToast(t('editor.cutFailed'))
+                }}
+              >
+                <span className="block-menu-short" aria-hidden="true">✂</span>
+                <span className="block-menu-name">{t('editor.cut')}</span>
+                <span className="block-menu-sc">{window.api?.platform === 'darwin' ? '⌘X' : 'Ctrl+X'}</span>
+              </button>
+            )}
             <button
               className="block-menu-item"
               data-context-copy
@@ -2544,6 +2560,56 @@ export default function Editor({
               <span className="block-menu-short" aria-hidden="true">T</span>
               <span className="block-menu-name">{t('editor.copyPlain')}</span>
             </button>
+            {(!ctxMenu.copyOnly || ctxMenu.editable) && typeof window.api?.editCommand === 'function' && (
+              <>
+                {/* The window runs Chromium's own paste (main/edit-commands.js): the
+                    same event as Cmd/Ctrl+V, at the caret the right-click left. */}
+                <button
+                  className="block-menu-item"
+                  data-context-paste
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setCtxMenu(null)
+                    window.api.editCommand('paste')
+                  }}
+                >
+                  <span className="block-menu-short" aria-hidden="true">⎘</span>
+                  <span className="block-menu-name">{t('editor.paste')}</span>
+                  <span className="block-menu-sc">{window.api?.platform === 'darwin' ? '⌘V' : 'Ctrl+V'}</span>
+                </button>
+                <button
+                  className="block-menu-item"
+                  data-context-paste-plain
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setCtxMenu(null)
+                    window.api.editCommand('pasteAndMatchStyle')
+                  }}
+                >
+                  <span className="block-menu-short" aria-hidden="true">T</span>
+                  <span className="block-menu-name">{t('editor.pastePlain')}</span>
+                  <span className="block-menu-sc">{window.api?.platform === 'darwin' ? '⇧⌘V' : 'Ctrl+Shift+V'}</span>
+                </button>
+              </>
+            )}
+            {!ctxMenu.copyOnly && (
+              <button
+                className="block-menu-item"
+                data-context-select-all
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setCtxMenu(null)
+                  const view = viewRef.current
+                  if (!view || view.isDestroyed) return
+                  view.dispatch(view.state.tr.setSelection(new AllSelection(view.state.doc)))
+                  view.focus()
+                }}
+              >
+                <span className="block-menu-short" aria-hidden="true">▣</span>
+                <span className="block-menu-name">{t('editor.selectAll')}</span>
+                <span className="block-menu-sc">{window.api?.platform === 'darwin' ? '⌘A' : 'Ctrl+A'}</span>
+              </button>
+            )}
             {ctxMenu.headingFold && (ctxMenu.headingFold.foldable || ctxMenu.headingFold.anyFolded) && (
               <>
                 <div className="block-menu-divider" />

@@ -13,10 +13,11 @@
 // main bundle evaluates. The editor mounts inside Suspense — until the chunk
 // arrives a static pane skeleton shows, then the existing loading skeleton and
 // chunked-load flow take over exactly as before.
-import { Suspense, lazy, useRef } from 'react'
+import { Suspense, lazy, useCallback, useRef, useState } from 'react'
 import { Icon } from '../icons.jsx'
 import { isPlainTextDoc, shouldUseRichContentVisibility } from '../../paths.js'
 import { attachSourceCaret } from '../editor-source-caret.js'
+import TextContextMenu from '../TextContextMenu.jsx'
 import { copySourceSelection, pasteSourceWithImages } from '../editor-pasted-images.js'
 import { updateTextareaSourceFromDom } from '../../source-text-fidelity.js'
 
@@ -89,6 +90,9 @@ export default function EditorArea({
   // Set survives reloads (keyed by tab.id) so an external-edit reload that
   // remounts the editor does not re-apply a stale offset onto new content.
   const restoredDocPosRef = useRef(new Set())
+  // The source / plain-text editor's right-click menu (#200).
+  const [textMenu, setTextMenu] = useState(null)
+  const closeTextMenu = useCallback(() => setTextMenu(null), [])
   return (
     <div
       ref={editorAreaRef}
@@ -247,6 +251,20 @@ export default function EditorArea({
               onScroll={(e) => {
                 const selectedAt = e.currentTarget.__horsemdSourceSelectionAt || 0
                 if (performance.now() - selectedAt > 250) e.currentTarget.__horsemdSourceViewportMoved = true
+              }}
+              onContextMenu={(e) => {
+                // Phones keep the system's own selection menu.
+                const platform = window.api?.platform
+                if (platform === 'ios' || platform === 'android') return
+                e.preventDefault()
+                const textarea = e.currentTarget
+                setTextMenu({
+                  x: e.clientX,
+                  y: e.clientY,
+                  textarea,
+                  hasSelection: textarea.selectionStart !== textarea.selectionEnd,
+                  editable: !textarea.readOnly
+                })
               }}
               onCopy={(e) => { if (!plainText) copySourceSelection(e, tab.path) }}
               onCut={(e) => { if (!readOnly && !plainText) copySourceSelection(e, tab.path, true) }}
@@ -421,6 +439,8 @@ export default function EditorArea({
           <Icon name="close" size={14} />
         </button>
       )}
+
+      <TextContextMenu menu={textMenu} onClose={closeTextMenu} t={t} />
     </div>
   )
 }

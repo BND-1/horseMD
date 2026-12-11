@@ -30,6 +30,7 @@
     "test:issue-139-dom": "node scripts/test-issue-139-clipboard-dom.mjs",
     "test:context-copy": "node scripts/test-editor-context-copy.mjs",
     "test:context-copy-ui": "node scripts/test-context-copy-ui.mjs",
+    "test:context-paste-ui": "node scripts/test-context-paste-ui.mjs",
     "test:issue-151-cell-copy-ui": "node scripts/test-issue-151-cell-copy-ui.mjs",
     "test:find-open-mode-switch-ui": "node scripts/test-find-open-mode-switch-ui.mjs",
     "test:table-paste-ui": "node scripts/test-table-paste-ui.mjs",

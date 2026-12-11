@@ -18,6 +18,7 @@ const SYSTEM_EDITING_KEYS = new Set([
   'Mod+A',
   'Mod+C',
   'Mod+V',
+  'Mod+Shift+V',
   'Mod+X',
   'Mod+Z',
   'Mod+Shift+Z'

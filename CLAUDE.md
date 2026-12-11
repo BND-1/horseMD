@@ -1101,6 +1101,34 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   text puts a blank line between top-level blocks (`spaceTopLevelBlocks`:
   innerText only spaced <p>, so a list glued to a following table). Locked by
   `test:context-copy-ui`.
+- **Cut / paste in the context menus (#200, Typora / Obsidian)**: the
+  editor menu reads 剪切 · 复制 · 复制纯文本 · 粘贴 · 粘贴为纯文本 · 全选
+  (editable only: read-only menus keep the copy items; selected code gets
+  剪切 / 粘贴 too — ctxMenu `editable`). 剪切 is `captureEditorContextCopy`
+  `cut()` (the browser's cut on the captured selection, like copy). A page
+  cannot read the clipboard for a paste (`execCommand('paste')` is refused),
+  so 粘贴 / 粘贴为纯文本 ask main to run Chromium's own command on the
+  sender (`main/edit-commands.js`, IPC `edit:command`: only `paste` /
+  `pasteAndMatchStyle`, app windows only): a trusted paste event, the same
+  path as Cmd/Ctrl+V, at the caret the right-click left. Paste-as-plain
+  gives the page text/plain only (md-paste still reads Markdown-looking
+  text as Markdown). Edit menu: Paste as Plain Text, Shift+Mod+V (role
+  `pasteAndMatchStyle`; `Mod+Shift+V` is reserved for user bindings). The
+  source / plain-text textarea had no menu at all (Electron draws none):
+  `TextContextMenu.jsx` (EditorArea) — 剪切 · 复制 · 粘贴 · 全选, same
+  look, cut / copy by `execCommand` on the focused textarea (its onCut /
+  onCopy still run), paste via `edit:command` (onPaste too), Esc / outside
+  click close; phones keep the system menu. On macOS a menu role goes to the
+  window in front, so a hidden test window cannot click the menu item; the
+  test checks its role / label / shortcut and runs the command itself.
+  The taller menu showed two old placement faults (`editor-context-menu-fit.js`):
+  the menu's pull-up measured the open animation's scaled box (5 % short:
+  an image's menu ended ~30 px below the window), and a submenu opened from a
+  row near the window's bottom ran past it (列表 / 块 items unreachable) —
+  heights are layout sizes now, and a submenu moves up just enough on
+  mouseover / focus. A window shorter than the menu (image menu ≈ 530–610 px,
+  minimum window 480 px) still cuts it.
+  Locked by `test:context-paste-ui`, `test:context-copy`.
 - **Table add / resize (#181, 2026-11-23)**: inner cells draw column lines
   (`border-right`, Typora / Obsidian / Notion; they had been removed).
   `editor-table-insert-buttons.js` inserts where the pointer is

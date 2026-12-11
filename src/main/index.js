@@ -19,6 +19,7 @@ import { createWatchHost } from './workspace-watch-host.js'
 import { watchHostModulePath } from './workspace-watcher.js'
 import { registerGlobalSearchIpc } from './globalsearch.js'
 import { registerImageActionIpc } from './image-actions.js'
+import { registerEditCommandIpc } from './edit-commands.js'
 import { defaultMenuAcceleratorFor, menuAcceleratorFor, normalizeMenuKeybindingPayload } from './menu-keybindings.js'
 import { loadThemeCss, resolveThemeFile } from './theme-css.js'
 import { userCommandEnv, userCommandPath } from './shell-path.js'
@@ -777,6 +778,7 @@ registerGlobalSearchIpc(ipcMain, { markdownPattern: MD_RE })
 
 // The editor's image context menu (copy / path / reveal / save as).
 registerImageActionIpc(ipcMain, { isTrustedSender: isAppSender, getMainWindow: () => mainWindow })
+registerEditCommandIpc(ipcMain, { isTrustedSender: isAppSender })
 
 const syncService = new SyncService({
     getUserDataPath: () => app.getPath('userData'),
@@ -1498,6 +1500,9 @@ function buildMenu() {
         { role: 'cut' },
         { role: 'copy' },
         { role: 'paste' },
+        // Paste as Plain Text (#200): the text only, no formatting. Shift+Mod+V
+        // as in Typora / Obsidian (the role's default on macOS is ⌥⇧⌘V).
+        { role: 'pasteAndMatchStyle', label: 'Paste as Plain Text', accelerator: 'Shift+CmdOrCtrl+V' },
         { role: 'selectAll' },
         { type: 'separator' },
         { label: 'Find', accelerator: menuAccelerator('editor.find'), click: menuCmd('find') }
