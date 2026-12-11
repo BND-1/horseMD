@@ -329,6 +329,44 @@ a { color: inherit; text-decoration: none; }
   .card kbd { grid-column: 2; justify-self: start; }
 }
 
+/* 安卓内测招募 — 步骤沿用规格表的行，右侧小框是这一步的链接 */
+.section-lead {
+  margin: 20px 0 0;
+  max-width: 640px;
+  font-size: 14.5px;
+  line-height: 1.9;
+  color: var(--muted);
+}
+.section-lead + .section-lead { margin-top: 6px; }
+/* 标题在窄屏按半句换行，不从词中间断开 */
+.title-part { display: inline-block; }
+.card-link {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--fg);
+  border: 1px solid var(--rule-strong);
+  padding: 3px 10px;
+  white-space: nowrap;
+  transition: color .3s, border-color .3s;
+}
+.card-link:hover { color: var(--red); border-color: var(--red); }
+.beta-note {
+  margin: 22px 0 0;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.beta-note a {
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color .3s;
+}
+.beta-note a:hover { color: var(--red); }
+@media (max-width: 720px) {
+  .card .card-link { grid-column: 2; justify-self: start; }
+}
+
 /* ───────────────────────────────────────────────────────────
    主题 — 平铺图 + 方形色票
    ─────────────────────────────────────────────────────────── */
