@@ -480,6 +480,7 @@
     "test:sync-move": "node scripts/test-sync-move.mjs",
     "test:sync-electron-request": "node scripts/test-sync-electron-request.mjs",
     "test:sync-auto": "node scripts/test-sync-auto.mjs",
+    "test:sync-manifest-read": "node scripts/test-sync-manifest-read.mjs",
     "test:sync-safety": "node scripts/test-sync-safety.mjs",
     "test:atomic-save": "node scripts/test-atomic-save.mjs",
     "test:history-store": "node scripts/test-history-store.mjs",

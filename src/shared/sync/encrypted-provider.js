@@ -62,9 +62,9 @@ export class EncryptedProvider {
 
   testConnection() { return this.inner.testConnection() }
 
-  async get(path) {
-    const remote = await this.inner.get(await this.objectPath(path))
-    if (!remote) return null
+  async get(path, options = {}) {
+    const remote = await this.inner.get(await this.objectPath(path), options)
+    if (!remote || remote.notModified) return remote
     return { ...remote, bytes: this.out(await this.cipher.decrypt(remote.bytes)) }
   }
 

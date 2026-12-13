@@ -545,6 +545,14 @@ const standalone = [
     script: 'scripts/test-sync-request.mjs'
   },
   {
+    name: 'Cloud sync: the manifest is read once per run, not downloaded while unchanged, no change hidden (Apache, MinIO, odd servers)',
+    script: 'scripts/test-sync-manifest-read.mjs'
+  },
+  {
+    name: 'Automatic sync: a check with nothing to do shows and downloads nothing, transfers show 同步中, brakes, errors, setting persists',
+    script: 'scripts/test-auto-sync-ui.mjs'
+  },
+  {
     name: 'Image host: upload command runs with the login-shell PATH (Finder launch, #160)',
     script: 'scripts/test-image-host-path-ui.mjs'
   },

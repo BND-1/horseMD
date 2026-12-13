@@ -15,6 +15,7 @@ import { base64ToBytes, bytesToBase64 } from './bytes.js'
 import { RequestPacer } from './request-pacer.js'
 import { createSyncRequest } from './sync-request.js'
 import { createFetchFromHttp } from './http.js'
+import { ManifestCache } from './manifest-cache.js'
 
 // UI tests shorten the throttling waits (minutes in production) to seconds.
 const testPacerOptions = (env) => {
@@ -105,8 +106,12 @@ export class SyncService {
       createAccountClient: (server) => createAccountClient({ request, server }),
       officialServer: platform.env?.HORSEMD_SYNC_SERVER || OFFICIAL_SERVER
     })
+    this.manifests = new ManifestCache()
     this.running = new Set()
     this.runningPaths = new Map()
+    // Automatic runs that have not found anything to do yet: nothing is shown
+    // for them (useSyncWorkspaces.js activeRoot).
+    this.checking = new Set()
     // rootPath (lower-cased) -> SyncControl of the running sync.
     this.controls = new Map()
   }
@@ -147,6 +152,7 @@ export class SyncService {
   }
 
   async updateConnection(connectionId, config) {
+    this.manifests.clear()
     return this.connections.update(connectionId, config)
   }
 
@@ -339,33 +345,38 @@ export class SyncService {
     const entry = (await readWorkspaceRegistry(this.platform))
       .find((workspace) => workspace.rootPath.toLowerCase() === rootPath.replace(/[\\/]+$/, '').toLowerCase())
     if (!entry?.connectionId) throw new Error('请先为这个文件夹选择云端连接。')
-    const prefixes = [compactRemotePrefix(entry.workspaceId), legacyRemotePrefix(entry.workspaceId)]
-    let provider = null
-    const compactProvider = await this.connections.createProvider(entry.connectionId, { prefix: prefixes[0] })
+    const [compact, legacy] = [compactRemotePrefix(entry.workspaceId), legacyRemotePrefix(entry.workspaceId)]
+    const open = async (prefix) => {
+      const opened = await this.connections.createProvider(entry.connectionId, { prefix })
+      if (onProgress && opened.pacer) opened.pacer.onThrottle = (event) => onProgress({ throttle: event })
+      // Throttling waits end at once on stop and hold while paused.
+      if (control && opened.pacer) opened.pacer.sleep = (ms) => control.sleep(ms)
+      return opened
+    }
+    const readManifest = (from, prefix) => this.manifests.read([entry.connectionId, prefix, from.encrypted === true].join('\n'), from, manifestPath)
+    const compactProvider = await open(compact)
+    let provider = compactProvider
+    let manifest = null
     // Encrypted (here, or by another device under this id): never written
     // in plain text, never with a key the cloud does not hold.
     const remoteKey = await readKeyFile(compactProvider, this.platform.bytes)
     if (entry.encrypted || remoteKey) {
       provider = await this.encryptedProviderFor(entry, compactProvider, remoteKey)
+      manifest = await readManifest(provider, compact)
     } else {
-      for (const prefix of prefixes) {
-        const candidate = prefix === prefixes[0] ? compactProvider : await this.connections.createProvider(entry.connectionId, { prefix })
-        if (await candidate.get(manifestPath)) {
-          provider = candidate
-          break
-        }
+      manifest = await readManifest(compactProvider, compact)
+      if (!manifest) {
+        const legacyProvider = await open(legacy)
+        manifest = await readManifest(legacyProvider, legacy)
+        if (manifest) provider = legacyProvider
       }
-      provider ||= compactProvider
     }
-    const pacer = (provider.inner || provider).pacer
-    if (onProgress && pacer) pacer.onThrottle = (event) => onProgress({ throttle: event })
-    // Throttling waits end at once on stop and hold while paused.
-    if (control && pacer) pacer.sleep = (ms) => control.sleep(ms)
     return new SyncEngine({
       platform: this.platform,
       rootPath: entry.rootPath,
       workspaceId: entry.workspaceId,
       provider,
+      manifestRead: { remote: manifest },
       deviceName: this.platform.deviceName(),
       onProgress,
       control,
@@ -393,12 +404,17 @@ export class SyncService {
     if (this.running.has(key)) throw new Error('这个文件夹正在同步。')
     this.running.add(key)
     this.runningPaths.set(key, rootPath)
+    if (automatic) this.checking.add(key)
+    const report = onProgress && ((event) => {
+      if (event.total > 0 || event.throttle?.locked) this.checking.delete(key)
+      onProgress(event)
+    })
     const control = new SyncControl({ onChange: (state) => onProgress?.({ control: state }) })
     this.controls.set(key, control)
     try {
       for (let attempt = 1; ; attempt += 1) {
         try {
-          return await (await this.engineFor(rootPath, onProgress, control, { busyPaths })).execute(null, strategy, { automatic })
+          return await (await this.engineFor(rootPath, report, control, { busyPaths })).execute(null, strategy, { automatic })
         } catch (error) {
           // Like a brake: nothing ran, Settings asks for the password.
           if (error instanceof SyncLockedError) return { needsConfirmation: true, reason: error.reason, message: error.message, summary: emptySummary() }
@@ -408,14 +424,19 @@ export class SyncService {
       }
     } finally {
       this.running.delete(key)
+      this.checking.delete(key)
       this.runningPaths.delete(key)
       this.controls.delete(key)
     }
   }
 
-  // Folders with a sync in progress (a reopened window asks, #161).
+  // Folders with a sync in progress (a reopened window asks, #161);
+  // `checking`: those of them that are only an automatic check so far.
   status() {
-    return { running: [...this.runningPaths.values()] }
+    return {
+      running: [...this.runningPaths.values()],
+      checking: [...this.runningPaths].filter(([key]) => this.checking.has(key)).map(([, rootPath]) => rootPath)
+    }
   }
 
   // Pause / resume / stop the running sync of a folder (false when none runs).

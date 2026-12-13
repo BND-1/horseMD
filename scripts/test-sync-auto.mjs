@@ -129,7 +129,41 @@ try {
   const reset = await auto(a)
   assert.equal(reset.needsConfirmation, true)
   assert.equal(reset.reason, 'remote-reset')
-  console.log('PASS sync auto: uploads / downloads / deletions run, idle writes nothing, edits in different places merge, the same lines → conflict copy, mass deletion brakes (moves do not), emptied cloud waits')
+  // The user's own sync in one window while another window's automatic check of
+// the same folder runs: it starts right after the check (nothing on screen says
+// a check is running), an automatic one or a second manual one is refused.
+{
+  const handlers = new Map()
+  const events = []
+  const calls = []
+  const { registerSyncServiceIpc } = await import('../src/main/sync-service.js')
+  const service = { run: (rootPath, strategy, _report, { automatic }) => new Promise((resolve) => calls.push({ automatic, finish: () => resolve({ automatic }) })) }
+  registerSyncServiceIpc({ handle: (channel, handler) => handlers.set(channel, handler) }, {
+    syncService: service, isTrustedSender: () => true, broadcast: (_channel, payload) => events.push(payload)
+  })
+  const run = (options) => handlers.get('sync:run')({ sender: {} }, '/x/笔记', 'merge', options)
+  const turn = () => new Promise((resolve) => setTimeout(resolve, 5))
+  const checking = run({ automatic: true })
+  await turn()
+  assert.deepEqual(events, [{ rootPath: '/x/笔记', started: true, automatic: true }])
+  await assert.rejects(run({ automatic: true }), /正在同步/)
+  const manual = run({})
+  const second = run({})
+  second.catch(() => {})
+  await turn()
+  assert.equal(calls.length, 1, 'waits for the check')
+  calls[0].finish()
+  assert.deepEqual(await checking, { automatic: true })
+  await turn()
+  assert.equal(calls.length, 2)
+  await assert.rejects(second, /正在同步/)
+  await assert.rejects(run({ automatic: true }), /正在同步/)
+  calls[1].finish()
+  assert.deepEqual(await manual, { automatic: false })
+  assert.deepEqual(events.map((event) => (event.done ? 'done' : event.automatic ? 'check' : 'sync')), ['check', 'done', 'sync', 'done'])
+}
+
+console.log('PASS sync auto: uploads / downloads / deletions run, idle writes nothing, edits in different places merge, the same lines → conflict copy, mass deletion brakes (moves do not), emptied cloud waits')
 } finally {
   await fs.rm(root, { recursive: true, force: true })
 }

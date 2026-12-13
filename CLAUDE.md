@@ -1615,8 +1615,31 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   (`autoSaveDelay || 3`). Status bar `SyncStatusItem` (同步中 / 需要确认 /
   同步出错 / 已关闭 / 已同步 HH:MM; click → Settings › 云同步). The scan
   reuses hashes of files whose size + mtime did not change
-  (`local-files.js` cache). Locked by `test:sync-auto` +
-  `test:auto-sync-ui` (`__hmAutoSyncTick`, `__hmAutoSyncSaved(path)`).
+  (`local-files.js` cache).
+  An automatic run is first a CHECK and shows nothing (user report
+  2026-12-13: 同步中… came up every few minutes and on every return to the
+  window, with nothing to sync). `busyRoot` = any run (gates a second start,
+  `isBusy`); `activeRoot` (`useSyncWorkspaces`) = worth showing: started by
+  the user, or an automatic one with `total > 0` / a throttle wait — the
+  status bar, the 云空间 title and Settings (spinner, disabled buttons) use
+  only that. `started` events carry `automatic`, `sync:status` has `checking`
+  (a window opened meanwhile). Since the buttons stay usable during a check,
+  the user's own sync waits for it instead of「正在同步」(renderer `run` and
+  main's `runs`, across windows); a second manual start is still refused.
+  Manifest reads (`shared/sync/manifest-cache.js`): a run read it twice
+  (`engineFor` looking for the workspace's cloud path, then the engine); the
+  first read is handed to the engine (`manifestRead`, first plan only), and
+  it is a conditional GET (If-None-Match, kept in memory per connection +
+  prefix): 304 = nothing downloaded. An idle check = the key-file probe + a
+  304. A 304 must never hide a change: only bytes a GET returned are kept;
+  not when the object was written < 2 s before the answer (Date -
+  Last-Modified; an ETag of second + size can repeat) or the service sends no
+  dates; a full read once an hour; 404 stays "cleared"; a service that
+  refuses the condition (403 …) is read again without it. Not yet measured on
+  real 数据胶囊 / 七牛 (falls back to a full read there if unsupported).
+  Locked by `test:sync-auto` + `test:auto-sync-ui` (`__hmAutoSyncTick`,
+  `__hmAutoSyncSaved(path)`), `test:sync-manifest-read` (Apache, MinIO,
+  plain + encrypted, odd servers).
 - **Sync services (2026-11-03)**: 云同步 › 云端连接 starts from a service
   gallery (`SyncConnections.jsx`, catalog `lib/sync-providers.js`): 坚果云,
   数据胶囊, 七牛云, Cloudflare R2, Nextcloud + 其他 WebDAV / 其他 S3 (the full

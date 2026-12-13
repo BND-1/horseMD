@@ -3,7 +3,11 @@
 // (globalThis.__hmAutoSyncTick) or what a save triggers
 // (globalThis.__hmAutoSyncSaved(path)) is run directly instead of waiting:
 // - on by default (5 min fallback); the status bar shows the cloud item;
-// - nothing changed → "已是最新", no write request reaches the cloud;
+// - nothing changed → "已是最新", no write request reaches the cloud, the
+//   manifest is asked for once and not downloaded again, and NOTHING shows
+//   同步中 while it checks (status bar, the folder's spinner, its buttons);
+// - a real transfer shows 同步中; 双向同步 clicked during a check starts right
+//   after it (no "正在同步" error);
 // - edited + new files → uploaded, "上传 2"; a save → its folder syncs;
 // - a local deletion runs automatically ("删除 1");
 // - a mass deletion pauses: cloud untouched, an attention box under the
@@ -28,14 +32,18 @@ const notes = join(root, 'notes')
 const profileDir = join(root, 'profile')
 
 let fail = false
+let delay = 0 // ms before every answer, so a check lasts long enough to be seen
 let writes = 0
+let manifestReads = [] // status of every GET of the manifest
+const modified = new Map()
 const store = new Map()
 const etags = new Map()
 let etagCounter = 0
 const server = http.createServer((req, res) => {
   const chunks = []
   req.on('data', (chunk) => chunks.push(chunk))
-  req.on('end', () => {
+  req.on('end', async () => {
+    if (delay) await sleep(delay)
     const url = new URL(req.url, 'http://x')
     const key = decodeURIComponent(url.pathname)
     if (fail) { res.writeHead(500, { 'content-type': 'application/xml' }); return res.end('<Error><Code>InternalError</Code></Error>') }
@@ -54,6 +62,7 @@ const server = http.createServer((req, res) => {
       if (req.headers['if-match'] && req.headers['if-match'] !== `"${etags.get(key)}"`) { res.writeHead(412); return res.end() }
       store.set(key, Buffer.concat(chunks))
       etags.set(key, String(++etagCounter))
+      modified.set(key, new Date().toUTCString())
       res.writeHead(200, { etag: `"${etags.get(key)}"` })
       return res.end()
     }
@@ -63,7 +72,10 @@ const server = http.createServer((req, res) => {
         return res.end('<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>')
       }
       if (!store.has(key)) { res.writeHead(404, { 'content-type': 'application/xml' }); return res.end('<Error><Code>NoSuchKey</Code></Error>') }
-      res.writeHead(200, { etag: `"${etags.get(key)}"`, 'content-type': 'application/octet-stream' })
+      const same = req.headers['if-none-match'] === `"${etags.get(key)}"`
+      if (key.endsWith('/manifest.json')) manifestReads.push(same ? 304 : 200)
+      if (same) { res.writeHead(304, { etag: `"${etags.get(key)}"` }); return res.end() }
+      res.writeHead(200, { etag: `"${etags.get(key)}"`, 'content-type': 'application/octet-stream', ...(modified.has(key) ? { 'last-modified': modified.get(key) } : {}) })
       return res.end(store.get(key))
     }
     if (req.method === 'DELETE') { writes += 1; store.delete(key) }
@@ -103,6 +115,24 @@ const ui = () => app.evaluate(`({
   tick: typeof globalThis.__hmAutoSyncTick === 'function'
 })`)
 const tick = () => app.evaluate('globalThis.__hmAutoSyncTick()')
+// Everything that says "a sync is running", seen at any moment from now on.
+const watchBusy = () => app.evaluate(`(() => {
+  globalThis.__busyWatch?.observer.disconnect()
+  const seen = new Set()
+  const look = () => {
+    const status = document.querySelector('.hm-sync-status')
+    if (status?.classList.contains('busy')) seen.add('status: ' + status.textContent.trim())
+    if (document.querySelector('.sidebar-cloud-status.busy')) seen.add('cloud title')
+    if (document.querySelector('.sync-state-icon.syncing')) seen.add('spinner')
+    if (document.querySelector('.sync-progress-line')) seen.add('progress line')
+    if (document.querySelector('.sync-icon-actions button:disabled')) seen.add('buttons disabled')
+  }
+  const observer = new MutationObserver(look)
+  observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
+  look()
+  globalThis.__busyWatch = { observer, seen }
+})()`)
+const busySeen = () => app.evaluate(`[...globalThis.__busyWatch.seen].sort()`)
 // HM_AUTO_SYNC_SHOT=<dir>: PNGs of the settings block and the status bar.
 const shot = async (name) => {
   if (!process.env.HM_AUTO_SYNC_SHOT) return
@@ -173,18 +203,54 @@ try {
   await app.evaluate(`[...document.querySelectorAll('h2, h3, .settings-heading-row')].find((n) => /自动同步/.test(n.textContent))?.scrollIntoView({ block: 'center' })`)
   await shot('auto-sync-settings')
 
-  // 1. Nothing changed.
+  // 1. Nothing changed. Slow answers: the check takes about half a second.
+  await sleep(2200)
   const before = writes
+  manifestReads = []
+  delay = 250
+  await watchBusy()
   await tick()
   const idle = await waitFor((s) => /已是最新|up to date/.test(s.line), 'no idle line')
   assert.equal(writes, before, 'an idle automatic sync writes nothing')
   assert.equal(idle.warn, false)
+  await tick()
+  // Two checks, or three: the app's own check 10 s after the start can fall in
+  // here (a busy machine). One read each (a run used to read it twice).
+  assert.ok(manifestReads.length >= 2 && manifestReads.length <= 3, `one manifest read per check: ${manifestReads}`)
+  assert.ok(manifestReads.filter((status) => status === 200).length <= 1 && manifestReads.at(-1) === 304, `downloaded only when changed: ${manifestReads}`)
+  await sleep(200)
+  assert.deepEqual(await busySeen(), [], 'a check that finds nothing shows nothing')
+
+  // 1b. 双向同步 while a check runs. The click plans first (about 2 × delay);
+  // the check is started near the end of that, so the sync is asked for in
+  // the middle of it: shown as syncing, run after it, no "正在同步" error.
+  for (const offset of [300, 400, 500]) {
+    await watchBusy()
+    await app.evaluate(`[...document.querySelectorAll('.sync-icon-actions button')].find((b) => /双向同步|Two-way sync/.test(b.title || b.getAttribute('aria-label') || '')).click()`)
+    await sleep(offset)
+    await tick()
+    let after = null
+    for (let i = 0; i < 100; i += 1) {
+      after = await app.evaluate(`({ error: document.querySelector('.sync-error')?.textContent || '', notice: document.querySelector('.sync-notice')?.textContent || '', busy: !!document.querySelector('.sync-state-icon.syncing'), seen: [...globalThis.__busyWatch.seen] })`)
+      if (after.error || (!after.busy && after.seen.includes('spinner'))) break
+      await sleep(100)
+    }
+    assert.equal(after.error, '', `a sync asked for during a check (${offset} ms)`)
+    assert.ok(after.seen.includes('spinner') && after.seen.some((item) => /^status: .*(同步中|Syncing)/.test(item)), `the user's own sync is shown: ${after.seen}`)
+    assert.match(after.notice, /同步完成|Sync complete/)
+  }
+  delay = 0
 
   // 2. Edited + new files are uploaded; a save syncs its folder.
   await writeFile(join(notes, 'note-0.md'), '# 0 edited\n')
   await writeFile(join(notes, 'new.md'), '# new\n')
+  delay = 100
+  await watchBusy()
   await tick()
   await waitFor((s) => /上传 2|uploaded 2/.test(s.line), 'edits were not uploaded')
+  delay = 0
+  const uploadSeen = await busySeen()
+  assert.ok(uploadSeen.includes('spinner') && uploadSeen.some((item) => /^status: .*(同步中|Syncing)/.test(item)), `a transfer is shown: ${uploadSeen}`)
   assert.equal(String(store.get([...store.keys()].find((key) => key.endsWith('/note-0.md')))), '# 0 edited\n')
   assert.ok(cloudNotes().includes('new.md'))
   await writeFile(join(notes, 'note-0.md'), '# 0 saved\n')
@@ -276,6 +342,9 @@ try {
       if (state.includes('encrypted_key')) break
       await sleep(500)
     }
+    // Being terminated, the app writes nothing on the way out: give the
+    // changed setting its flush (settings.js, 400 ms; slower in a hidden window).
+    await sleep(3000)
   }
   await stopBuiltElectron(app, { removeProfile: false })
   app = await launch(false)
@@ -289,7 +358,7 @@ try {
   assert.match(off.status, /自动同步已关闭|Auto sync off/)
   const toast = (await ui()).toasts.join(' | ')
   assert.ok(!/不一致|mismatch/i.test(toast), `unexpected toast: ${toast}`)
-  console.log('PASS auto sync UI: on by default, idle writes nothing, edits / saves / deletions sync, mass deletion pauses (one toast), one toast per error streak, status bar, setting persists')
+  console.log('PASS auto sync UI: on by default, idle writes / downloads / shows nothing, 双向同步 during a check, edits / saves / deletions sync, mass deletion pauses (one toast), one toast per error streak, status bar, setting persists')
 } finally {
   if (app) await stopBuiltElectron(app)
   server.close()

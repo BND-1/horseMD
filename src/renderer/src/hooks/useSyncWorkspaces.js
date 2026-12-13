@@ -19,6 +19,10 @@ export function useSyncWorkspaces({ folderRoots, addFolder, getDirtyPaths = null
   const [officialEnabled, setOfficialEnabled] = useState(false)
   const [loading, setLoading] = useState(supported)
   const [busyRoot, setBusyRootState] = useState(null)
+  // The folder of a running automatic sync. Until it has something to do it is
+  // a check (every few minutes, whenever the window comes back) and nothing is
+  // shown for it: `activeRoot` below is what the UI calls syncing.
+  const [checkingRoot, setCheckingRoot] = useState(null)
   // Mirrors busyRoot synchronously (isBusy): automatic sync checks it right
   // after awaiting a run, before React has re-rendered.
   const busyRootRef = useRef(null)
@@ -34,7 +38,8 @@ export function useSyncWorkspaces({ folderRoots, addFolder, getDirtyPaths = null
   // a second start is refused here, and only the call that started a sync
   // clears its busy state — a refused call used to clear it while the first
   // sync kept running, so the page showed "done" and invited another click.
-  const runningRef = useRef(new Set())
+  // key → { automatic, finished }
+  const runningRef = useRef(new Map())
   const keyOf = (rootPath) => String(rootPath || '').replace(/[\\/]+$/, '').toLowerCase()
 
   // A window opened while a sync runs (macOS keeps the app alive with no
@@ -43,7 +48,9 @@ export function useSyncWorkspaces({ folderRoots, addFolder, getDirtyPaths = null
     let cancelled = false
     window.api.syncStatus?.().then((status) => {
       const rootPath = status?.running?.[0]
-      if (!cancelled && rootPath && !runningRef.current.size) setBusyRoot(rootPath)
+      if (cancelled || !rootPath || runningRef.current.size) return
+      setCheckingRoot(status.checking?.includes(rootPath) ? rootPath : null)
+      setBusyRoot(rootPath)
     }).catch(() => {})
     return () => { cancelled = true }
   }, [])
@@ -54,7 +61,10 @@ export function useSyncWorkspaces({ folderRoots, addFolder, getDirtyPaths = null
     // window started (the settings window, the main window's automatic sync)
     // is busy here too, so this window does not start the same folder.
     if (event.started) {
-      if (!runningRef.current.has(keyOf(event.rootPath))) setBusyRoot(event.rootPath)
+      if (!runningRef.current.has(keyOf(event.rootPath))) {
+        setCheckingRoot(event.automatic ? event.rootPath : null)
+        setBusyRoot(event.rootPath)
+      }
       return
     }
     if (event.done) {
@@ -229,8 +239,17 @@ export function useSyncWorkspaces({ folderRoots, addFolder, getDirtyPaths = null
   // mass deletion → { needsConfirmation, reason } with nothing run.
   const run = useCallback(async (rootPath, strategy = 'merge', options = undefined) => {
     const key = keyOf(rootPath)
+    const automatic = options?.automatic === true
+    // The user's own sync during an automatic check: shown as running now,
+    // started as soon as the check is over (main does the same across windows).
+    while (!automatic && runningRef.current.get(key)?.automatic) {
+      setCheckingRoot(null)
+      await runningRef.current.get(key).finished
+    }
     if (runningRef.current.has(key)) throw new Error('这个文件夹正在同步，请等它完成，或先点「停止」。')
-    runningRef.current.add(key)
+    let finish
+    runningRef.current.set(key, { automatic, finished: new Promise((resolve) => { finish = resolve }) })
+    setCheckingRoot(automatic ? rootPath : null)
     setBusyRoot(rootPath)
     try {
       const dirtyPaths = getDirtyPaths?.() || []
@@ -239,8 +258,14 @@ export function useSyncWorkspaces({ folderRoots, addFolder, getDirtyPaths = null
       runningRef.current.delete(key)
       setBusyRoot((current) => (keyOf(current) === key ? null : current))
       setProgress((current) => (keyOf(current?.rootPath) === key ? null : current))
+      finish()
     }
   }, [getDirtyPaths])
+
+  // The folder whose sync is worth showing: one the user started, or an
+  // automatic one that transfers, deletes or waits for the cloud.
+  const doing = progress?.total > 0 || progress?.waiting || progress?.paused || progress?.stopping
+  const activeRoot = busyRoot && (doing || keyOf(checkingRoot) !== keyOf(busyRoot)) ? busyRoot : null
 
   // 'pause' | 'resume' | 'stop' for the running sync of `rootPath`.
   const controlSync = useCallback(async (rootPath, action) => window.api.syncControl?.(rootPath, action), [])
@@ -256,6 +281,7 @@ export function useSyncWorkspaces({ folderRoots, addFolder, getDirtyPaths = null
     registered,
     connections,
     busyRoot,
+    activeRoot,
     isBusy,
     progress,
     controlSync,

@@ -4,6 +4,7 @@ import { Sha256 } from '@aws-crypto/sha256-js'
 import { XMLParser } from 'fast-xml-parser'
 import { RequestPacer, throttleHint } from './request-pacer.js'
 import { webBytes } from './bytes.js'
+import { isSettled, refusesCondition } from './manifest-cache.js'
 
 // Shared by desktop and phones. `request` is fetch-like ((url, init) →
 // Response); `bytes` is the platform's byte codec (bytes.js; the desktop
@@ -130,11 +131,19 @@ export class S3Provider {
     return { ok: true }
   }
 
-  async get(path) {
-    const response = await this.signedRequest('GET', path)
+  // `ifNoneMatch`: a revision already held → { notModified } when the object
+  // still is that one. `settled`: see manifest-cache.js.
+  async get(path, { ifNoneMatch = null } = {}) {
+    const response = await this.signedRequest('GET', path, ifNoneMatch ? { headers: { 'if-none-match': `"${ifNoneMatch}"` } } : {})
     if (response.status === 404) return null
+    if (ifNoneMatch && response.status === 304) return { notModified: true, revision: ifNoneMatch }
+    if (ifNoneMatch && refusesCondition(response.status)) return this.get(path)
     if (!response.ok) throw new Error(`S3 下载失败（HTTP ${response.status}${await failureCode(response)}）。`)
-    return { bytes: this.bytes.fromArrayBuffer(await response.arrayBuffer()), revision: response.headers.get('etag')?.replace(/^"|"$/g, '') || null }
+    return {
+      bytes: this.bytes.fromArrayBuffer(await response.arrayBuffer()),
+      revision: response.headers.get('etag')?.replace(/^"|"$/g, '') || null,
+      settled: isSettled(response.headers)
+    }
   }
 
   async put(path, bytes, { revision = null, createOnly = false, contentType = 'application/octet-stream', quick = false } = {}) {

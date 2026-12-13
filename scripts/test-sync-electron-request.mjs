@@ -5,7 +5,9 @@
 // (src/main/sync/electron-request.js). Runs in a bare Electron main process
 // against a raw local HTTP server that sends exactly that header, plus:
 // empty-body PUT keeps Content-Length: 0, 204, PROPFIND, abort before the
-// headers and in the middle of the body, a connection dropped mid-body, and no HTTP-cache reuse.
+// headers and in the middle of the body, a connection dropped mid-body, no
+// HTTP-cache reuse, and a 304 that reaches the caller as a 304 (the manifest
+// check, manifest-cache.js).
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -44,6 +46,7 @@ const server = net.createServer((socket) => {
     } else if (path === '/put') send('200 OK', ['ETag: "p1"'], '')
     else if (path === '/empty') send('204 No Content', [])
     else if (path === '/propfind') send('207 Multi-Status', ['Content-Type: application/xml'], '<multistatus/>')
+    else if (path === '/same') headers['if-none-match'] === '"m1"' ? send('304 Not Modified', ['ETag: "m1"']) : send('200 OK', ['Cache-Control: max-age=3600', 'ETag: "m1"', 'Last-Modified: Sun, 13 Dec 2026 10:00:00 GMT'], 'manifest')
     else if (path === '/cached') send('200 OK', ['Cache-Control: max-age=3600', 'ETag: "c1"'], `hit ${seen.filter((s) => s.path === '/cached').length}`)
     else if (path === '/hang') { /* never answers */ }
     // (A Content-Type, as S3 always sends: without one Chromium sniffs and
@@ -91,6 +94,10 @@ app.whenReady().then(async () => {
     const c1 = await (await request(base + '/cached')).text()
     const c2 = await (await request(base + '/cached')).text()
     out.cached = [c1, c2]
+    const same = await request(base + '/same')
+    const unchanged = await request(base + '/same', { headers: { 'if-none-match': '"m1"' } })
+    const changed = await request(base + '/same', { headers: { 'if-none-match': '"m0"' } })
+    out.same = [same.status, same.headers.get('last-modified'), await same.text(), unchanged.status, await unchanged.text(), changed.status, await changed.text()]
     const controller = new AbortController()
     setTimeout(() => controller.abort(), 300)
     out.abortHeaders = await request(base + '/hang', { signal: controller.signal }).then(() => 'resolved', (e) => e.name)
@@ -140,6 +147,7 @@ try {
   assert.deepEqual(out.propfind, { status: 207, body: '<multistatus/>' })
   assert.equal(seen.find((s) => s.method === 'PROPFIND').headers.depth, '1')
   assert.deepEqual(out.cached, ['hit 1', 'hit 2'], 'never served from the HTTP cache')
+  assert.deepEqual(out.same, [200, 'Sun, 13 Dec 2026 10:00:00 GMT', 'manifest', 304, '', 200, 'manifest'], 'a 304 reaches the caller')
   assert.equal(seen.find((s) => s.path.startsWith('/qiniu/')).headers['x-amz-date'], '20261026T000000Z')
   assert.equal(out.abortHeaders, 'AbortError')
   assert.equal(out.abortBody, 'AbortError')
@@ -147,7 +155,7 @@ try {
   assert.equal(out.syncTimeout, 'SyncRequestTimeoutError')
   // net.fetch's own uncaught error may show up here; ours must not.
   assert.ok(out.uncaught.every((m) => /ByteString/.test(m)), `unexpected uncaught errors: ${out.uncaught.join(' | ')}`)
-  console.log('PASS sync Electron request: 七牛 non-ASCII header, empty PUT, 204, PROPFIND, abort, no cache')
+  console.log('PASS sync Electron request: 七牛 non-ASCII header, empty PUT, 204, PROPFIND, abort, no cache, 304')
 } finally {
   server.close()
   await rm(root, { recursive: true, force: true })

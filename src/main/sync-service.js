@@ -99,13 +99,20 @@ export function registerSyncServiceIpc(ipcMain, { syncService, isTrustedSender, 
   })
   // Folders with a run under way here: a second start is refused BEFORE
   // anything is broadcast (its "done" would clear the busy state the first
-  // run set in the other windows).
-  const runs = new Set()
+  // run set in the other windows). An automatic run is mostly a check that
+  // shows nothing (useSyncWorkspaces.js activeRoot): the user's own sync asked
+  // for meanwhile starts right after it instead of being refused.
+  const runs = new Map() // runKey → { automatic, finished }
   ipcMain.handle('sync:run', async (event, rootPath, strategy, options) => {
     trusted(event)
     const runKey = String(rootPath || '').toLowerCase()
+    // automatic sync (hooks/useAutoSync.js) — merge only; `safeOnly` is the
+    // old name of the option.
+    const automatic = options?.automatic === true || options?.safeOnly === true
+    while (!automatic && runs.get(runKey)?.automatic) await runs.get(runKey).finished
     if (runs.has(runKey)) throw new Error('这个文件夹正在同步。')
-    runs.add(runKey)
+    let finish
+    runs.set(runKey, { automatic, finished: new Promise((resolve) => { finish = resolve }) })
     // Progress (and long throttling waits) go to every app window, so a run
     // started in one (the settings window) shows as running in the others.
     // Without a broadcast: the window that started it; on macOS the window
@@ -121,10 +128,7 @@ export function registerSyncServiceIpc(ipcMain, { syncService, isTrustedSender, 
       } catch { /* window gone */ }
     }
     try {
-      report({ started: true })
-      // automatic sync (hooks/useAutoSync.js) — merge only; `safeOnly` is
-      // the old name of the option.
-      const automatic = options?.automatic === true || options?.safeOnly === true
+      report({ started: true, automatic })
       const passed = Array.isArray(options?.dirtyPaths) ? options.dirtyPaths.filter((path) => typeof path === 'string') : []
       let others = []
       try { others = collectDirtyPaths ? await collectDirtyPaths() : [] } catch { others = [] }
@@ -133,6 +137,9 @@ export function registerSyncServiceIpc(ipcMain, { syncService, isTrustedSender, 
     } finally {
       report({ done: true })
       runs.delete(runKey)
+      // After this run's answer has gone to its window: the next run's
+      // "started" must not be taken for this one's.
+      setImmediate(finish)
     }
   })
   ipcMain.handle('sync:status', async (event) => {

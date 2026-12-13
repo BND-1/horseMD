@@ -86,7 +86,7 @@ export default function SettingsView({
             folderRoots={folderRoots}
             registered={syncWorkspaces?.registered}
             connections={syncWorkspaces?.connections}
-            busyRoot={syncWorkspaces?.busyRoot}
+            busyRoot={syncWorkspaces?.activeRoot}
             progress={syncWorkspaces?.progress}
             onControlSync={syncWorkspaces?.controlSync}
             loading={syncWorkspaces?.loading}

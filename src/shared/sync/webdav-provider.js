@@ -1,6 +1,7 @@
 import { XMLParser } from 'fast-xml-parser'
 import { RequestPacer, throttleHint } from './request-pacer.js'
 import { webBytes } from './bytes.js'
+import { isSettled, refusesCondition } from './manifest-cache.js'
 
 // Shared by desktop and phones; see s3-provider.js for `request`, `bytes`
 // and `uuid`.
@@ -156,13 +157,18 @@ export class WebDavProvider {
     return parsePropfind(await response.text())
   }
 
-  async get(path) {
-    const response = await this.requestPath(path, { method: 'GET' })
+  // `ifNoneMatch`: a revision already held → { notModified } when the file
+  // still is that one. `settled`: see manifest-cache.js.
+  async get(path, { ifNoneMatch = null } = {}) {
+    const response = await this.requestPath(path, { method: 'GET', ...(ifNoneMatch ? { headers: { 'if-none-match': `"${ifNoneMatch}"` } } : {}) })
     if (response.status === 404) return null
+    if (ifNoneMatch && response.status === 304) return { notModified: true, revision: ifNoneMatch }
+    if (ifNoneMatch && refusesCondition(response.status)) return this.get(path)
     if (!response.ok) throw new Error(`WebDAV 下载失败（HTTP ${response.status}${throttleHint(response.status)}）。`)
     return {
       bytes: this.bytes.fromArrayBuffer(await response.arrayBuffer()),
-      revision: normalizeEtag(response.headers.get('etag'))
+      revision: normalizeEtag(response.headers.get('etag')),
+      settled: isSettled(response.headers)
     }
   }
 

@@ -31,8 +31,9 @@ function normalizeManifest(input, workspaceId) {
   }
 }
 
-export async function readRemoteManifest(provider, workspaceId, bytes) {
-  const remote = await provider.get(manifestPath)
+// `known`: { remote } = what provider.get() just answered for the manifest.
+export async function readRemoteManifest(provider, workspaceId, bytes, known = null) {
+  const remote = known ? known.remote : await provider.get(manifestPath)
   if (!remote) return { manifest: normalizeManifest(null, workspaceId), revision: null, exists: false }
   let parsed
   try {
@@ -251,7 +252,7 @@ export class SyncEngine {
   // `platform`: §6 of docs/mobile-cloud-sync-architecture.md. `history`:
   // optional local version history ({ keep(absPath, bytes, reason) }); phones
   // have none, so deleted / replaced local files go to .horsemd/trash.
-  constructor({ platform, provider, rootPath, workspaceId, deviceName = 'this device', onProgress = null, control = null, busyPaths = [], history = null }) {
+  constructor({ platform, provider, rootPath, workspaceId, deviceName = 'this device', onProgress = null, control = null, busyPaths = [], history = null, manifestRead = null }) {
     this.platform = platform
     this.provider = provider
     this.rootPath = rootPath
@@ -263,6 +264,8 @@ export class SyncEngine {
     // Optional local version history (main/history/history-service.js
     // syncHistory): files this run replaces or deletes are kept there.
     this.history = history
+    // { remote }: the manifest just read (see readRemoteManifest); null = read it.
+    this.manifestRead = manifestRead
     // Relative paths of files open with unsaved edits in the editor: this run
     // never downloads over, deletes or conflict-replaces them (the save that
     // follows would overwrite the other device's version). Lower-cased:
@@ -378,13 +381,17 @@ export class SyncEngine {
   async preview(strategy = 'merge') {
     if (!['merge', 'push', 'pull'].includes(strategy)) throw new Error('同步方向无效。')
     const platform = this.platform
+    // The manifest the service read to find the workspace, for the first plan
+    // only (it used to be downloaded twice in every run).
+    const known = this.manifestRead
+    this.manifestRead = null
     // One listing of the folder for both scans.
     const scanned = platform.fs.scan(this.rootPath)
     const [localFiles, localDirs, state, remote] = await Promise.all([
       scanned.then((entries) => scanLocalWorkspace(platform, this.rootPath, { entries, cache: platform.hashCache || null })),
       scanned.then((entries) => scanLocalEmptyDirs(platform, this.rootPath, { entries })),
       readSyncState(platform.store, this.workspaceId),
-      readRemoteManifest(this.provider, this.workspaceId, platform.bytes)
+      readRemoteManifest(this.provider, this.workspaceId, platform.bytes, known)
     ])
     if (strategy === 'merge' && isRemoteReset(remote, state)) {
       return {
