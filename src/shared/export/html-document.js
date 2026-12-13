@@ -1,9 +1,12 @@
 import { HTML_CURRENT_THEME, normalizeHtmlDir, normalizeHtmlLang, normalizeHtmlOptions } from '../html-options.js'
 import { frontmatterDocumentLanguage, withoutFrontmatter } from './frontmatter.js'
+import { buildSideToc, SIDE_TOC_CSS, SIDE_TOC_PAGE_CSS, SIDE_TOC_SCRIPT, SIDE_TOC_SCRIPT_HASH } from './html-side-toc.js'
 
 // No script can run; images and — for custom CSS (#198): `@import` of a web
 // stylesheet, web fonts — may come from the web.
 export const HTML_EXPORT_CSP = "default-src 'none'; img-src data: https: http:; style-src 'unsafe-inline' https:; font-src data: https:; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'"
+// With the contents in the sidebar: our one script (html-side-toc.js), by hash.
+export const HTML_EXPORT_SIDE_TOC_CSP = `${HTML_EXPORT_CSP}; script-src '${SIDE_TOC_SCRIPT_HASH}'`
 
 const THEMES = Object.freeze({
   clean: { bg: '#ffffff', page: '#ffffff', text: '#25282d', muted: '#6d737c', line: '#dfe2e6', soft: '#f4f5f6', accent: '#3f6f59', code: '#f2f3f4' },
@@ -36,24 +39,48 @@ const normalizeHeadings = (headings, depth) => (Array.isArray(headings) ? headin
   }))
   .filter((heading) => heading.text && heading.level <= depth)
 
-export function buildHtmlToc(headings, options = {}) {
-  const page = normalizeHtmlOptions(options)
-  if (!page.includeToc) return ''
-  const items = normalizeHeadings(headings, page.tocDepth)
-  if (!items.length) return ''
+// The headings as a tree; [] when the contents are off or there is none.
+const tocTree = (headings, page) => {
+  if (!page.includeToc) return []
   const root = { level: 0, children: [] }
   const stack = [root]
-  for (const heading of items) {
+  for (const heading of normalizeHeadings(headings, page.tocDepth)) {
     while (stack.length > 1 && stack.at(-1).level >= heading.level) stack.pop()
     const node = { ...heading, children: [] }
     stack.at(-1).children.push(node)
     stack.push(node)
   }
-  const render = (nodes) => `<ol>${nodes.map((node) => (
+  return root.children
+}
+
+// The contents before the document (目录位置 › 正文前面).
+export function buildHtmlToc(headings, options = {}) {
+  const page = normalizeHtmlOptions(options)
+  const nodes = tocTree(headings, page)
+  if (!nodes.length) return ''
+  const render = (list) => `<ol>${list.map((node) => (
     `<li><a href="#${escapeHtml(node.id)}">${escapeHtml(node.text)}</a>${node.children.length ? render(node.children) : ''}</li>`
   )).join('')}</ol>`
-  return `<nav class="hm-html-toc"><h2>${escapeHtml(page.tocTitle)}</h2>${render(root.children)}</nav>`
+  return `<nav class="hm-html-toc"><h2>${escapeHtml(page.tocTitle)}</h2>${render(nodes)}</nav>`
 }
+
+// Where the contents go: in a sidebar (#205, `side`) or before the document
+// (`top`); both '' without contents.
+const placeToc = (headings, page) => {
+  if (page.tocPosition === 'top') return { top: buildHtmlToc(headings, page), side: '' }
+  const nodes = tocTree(headings, page)
+  return { top: '', side: nodes.length ? buildSideToc(nodes, page.tocTitle, escapeHtml) : '' }
+}
+
+// `<head>` up to the styles, and the sidebar's script at the end of <body>.
+const documentHead = ({ payload, page, title, side }) => {
+  // Pandoc's `lang` / `dir` metadata wins; else the interface language.
+  const meta = frontmatterDocumentLanguage(payload.frontmatter)
+  const lang = normalizeHtmlLang(meta.lang) || page.lang
+  const dir = normalizeHtmlDir(meta.dir)
+  return `<!doctype html><html lang="${escapeHtml(lang)}"${dir ? ` dir="${dir}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${side ? HTML_EXPORT_SIDE_TOC_CSP : HTML_EXPORT_CSP}"><title>${escapeHtml(title)}</title>`
+}
+const sideTocScript = (side) => side ? `<script>${SIDE_TOC_SCRIPT}</script>` : ''
 
 // `themeCss`: the editor's custom theme for the 'current' style, loaded by
 // the main process (never sent by the renderer). Without it — a phone, a
@@ -74,7 +101,7 @@ export function buildHtmlDocument(source, options = {}, { themeCss } = {}) {
   const cover = page.includeDocumentTitle && title
     ? `<header class="hm-html-cover"><h1>${escapeHtml(title)}</h1></header>`
     : ''
-  const toc = buildHtmlToc(payload.headings, page)
+  const toc = placeToc(payload.headings, page)
   const css = `
     :root{color-scheme:${page.theme === 'night' ? 'dark' : 'light'};--bg:${theme.bg};--page:${theme.page};--text:${theme.text};--muted:${theme.muted};--line:${theme.line};--soft:${theme.soft};--accent:${theme.accent};--code:${theme.code};--content-width:${maxWidth};--font-size:${page.fontSizePx}px;--line-height:${page.lineHeight}}
     *{box-sizing:border-box}html{scroll-behavior:smooth;background:var(--bg)}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC","PingFang SC",sans-serif;font-size:var(--font-size);line-height:var(--line-height);letter-spacing:0}
@@ -88,19 +115,18 @@ export function buildHtmlDocument(source, options = {}, { themeCss } = {}) {
     table{border-collapse:collapse;width:max-content;max-width:100%;margin:1.25em 0;background:var(--page)}th,td{border:1px solid var(--line);padding:.42em .68em;text-align:left;vertical-align:top}th{background:var(--soft);font-weight:650}td p,th p{margin:0}td p:empty::after,th p:empty::after{content:"\\200B"}
     img,svg{display:block;max-width:100%;height:auto;margin:1.4em auto}figure{margin:1.5em 0;overflow:auto;text-align:center}figure[data-hm-pdf-align="left"]{text-align:left}figure[data-hm-pdf-align="right"]{text-align:right}figure[data-hm-pdf-align="left"]>img{margin-left:0}figure[data-hm-pdf-align="right"]>img{margin-right:0}figcaption{margin-top:-.6em;color:var(--muted);font-size:.9em;line-height:1.5}.hm-code-line{display:block;min-height:1.55em;white-space:pre-wrap}.hm-code-line-num{display:inline-block;width:2.6em;margin-right:1em;padding-right:.9em;border-right:1px solid var(--line);color:var(--muted);text-align:right;font-size:.86em;vertical-align:top;user-select:none;-webkit-user-select:none}.hm-code-line-text{white-space:pre-wrap}math[display="block"]{display:block;display:block math;text-align:center;max-width:100%;overflow-x:auto;overflow-y:hidden;margin:1.4em auto;padding:.2em 0}
     .hm-frontmatter-export{margin:0 0 2em;padding:.7em 1em;border:1px solid var(--line);border-radius:6px;background:var(--soft);font-size:.88em;line-height:1.55}.hm-frontmatter-export dl{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:1.2em;row-gap:.3em;margin:0}.hm-frontmatter-export dt{color:var(--muted);font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-size:.92em}.hm-frontmatter-export dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}.hm-frontmatter-export pre{margin:0;padding:0;border:0;background:transparent;white-space:pre-wrap}
-    .hm-html-toc{margin:0 0 3rem;padding:1.25rem 1.4rem;border:1px solid var(--line);background:var(--soft)}.hm-html-toc h2{margin:0 0 .8rem;padding:0;border:0;font-size:1.15em}.hm-html-toc ol{list-style:none;margin:.25em 0;padding-left:0}.hm-html-toc ol ol{padding-left:1.2em}.hm-html-toc li{margin:.25em 0}.hm-html-toc a{color:var(--text);text-decoration:none}.hm-html-toc a:hover{color:var(--accent);text-decoration:underline}
+    .hm-html-toc{margin:0 0 2.5rem;padding:1rem 1.25rem;border:1px solid var(--line);background:var(--soft);font-size:.92em;line-height:1.5}.hm-html-toc h2{margin:0 0 .5rem;padding:0;border:0;font-size:1.1em}.hm-html-toc ol{list-style:none;margin:0;padding-left:0}.hm-html-toc ol ol{padding-left:1.2em}.hm-html-toc li{margin:.15em 0}.hm-html-toc a{color:var(--text);text-decoration:none}.hm-html-toc a:hover{color:var(--accent);text-decoration:underline}
     @media(max-width:720px){.hm-html-shell{width:100%;max-width:none;margin:0;min-height:100vh;padding:24px 20px;box-shadow:none}.hm-html-cover h1{font-size:2em}}
     @media print{html,body{background:#fff}.hm-html-shell{width:auto;max-width:none;margin:0;padding:0;box-shadow:none}}
   `
   // The user's CSS comes after ours, so it wins at equal specificity.
   const customStyle = page.customCss ? `<style>${escapeStyleText(page.customCss)}</style>` : ''
-  // Pandoc's `lang` / `dir` metadata wins; else the interface language.
-  const meta = frontmatterDocumentLanguage(payload.frontmatter)
-  const lang = normalizeHtmlLang(meta.lang) || page.lang
-  const dir = normalizeHtmlDir(meta.dir)
   // `#write` / `.markdown-body` are Typora's hooks: its snippets
   // (`#write { direction: rtl; }`) work unchanged.
-  return `<!doctype html><html lang="${escapeHtml(lang)}"${dir ? ` dir="${dir}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${HTML_EXPORT_CSP}"><title>${escapeHtml(title)}</title><style>${css}</style>${customStyle}</head><body><main class="hm-html-shell">${cover}${toc}<article id="write" class="doc markdown-body">${page.includeFrontmatter ? payload.html || '' : withoutFrontmatter(payload.html)}</article></main></body></html>`
+  const main = `<main class="hm-html-shell">${cover}${toc.top}<article id="write" class="doc markdown-body">${page.includeFrontmatter ? payload.html || '' : withoutFrontmatter(payload.html)}</article></main>`
+  const head = documentHead({ payload, page, title, side: toc.side })
+  if (!toc.side) return `${head}<style>${css}</style>${customStyle}</head><body>${main}</body></html>`
+  return `${head}<style>${css}${SIDE_TOC_CSS}${SIDE_TOC_PAGE_CSS}</style>${customStyle}</head><body class="typora-export-show-outline"><div class="typora-export-content">${toc.side}${main}</div>${sideTocScript(toc.side)}</body></html>`
 }
 
 // ---------------------------------------------------------------------------
@@ -179,11 +205,8 @@ function buildThemedHtmlDocument(payload, page, themeCss) {
   const cover = page.includeDocumentTitle && title
     ? `<header class="hm-html-cover"><h1>${escapeHtml(title)}</h1></header>`
     : ''
-  const toc = buildHtmlToc(payload.headings, page)
+  const toc = placeToc(payload.headings, page)
   const customStyle = page.customCss ? `<style>${escapeStyleText(page.customCss)}</style>` : ''
-  const meta = frontmatterDocumentLanguage(payload.frontmatter)
-  const lang = normalizeHtmlLang(meta.lang) || page.lang
-  const dir = normalizeHtmlDir(meta.dir)
   const content = typoraExportHtml(page.includeFrontmatter ? payload.html || '' : withoutFrontmatter(payload.html))
-  return `<!doctype html><html lang="${escapeHtml(lang)}"${dir ? ` dir="${dir}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${HTML_EXPORT_CSP}"><title>${escapeHtml(title)}</title><style>${THEMED_BASE_CSS}</style><style>${escapeStyleText(themeCss)}</style>${customStyle}</head><body class="typora-export"><div class="typora-export-content"><article id="write" class="doc markdown-body">${cover}${toc}${content}</article></div></body></html>`
+  return `${documentHead({ payload, page, title, side: toc.side })}<style>${THEMED_BASE_CSS}${toc.side ? SIDE_TOC_CSS : ''}</style><style>${escapeStyleText(themeCss)}</style>${customStyle}</head><body class="typora-export${toc.side ? ' typora-export-show-outline' : ''}"><div class="typora-export-content">${toc.side}<article id="write" class="doc markdown-body">${cover}${toc.top}${content}</article></div>${sideTocScript(toc.side)}</body></html>`
 }

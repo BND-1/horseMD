@@ -1,9 +1,27 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { SIDE_TOC_SCRIPT } from '../../../../shared/export/html-side-toc.js'
 import { Icon } from '../icons.jsx'
+
+// A desktop window to the page: below 800 px the sidebar contents go above
+// the document, so a narrower preview area shows the page scaled down.
+const DESKTOP_MIN_WIDTH = 900
 
 export default function HtmlPreview({ html, status, token, error, warnings, retry, t, phone = false }) {
   // Phones preview at phone width, with no desktop / phone toggle.
   const [viewport, setViewport] = useState(phone ? 'mobile' : 'desktop')
+  // The sidebar contents mark the current heading with a script (#205). Only
+  // those bytes can run: the document's CSP and ours (index.html) both allow
+  // them by hash and nothing else. The frame keeps its own opaque origin.
+  const scripted = useMemo(() => !!html && html.includes(SIDE_TOC_SCRIPT), [html])
+  const frameRef = useRef(null)
+  const [fit, setFit] = useState(1)
+  useEffect(() => {
+    const frame = frameRef.current
+    if (!frame || !scripted || viewport !== 'desktop') { setFit(1); return undefined }
+    const observer = new ResizeObserver(() => setFit(Math.min(1, frame.parentElement.getBoundingClientRect().width / DESKTOP_MIN_WIDTH)))
+    observer.observe(frame.parentElement)
+    return () => observer.disconnect()
+  }, [scripted, viewport])
   // One box, one line each (it sits over the preview's foot).
   const notes = [
     warnings?.unresolvedImages > 0 && { key: 'images', text: t('html.resourceWarning', { n: warnings.unresolvedImages }) },
@@ -22,7 +40,7 @@ export default function HtmlPreview({ html, status, token, error, warnings, retr
         </div>}
       </div>
       <div className={`hm-html-preview-stage ${viewport}`}>
-        {html && <iframe title={t('html.preview')} sandbox="" srcDoc={html} />}
+        {html && <iframe ref={frameRef} style={fit < 1 ? { zoom: fit } : undefined} key={scripted ? 'scripted' : 'static'} title={t('html.preview')} sandbox={scripted ? 'allow-scripts' : ''} srcDoc={html} />}
         {!html && status !== 'error' && <div className="hm-html-preview-empty">{t(status === 'previewing' ? 'html.generatingPreview' : 'html.previewWaiting')}</div>}
       </div>
       {status === 'previewing' && <div className="hm-html-preview-progress" role="status">{t('html.generatingPreview')}</div>}

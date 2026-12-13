@@ -4,7 +4,7 @@
 // modal and App can share one source of truth.
 
 import { IMAGE_SAVE_MODES } from './lib/image-folder.js'
-import { HTML_CUSTOM_CSS_MAX, HTML_THEME_CHOICES } from '../../shared/html-options.js'
+import { HTML_CUSTOM_CSS_MAX, HTML_THEME_CHOICES, HTML_TOC_POSITIONS } from '../../shared/html-options.js'
 
 export const SETTINGS_KEY = 'horsemd.settings.v1'
 
@@ -230,6 +230,8 @@ export const DEFAULT_SETTINGS = {
   // like lastPdfDensityPreset; 'current' with no custom theme active exports
   // as clean without changing this.
   htmlExportTheme: 'clean',
+  // HTML export 目录位置 last chosen (#205): 'side' (Typora) or 'top'.
+  htmlExportTocPosition: 'side',
   // Inline LaTeX deletion mode. "protect" prevents accidental whole-formula
   // deletion by selecting the formula on the first Backspace/Delete and only
   // deleting it on the second press. "fast" keeps the previous one-key delete.
@@ -409,7 +411,8 @@ export function loadSettings() {
       htmlExportCustomCss: typeof raw.htmlExportCustomCss === 'string'
         ? raw.htmlExportCustomCss.slice(0, HTML_CUSTOM_CSS_MAX)
         : '',
-      htmlExportTheme: HTML_THEME_CHOICES.includes(raw.htmlExportTheme) ? raw.htmlExportTheme : 'clean'
+      htmlExportTheme: HTML_THEME_CHOICES.includes(raw.htmlExportTheme) ? raw.htmlExportTheme : 'clean',
+      htmlExportTocPosition: HTML_TOC_POSITIONS.includes(raw.htmlExportTocPosition) ? raw.htmlExportTocPosition : 'side'
     }
   } catch {
     return { ...DEFAULT_SETTINGS }

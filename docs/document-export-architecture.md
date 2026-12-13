@@ -51,7 +51,7 @@ Pandoc 不使用该 HTML 快照。它只读取当前 tab 的最新原始 Markdow
 - 子进程使用 `spawn/execFile` 且 `shell: false`；用户不能输入额外命令参数。
 - 自定义 Pandoc 路径只有经系统文件选择器选中并通过 `pandoc --version` 验证后才持久化。
 - 任务超时后 kill 并等待退出；stderr 持续读取但最多保留 64 KiB。
-- HTML 文档转义标题，内容来自已经净化的静态快照；CSP 禁止脚本、对象和 frame，样式和字体只放行内联、`data:` 与 `https:`（给自定义 CSS 的 `@import` 和网络字体）。
+- HTML 文档转义标题，内容来自已经净化的静态快照；CSP 禁止脚本（唯一例外是侧边栏目录自己的那一段，按哈希放行）、对象和 frame，样式和字体只放行内联、`data:` 与 `https:`（给自定义 CSS 的 `@import` 和网络字体）。
 
 ### HTML 自定义 CSS（#198，2026-12-09）
 
@@ -63,6 +63,17 @@ Pandoc 不使用该 HTML 快照。它只读取当前 tab 的最新原始 Markdow
 - 持久化：全局设置 `settings.htmlExportCustomCss`。Studio 打开时读它，输入停 400 ms 或关闭 Studio 时经 App 的 `updateSettings` 写回（只有一个写入方，避免 App 之后保存设置时把旧值写回去）。
 - 预览是 renderer 里的 srcdoc iframe，继承 renderer 的 CSP（`style-src 'self' 'unsafe-inline'`、`font-src 'self' data:`）：`@import` 网络样式和网络字体只在导出的文件里生效，预览里退回默认字体。
 - 手机同一套模板和设置界面（设置页签最后一节）。
+
+### HTML 侧边栏目录（#205，2026-12-13）
+
+照 Typora 导出时带大纲的样子。「显示目录」打开后有「目录位置」：侧边栏（`tocPosition: 'side'`，默认）/ 正文前面（`'top'`，原来的样子，排得更紧凑）。上次选的位置记在 `settings.htmlExportTocPosition`。
+
+- 结构和类名用 Typora 的：`<body class="typora-export-show-outline"><div class="typora-export-content"><nav class="typora-export-sidebar"><div class="outline-content"><ul><li class="outline-item-wrapper outline-h1"><div class="outline-item"><a class="outline-label">…`，内置样式和「当前主题」共用。给 Typora 侧边栏写的主题 / 自定义 CSS 直接能用。样式（`SIDE_TOC_CSS`）是普通优先级，和 Typora 的 base.css 一样：主题里裸写的 `ul` / `a` 不该排到目录上。
+- 当前标题加粗：最后一个越过窗口顶部 60 px 的标题；最后一屏里这条线逐渐移到底部，到不了顶部的标题也会轮到。点目录跳过去的标题，在读者自己滚动之前一直算当前标题。加粗的宽度预先留好（`::after`），行高不变，目录不会跳。目录比窗口长时跟着当前标题滚。
+- 这需要脚本。导出文件里只可能有这一段（常量 `SIDE_TOC_SCRIPT`），CSP 加 `script-src 'sha256-…'`，文档里的脚本照样不能运行；不用侧边栏时没有任何脚本，CSP 不变。脚本被禁用的环境里目录照样能点，只是没有加粗。改脚本后哈希要一起改两处（`html-side-toc.js`、`src/renderer/index.html`），`npm run test:document-export` 会报出新的值。
+- 窗口 ≤ 800 px（手机）：目录移到正文上方（Typora 直接隐藏）。打印时不印（同 Typora）。`dir="rtl"` 的页面在右边。
+- 预览：iframe 只在有这段脚本时带 `sandbox="allow-scripts"`（仍是独立来源），renderer 的 CSP 按同一个哈希放行。srcdoc 里 `#id` 会按应用自己的地址解析，所以脚本在预览里自己滚过去。预览区不到 900 px 时按比例缩小，桌面预览看到的始终是桌面的排法。
+- 测试：`scripts/test-html-document.mjs`（位置、哈希、转义、其余情况无脚本），`scripts/test-html-side-toc-ui.mjs`（真实预览里的滚轮和点击、记住位置、手机宽度、保存的文件、打印、外来脚本不能运行）。
 
 ### HTML 当前主题（#198 第二步，2026-12-09）
 

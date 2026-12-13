@@ -489,6 +489,10 @@ const standalone = [
     script: 'scripts/test-tags-in-text-ui.mjs'
   },
   {
+    name: 'HTML export: contents in a sidebar that follows the current heading (#205)',
+    script: 'scripts/test-html-side-toc-ui.mjs'
+  },
+  {
     name: 'Yuque export: <font> spans, indented-code lists, in-font breaks edit and save in sync',
     script: 'scripts/test-yuque-export-edit-ui.mjs'
   },

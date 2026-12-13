@@ -199,7 +199,7 @@ async function main() {
     const changed = await app.evaluate(`document.querySelector('.hm-html-preview iframe')?.srcdoc || ''`)
     assert.match(changed, /color-scheme:dark/)
     assert.match(changed, /hm-html-cover/)
-    assert.match(changed, /hm-html-toc/)
+    assert.match(changed, /<nav class="typora-export-sidebar"/, 'contents in the sidebar (test:html-side-toc-ui)')
 
     // Custom CSS (#198): typed into the last section, applied after the
     // built-in style, kept for the next export, saved with the file.

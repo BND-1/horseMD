@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
-import { buildHtmlDocument, buildHtmlToc, escapeStyleText, HTML_EXPORT_CSP, THEMED_BASE_CSS, typoraExportHtml } from '../src/main/html-document.js'
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { buildHtmlDocument, buildHtmlToc, escapeStyleText, HTML_EXPORT_CSP, HTML_EXPORT_SIDE_TOC_CSP, THEMED_BASE_CSS, typoraExportHtml } from '../src/main/html-document.js'
+import { SIDE_TOC_CSS, SIDE_TOC_SCRIPT, SIDE_TOC_SCRIPT_HASH } from '../src/shared/export/html-side-toc.js'
 import { frontmatterDocumentLanguage } from '../src/shared/export/frontmatter.js'
 import {
   createHtmlOptions,
@@ -11,7 +14,7 @@ import {
   normalizeHtmlThemeFile
 } from '../src/shared/html-options.js'
 
-const options = normalizeHtmlOptions({ theme: 'night', contentWidth: 'wide', fontSizePx: 19, lineHeight: 2, includeDocumentTitle: true, includeToc: true, tocDepth: 2, tocTitle: '目录' })
+const options = normalizeHtmlOptions({ theme: 'night', contentWidth: 'wide', fontSizePx: 19, lineHeight: 2, includeDocumentTitle: true, includeToc: true, tocPosition: 'top', tocDepth: 2, tocTitle: '目录' })
 assert.equal(options.theme, 'night')
 assert.equal(options.fontSizePx, 19)
 assert.equal(normalizeHtmlOptions({ fontSizePx: 99 }).fontSizePx, 24)
@@ -33,6 +36,57 @@ assert.match(html, /script-src|default-src 'none'/)
 assert.doesNotMatch(html, /<script/i)
 assert.match(html, /--font-size:19px/)
 assert.match(html, /<article id="write" class="doc markdown-body"><h1 id="h1">正文<\/h1><\/article>/)
+
+// #205: the contents in a sidebar (Typora), the default place.
+{
+  assert.equal(normalizeHtmlOptions({}).tocPosition, 'side')
+  assert.equal(normalizeHtmlOptions({ tocPosition: 'top' }).tocPosition, 'top')
+  assert.equal(normalizeHtmlOptions({ tocPosition: 'bottom' }).tocPosition, 'side')
+
+  // The one script: allowed by its hash, in the export and (for the preview
+  // frame, which inherits it) in the app's own CSP.
+  const hash = `sha256-${createHash('sha256').update(SIDE_TOC_SCRIPT).digest('base64')}`
+  assert.equal(SIDE_TOC_SCRIPT_HASH, hash, `html-side-toc.js: SIDE_TOC_SCRIPT_HASH must be ${hash}`)
+  const index = await readFile(new URL('../src/renderer/index.html', import.meta.url), 'utf8')
+  assert.equal(/script-src ([^;"]*)/.exec(index)?.[1], `'self' '${hash}'`, `src/renderer/index.html: script-src must be 'self' '${hash}'`)
+  assert.equal(HTML_EXPORT_SIDE_TOC_CSP, `${HTML_EXPORT_CSP}; script-src '${hash}'`)
+  assert.doesNotMatch(SIDE_TOC_SCRIPT, /<\/script|<!--/i, 'the script cannot end its element')
+
+  const source = {
+    title: 'Doc',
+    html: '<h1 id="a">甲</h1><h3 id="b">乙 &amp; "丙"</h3><h2 id="c">丁</h2><h4 id="d">戊</h4>',
+    headings: [{ id: 'a', level: 1, text: '甲' }, { id: 'b"><script>x</script>', level: 3, text: '乙 & "丙" <i>' }, { id: 'c', level: 2, text: '丁' }, { id: 'd', level: 4, text: '戊' }]
+  }
+  const csp = (doc) => /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(doc)?.[1]
+  const scripts = (doc) => [...doc.replace(/<style>[\s\S]*?<\/style>/g, '').matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1])
+  const check = (doc, label) => {
+    assert.equal(csp(doc), HTML_EXPORT_SIDE_TOC_CSP, label)
+    assert.deepEqual(scripts(doc), [SIDE_TOC_SCRIPT], `${label}: our script and no other`)
+    assert.match(doc, /<body class="(?:typora-export )?typora-export-show-outline"><div class="typora-export-content"><nav class="typora-export-sidebar" aria-label="目录"><div class="outline-content"><ul><li class="outline-item-wrapper outline-h1">/, label)
+    assert.ok(doc.includes('<a class="outline-label" href="#b&quot;&gt;&lt;script&gt;x&lt;/script&gt;" data-text="乙 &amp; &quot;丙&quot; &lt;i&gt;"><bdi>乙 &amp; &quot;丙&quot; &lt;i&gt;</bdi></a>'), `${label}: id and text escaped`)
+    assert.equal((doc.match(/class="outline-label"/g) || []).length, 3, `${label}: H1–H3 by default`)
+    assert.doesNotMatch(doc, /<nav class="hm-html-toc"/, `${label}: not twice`)
+    assert.ok(doc.includes(SIDE_TOC_CSS), label)
+  }
+  for (const theme of HTML_THEMES) check(buildHtmlDocument(source, { theme, includeToc: true, tocTitle: '目录' }), theme)
+  const themed = buildHtmlDocument(source, { theme: 'current', customTheme: 'x.css', includeToc: true, tocTitle: '目录', includeDocumentTitle: true }, { themeCss: 'ul { margin: 9px; }' })
+  check(themed, 'current theme')
+  assert.ok(themed.indexOf('typora-export-sidebar" aria') < themed.indexOf('<article id="write"'), 'beside #write, not inside it')
+  assert.ok(themed.indexOf(SIDE_TOC_CSS) < themed.indexOf('ul { margin: 9px; }'), 'a theme may restyle the sidebar')
+
+  // Everything else stays without a script, under the strict policy.
+  const plain = [
+    buildHtmlDocument(source, {}),
+    buildHtmlDocument(source, { includeToc: true, tocPosition: 'top' }),
+    buildHtmlDocument({ html: '<p>x</p>', headings: [] }, { includeToc: true }),
+    buildHtmlDocument({ html: '<h4 id="d">戊</h4>', headings: [{ id: 'd', level: 4, text: '戊' }] }, { includeToc: true })
+  ]
+  for (const doc of plain) {
+    assert.deepEqual(scripts(doc), [])
+    assert.equal(csp(doc), HTML_EXPORT_CSP)
+    assert.doesNotMatch(doc, /typora-export-/)
+  }
+}
 
 // #198: custom CSS, CSP, Typora hooks, lang / dir.
 {
@@ -142,7 +196,7 @@ assert.match(html, /<article id="write" class="doc markdown-body"><h1 id="h1">�
     frontmatter: 'lang: ar\ndir: rtl\n'
   }
   const themeCss = 'body { background: #202124; color: #ddd; }\n#write { max-width: 700px; }\n.x::after { content: "</style><script>alert(1)</script>" }'
-  const options = { theme: 'current', customTheme: 'night.css', customCss: '#write { direction: rtl; }', includeDocumentTitle: true, includeToc: true, tocTitle: '目录', fontSizePx: 22, contentWidth: 'wide' }
+  const options = { theme: 'current', customTheme: 'night.css', customCss: '#write { direction: rtl; }', includeDocumentTitle: true, includeToc: true, tocPosition: 'top', tocTitle: '目录', fontSizePx: 22, contentWidth: 'wide' }
   const doc = buildHtmlDocument(source, options, { themeCss })
 
   // Typora's export structure, cover and contents inside #write.

@@ -2133,6 +2133,8 @@ export default function App() {
             // active; the choice of style is remembered (not the rest).
             themeChoice={settings.htmlExportTheme}
             onThemeChoiceChange={(theme) => updateSettings({ htmlExportTheme: theme })}
+            tocPosition={settings.htmlExportTocPosition}
+            onTocPositionChange={(position) => updateSettings({ htmlExportTocPosition: position })}
             currentThemeFile={!isMobile && window.api.capabilities?.customThemes !== false ? effectiveCustomTheme || '' : ''}
             currentThemeName={effectiveCustomTheme ? customThemeName(effectiveCustomTheme, customThemes) : ''}
           />

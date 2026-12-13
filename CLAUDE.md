@@ -2758,9 +2758,10 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `test:pdf-document` / `test:html-document`.
 - **HTML export** (`html-export.js` + `html-document.js`): the main-process
   preview returns an opaque token; the saved file is the SAME bytes the token
-  refers to (no re-render on save). Output is no-script: the snapshot strips
-  dangerous nodes/attrs, the template ships a strict CSP, the renderer preview
-  is a no-permission sandbox iframe. Latest-request-only like PDF.
+  refers to (no re-render on save). No script of the document's: the snapshot
+  strips dangerous nodes/attrs, the template ships a strict CSP, the renderer
+  preview is a no-permission sandbox iframe (`allow-scripts` only with the
+  sidebar contents, below). Latest-request-only like PDF.
   Custom CSS (#198, Typora's Export › HTML): option `customCss` (≤ 200 000
   chars), a second `<style>` after ours with `</style` written `<\/style`;
   global `settings.htmlExportCustomCss` (the Studio writes it through App's
@@ -2772,6 +2773,21 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   inherits the renderer CSP: remote `@import` / fonts show only in the file.
   Locked by `test:document-export` (`test-html-document.mjs`),
   `test:document-export-ui`.
+  Contents in a sidebar (#205, `html-side-toc.js`; option `tocPosition`
+  'side' (default) / 'top', remembered as `settings.htmlExportTocPosition`):
+  Typora's structure and class names (`body.typora-export-show-outline`,
+  `.typora-export-sidebar > .outline-content`, `.outline-item-active`), in
+  our styles and the current theme, at ordinary specificity (as Typora's
+  base.css: a theme's bare `ul` / `a` must not lay it out). The current
+  heading is bold (its width is reserved: no row changes height) and the
+  list follows it; ≤ 800 px the contents go above the document (Typora hides
+  them); not printed; RTL pages have it on the right. The mark needs the one
+  script an export ever holds: a constant, allowed by its SHA-256 in the
+  export's CSP and in `src/renderer/index.html` (the srcdoc preview inherits
+  it) — after editing it, `test:document-export` prints the new hash for both
+  places. In the preview `#id` links resolve against the app's URL, so the
+  script scrolls there itself; a preview area under 900 px shows the page
+  scaled down. Locked by `test-html-document.mjs`, `test:html-side-toc-ui`.
   Current theme (#198 step 2, user decision: an option, not a switch):
   样式 offers 当前主题：<name> (`'current'`, name as Settings › 外观 lists
   it) only on the desktop while a custom theme is active. Default clean;

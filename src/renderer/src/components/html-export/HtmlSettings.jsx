@@ -1,13 +1,14 @@
 import { useRef } from 'react'
-import { HTML_CURRENT_THEME, HTML_CUSTOM_CSS_MAX, HTML_THEMES, HTML_WIDTHS } from '../../../../shared/html-options.js'
+import { HTML_CURRENT_THEME, HTML_CUSTOM_CSS_MAX, HTML_THEMES, HTML_TOC_POSITIONS, HTML_WIDTHS } from '../../../../shared/html-options.js'
 import ExportSwitch from '../export/ExportSwitch.jsx'
 
 // Typora's own advice for right-to-left text (support.typora.io/RTL).
 const CUSTOM_CSS_PLACEHOLDER = '#write {\n  direction: rtl;\n}'
 
 // `theme`: the style in effect ('current' only while `currentTheme` — the
-// editor's custom theme, desktop — is there); `setTheme` also remembers it.
-export default function HtmlSettings({ options, setOptions, theme = options.theme, setTheme, currentTheme = null, t }) {
+// editor's custom theme, desktop — is there); `setTheme` also remembers it,
+// and `setTocPosition` the place of the contents.
+export default function HtmlSettings({ options, setOptions, theme = options.theme, setTheme, setTocPosition, currentTheme = null, t }) {
   const set = (key, value) => setOptions((previous) => ({ ...previous, [key]: value }))
   const chooseTheme = setTheme || ((value) => set('theme', value))
   const cssRef = useRef(null)
@@ -51,6 +52,12 @@ export default function HtmlSettings({ options, setOptions, theme = options.them
         <ExportSwitch checked={options.includeToc} onChange={(value) => set('includeToc', value)} label={t('html.includeToc')} description={t('html.includeTocHelp')} t={t} />
         {options.includeToc && (
           <div className="hm-pdf-nested-settings">
+            <label className="hm-pdf-field">
+              <span>{t('html.tocPosition')}</span>
+              <select data-html-toc-position value={options.tocPosition} onChange={(event) => (setTocPosition || ((value) => set('tocPosition', value)))(event.target.value)}>
+                {HTML_TOC_POSITIONS.map((value) => <option key={value} value={value}>{t(`html.tocPosition.${value}`)}</option>)}
+              </select>
+            </label>
             <label className="hm-pdf-field"><span>{t('html.tocDepth')}</span><select value={options.tocDepth} onChange={(event) => set('tocDepth', Number(event.target.value))}>{[1, 2, 3, 4, 5, 6].map((level) => <option key={level} value={level}>H1–H{level}</option>)}</select></label>
           </div>
         )}

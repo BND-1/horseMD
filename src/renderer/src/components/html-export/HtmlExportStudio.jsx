@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createHtmlOptions, HTML_THEME_CHOICES, normalizeHtmlOptions } from '../../../../shared/html-options.js'
+import { createHtmlOptions, HTML_THEME_CHOICES, HTML_TOC_POSITIONS, normalizeHtmlOptions } from '../../../../shared/html-options.js'
 import { useHtmlPreview } from '../../hooks/useHtmlPreview.js'
 import { Icon } from '../icons.jsx'
 import HtmlPreview from './HtmlPreview.jsx'
@@ -10,7 +10,7 @@ import './html-export.css'
 
 export default function HtmlExportStudio({
   request, saving, saveError, onCancel, onSave, t, customCss = '', onCustomCssChange,
-  themeChoice = 'clean', onThemeChoiceChange, currentThemeFile = '', currentThemeName = ''
+  themeChoice = 'clean', onThemeChoiceChange, tocPosition = 'side', onTocPositionChange, currentThemeFile = '', currentThemeName = ''
 }) {
   const [options, setOptions] = useState(() => ({
     ...createHtmlOptions(t('html.tocTitle'), t('html.documentLang')),
@@ -18,7 +18,9 @@ export default function HtmlExportStudio({
     customCss: typeof customCss === 'string' ? customCss : '',
     // So is the style (only the style). 'current' while no custom theme is
     // active exports as clean (normalizeHtmlOptions) and stays remembered.
-    theme: HTML_THEME_CHOICES.includes(themeChoice) ? themeChoice : 'clean'
+    theme: HTML_THEME_CHOICES.includes(themeChoice) ? themeChoice : 'clean',
+    // And the place of the contents (#205).
+    tocPosition: HTML_TOC_POSITIONS.includes(tocPosition) ? tocPosition : 'side'
   }))
   // The theme file is the editor's current one, read when the preview is
   // made (the main process loads its CSS by this name).
@@ -30,6 +32,10 @@ export default function HtmlExportStudio({
   const setTheme = (theme) => {
     setOptions((previous) => ({ ...previous, theme }))
     if (theme !== themeChoice) onThemeChoiceChange?.(theme)
+  }
+  const setTocPosition = (value) => {
+    setOptions((previous) => ({ ...previous, tocPosition: value }))
+    if (value !== tocPosition) onTocPositionChange?.(value)
   }
   const currentTheme = currentThemeFile ? { file: currentThemeFile, name: currentThemeName } : null
   const preview = useHtmlPreview({ request, options: normalized })
@@ -58,6 +64,7 @@ export default function HtmlExportStudio({
           setOptions={setOptions}
           theme={normalized.theme}
           setTheme={setTheme}
+          setTocPosition={setTocPosition}
           currentTheme={currentTheme}
           t={t}
         />

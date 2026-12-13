@@ -4,6 +4,9 @@ export const HTML_THEMES = ['clean', 'paper', 'reading', 'night']
 export const HTML_CURRENT_THEME = 'current'
 export const HTML_THEME_CHOICES = [...HTML_THEMES, HTML_CURRENT_THEME]
 export const HTML_WIDTHS = ['compact', 'standard', 'wide', 'full']
+// Where the contents go (#205): beside the document, following the scrolling
+// (Typora), or before it.
+export const HTML_TOC_POSITIONS = ['side', 'top']
 export const HTML_DIRS = ['rtl', 'ltr', 'auto']
 // Custom CSS (#198) is the user's own stylesheet: a generous cap that no
 // hand-written theme reaches.
@@ -17,6 +20,7 @@ export const DEFAULT_HTML_OPTIONS = Object.freeze({
   includeDocumentTitle: false,
   includeFrontmatter: true,
   includeToc: false,
+  tocPosition: 'side',
   tocDepth: 3,
   tocTitle: 'Contents',
   // <html lang>: the interface language unless the front matter sets one.
@@ -79,6 +83,7 @@ export function normalizeHtmlOptions(options = {}) {
     includeDocumentTitle: options.includeDocumentTitle === true,
     includeFrontmatter: options.includeFrontmatter !== false,
     includeToc: options.includeToc === true,
+    tocPosition: HTML_TOC_POSITIONS.includes(options.tocPosition) ? options.tocPosition : DEFAULT_HTML_OPTIONS.tocPosition,
     tocDepth: Math.round(clamp(options.tocDepth, 1, 6, DEFAULT_HTML_OPTIONS.tocDepth)),
     tocTitle: String(options.tocTitle || DEFAULT_HTML_OPTIONS.tocTitle).slice(0, 100),
     lang: normalizeHtmlLang(options.lang) || DEFAULT_HTML_OPTIONS.lang,

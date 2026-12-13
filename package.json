@@ -226,6 +226,7 @@
     "test:pdf-rendered-ui": "node scripts/test-pdf-rendered-formats-ui.mjs",
     "test:document-export": "node scripts/test-subprocess.mjs && node scripts/test-pandoc-core.mjs && node scripts/test-pandoc-figures.mjs && node scripts/test-html-document.mjs && node scripts/test-theme-export-assets.mjs && node scripts/test-export-prefs.mjs && node scripts/test-pdf-density.mjs",
     "test:document-export-ui": "node scripts/test-document-export-ui.mjs",
+    "test:html-side-toc-ui": "node scripts/test-html-side-toc-ui.mjs",
     "test:ai-core": "node scripts/test-ai-core.mjs",
     "test:mermaid-paste-ui": "node scripts/test-mermaid-paste-ui.mjs",
     "test:mermaid-edit-save-ui": "node scripts/test-mermaid-edit-save-ui.mjs",
