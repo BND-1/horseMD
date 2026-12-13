@@ -1,5 +1,5 @@
-// Build-time fixes to Milkdown library code that our own code cannot reach
-// (closures inside compiled node views). Each fix names the exact source it
+// Build-time fixes to Milkdown / ProseMirror library code that our own code
+// cannot reach (closures inside compiled modules). Each fix names the exact source it
 // replaces; when Milkdown changes it the build FAILS, so an upgrade has to
 // look at the fix again instead of silently losing it.
 //
@@ -47,6 +47,31 @@ const FIXES = [
           if (!dom.isConnected) return;
           if (!anchorPos.doc.eq(view.state.doc)) return;
           if (view.state.selection !== mountedSelection && !view.state.selection.eq(mountedSelection)) return;`
+  },
+  {
+    // prosemirror-tables puts a text selection back into its first block when
+    // only one end is in a cell, or the ends are in two cells, and the
+    // selection ends at the START of a text block. A table whose last cell is
+    // empty ends exactly there: a drag from a code block over such a table
+    // (user report 2026-12-12, editor-drag-select.js) kept only the code. A
+    // selection that takes in whole tables stays.
+    file: /[\\/]prosemirror-tables[\\/]dist[\\/]index\.js$/,
+    find: `	return fromCellBoundaryNode !== toCellBoundaryNode && $to.parentOffset === 0;
+}`,
+    replace: `	return fromCellBoundaryNode !== toCellBoundaryNode && $to.parentOffset === 0 && !hmTakesWholeTables($from, $to);
+}
+function hmTakesWholeTables($from, $to) {
+	if ($from.node($from.sharedDepth($to.pos)).type.spec.tableRole) return false;
+	const atEdge = ($pos, last) => {
+		let edge = last ? $pos.parentOffset === $pos.parent.content.size : $pos.parentOffset === 0;
+		for (let depth = $pos.depth; depth > 0; depth--) {
+			if ($pos.node(depth).type.spec.tableRole === "table") return edge;
+			edge = edge && $pos.index(depth - 1) === (last ? $pos.node(depth - 1).childCount - 1 : 0);
+		}
+		return true;
+	};
+	return atEdge($from, false) && atEdge($to, true);
+}`
   }
 ]
 
@@ -90,7 +115,7 @@ export function milkdownFixes() {
             plugins: [{
               name: 'horsemd-milkdown-fixes',
               setup(build) {
-                build.onLoad({ filter: /list-item-block[\\/]index\.js$/ }, async (args) => {
+                build.onLoad({ filter: /(list-item-block|prosemirror-tables[\\/]dist)[\\/]index\.js$/ }, async (args) => {
                   if (!FIXES.some((fix) => fix.file.test(args.path))) return undefined
                   const { readFile } = await import('node:fs/promises')
                   return { contents: apply(args.path, await readFile(args.path, 'utf8')), loader: 'js' }

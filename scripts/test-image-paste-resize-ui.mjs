@@ -224,7 +224,7 @@ try {
     const label = document.querySelector('.block-menu-resize-label')
     const btn = document.querySelector('.block-menu-resize-btn')
     const probe = document.createElement('span')
-    probe.style.color = 'var(--muted)'
+    probe.style.color = 'var(--panel-muted)'
     document.body.appendChild(probe)
     const muted = getComputedStyle(probe).color
     probe.remove()
@@ -234,7 +234,7 @@ try {
       btnRadius: getComputedStyle(btn).borderRadius
     }
   })()`)
-  assert.equal(presetStyles.labelColor, presetStyles.muted, `resize label uses --muted: ${JSON.stringify(presetStyles)}`)
+  assert.equal(presetStyles.labelColor, presetStyles.muted, `resize label uses the panel's muted text (--panel-muted): ${JSON.stringify(presetStyles)}`)
   assert.equal(presetStyles.btnRadius, '5px', `resize preset uses --control-radius-sm: ${JSON.stringify(presetStyles)}`)
   const presetBtn = await evaluate(`(() => {
     const r = document.querySelector('.block-ctxmenu [data-image-resize="0.5"]').getBoundingClientRect()

@@ -3,6 +3,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { sleep } from './lib/cdp.mjs'
+import { MOD_MODIFIER, pressKey } from './lib/human-input.mjs'
 
 const root = `/tmp/horsemd-fast-empty-bullet-ordered-${process.pid}`
 const file = join(root, 'fixture.md')
@@ -87,12 +88,14 @@ try {
   assert.equal(transient.integrity.some((e) =>
     e.semanticOk === true &&
     e.listSlotsMatch === true &&
-    // `1\\.`: the ordered input rule cannot wrap a list item's first
-    // paragraph, so the item holds the text "1. " (the continued check below
-    // already accepts that spelling).
-    // A blank at a paragraph's end has no Markdown: not written (2026-11-08).
-    (e.candidate.includes('\n- 1. \n\n2. 斛律v哦') || e.candidate.includes('\n- 1\\. \n\n2. 斛律v哦') || e.candidate.includes('\n- 1\\.\n\n2. 斛律v哦') || e.candidate.includes('\n-   1. \n\n2. 斛律v哦'))
-  ), true, 'fast coalesced frame did not persist a source-equivalent temporary ordered slot')
+    // The item is a numbered one now (2026-12-12) and continues the list
+    // right below it.
+    e.candidate.includes('\n- 看了你快乐呢\n\n1.\n2. 斛律v哦')
+  ), true, 'fast typed `1. ` did not make the item a numbered one')
+
+  // One undo gives the text back; typing goes on in it.
+  await pressKey(app.send, { key: 'z', code: 'KeyZ', modifiers: MOD_MODIFIER })
+  await sleep(600)
 
   await key(app, '测', 'KeyA', 65, '测', 40)
   await sleep(1000)
@@ -104,7 +107,7 @@ try {
     e.semanticOk === true && e.listSlotsMatch === true && /\n- (?:1\\\. 测|1\. 测|   1\. 测)\n\n2\. 斛律v哦/.test(e.candidate)
   ), true, 'continued source did not remain structurally equivalent after body text')
   assert.equal(continued.integrity.some((e) => e.candidate.includes('```txt\n尼玛，吗了解\n了几百块\n```')), true, 'authored fence changed')
-  console.log('PASS fast empty bullet -> 1 -> . -> Space -> text stays source-equivalent')
+  console.log('PASS fast empty bullet -> 1 -> . -> Space (numbered item) -> undo -> text stays source-equivalent')
 } finally {
   await stopBuiltElectron(app, { removeProfile: true })
   await rm(root, { recursive: true, force: true })

@@ -1,4 +1,4 @@
-import { TextSelection } from '@milkdown/prose/state'
+import { NodeSelection, TextSelection } from '@milkdown/prose/state'
 import { CellSelection } from '@milkdown/prose/tables'
 import { keybindingMatchesEvent } from '../lib/commands/keybinding-normalize.js'
 import { getEffectiveKeybindingMap } from '../lib/commands/keybinding-store.js'
@@ -8,9 +8,12 @@ import {
   topLevelCodeBlockForDom
 } from './editor-code-block-exit.js'
 import { codeMirrorSelectionInfo } from './editor-codemirror-selection.js'
+import { onSelectedBlocks } from './editor-block-range.js'
 import { captureEditorContextCopy } from './editor-context-copy.js'
 import { headingFoldContext } from './editor-heading-fold.js'
 import { tableMenuContext } from './editor-table-insert.js'
+import { emptyLineTargets } from './editor-block-gaps.js'
+import { canListIndent } from './editor-list-indent.js'
 import { htmlSpanMenuContext } from './editor-html-span-commands.js'
 import { readMermaidCodeSource, refreshMermaidPreviewFromCodeBlock } from './editor-mermaid.js'
 import { imageMenuContext } from './editor-image-menu.js'
@@ -176,7 +179,8 @@ export function mountEditorInteractionBindings({
   }
   const onContextMenu = (event) => {
     if (window.api?.platform === 'ios' || window.api?.platform === 'android') return
-    const copySelection = captureEditorContextCopy(viewRef.current || view, event.target)
+    const keepSelection = onSelectedBlocks(viewRef.current || view, event)
+    const copySelection = captureEditorContextCopy(viewRef.current || view, event.target, { keepSelection })
     // An image under the pointer adds the image group (editor-image-menu.js).
     const activeView = viewRef.current || view
     const image = imageMenuContext(event.target, activeView.dom, activeView)
@@ -259,14 +263,14 @@ export function mountEditorInteractionBindings({
         // spreadsheets). The DOM selection of a CellSelection is the last
         // cell's text only: read below, it turned the cells into that text.
         const selected = currentView.state.selection
-        let preservedTextSelection = selected instanceof CellSelection &&
-          selected.ranges.some((range) => at.pos >= range.$from.pos && at.pos <= range.$to.pos)
+        let preservedTextSelection = keepSelection || (selected instanceof CellSelection &&
+          selected.ranges.some((range) => at.pos >= range.$from.pos && at.pos <= range.$to.pos))
         // CodeMirror owns its DOM selection and ProseMirror can therefore keep
         // a stale selection in a neighbouring paragraph. Before a block action
         // runs, bridge a collapsed caret only when it belongs to the exact code
         // block that received this context-menu event.
         const clickedCodeBlock = event.target.closest?.('.milkdown-code-block') || null
-        if (clickedCodeBlock && currentView.dom.contains(clickedCodeBlock)) {
+        if (!keepSelection && clickedCodeBlock && currentView.dom.contains(clickedCodeBlock)) {
           const match = topLevelCodeBlockForDom(currentView, clickedCodeBlock)
           if (match) {
             const codeSelection = domSelection?.isCollapsed
@@ -297,9 +301,16 @@ export function mountEditorInteractionBindings({
           try {
             const anchor = currentView.posAtDOM(domSelection.anchorNode, domSelection.anchorOffset)
             const head = currentView.posAtDOM(domSelection.focusNode, domSelection.focusOffset)
-            currentView.dispatch(currentView.state.tr.setSelection(
-              TextSelection.create(currentView.state.doc, anchor, head)
-            ))
+            // A selected block (an image, a divider: clicked before, or by this
+            // very right-click on Windows, whose menu opens on the release)
+            // stays that block. As a text range between two blocks it was no
+            // valid selection: the menu lost 插入空行 and offered 文本格式.
+            if (!(selected instanceof NodeSelection &&
+              Math.min(anchor, head) === selected.from && Math.max(anchor, head) === selected.to)) {
+              currentView.dispatch(currentView.state.tr.setSelection(
+                TextSelection.create(currentView.state.doc, anchor, head)
+              ))
+            }
             preservedTextSelection = true
           } catch {
             // Fall back to the clicked caret position below for node-view DOM.
@@ -314,12 +325,15 @@ export function mountEditorInteractionBindings({
         }
         reportActiveBlock()
         const activeSelection = currentView.state.selection
-        const showTextFormatting = getSelectionToolbarEnabled?.() === false && !activeSelection.empty
+        const showTextFormatting = getSelectionToolbarEnabled?.() === false && !activeSelection.empty &&
+          !(activeSelection instanceof NodeSelection && activeSelection.node.isBlock)
         setCtxMenu({
           x: event.clientX,
           y: event.clientY,
           headingFold: headingFoldContext(currentView.state, at.pos),
-          table: tableMenuContext(currentView.state),
+          table: keepSelection ? null : tableMenuContext(currentView.state),
+          emptyLine: emptyLineTargets(currentView.state),
+          listIndent: canListIndent(currentView.state),
           htmlSpan: htmlSpanMenuContext(currentView.state),
           listConversion,
           blockPos,

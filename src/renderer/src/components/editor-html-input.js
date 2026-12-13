@@ -155,6 +155,11 @@ export function createHtmlTagInputPlugin({ getRemark, getSchema }) {
           const name = tag[2].toLowerCase()
           if (tag[1] === '/') {
             const opener = openerFor(segmentsBefore(parent, start, from), rangeFrom, name)
+            // The closing tag of an editable pair whose opening tag is not
+            // there yet (or stands right before it, `<u></u>`) stays text,
+            // as an opening tag does: editor-inline-pairs.js makes the pair
+            // once it is complete. An empty pair would not show at all.
+            if (SPAN_TAGS.has(name) && (opener == null || /^<[^<>]*>$/.test(before.slice(opener - start, rangeFrom - start)))) return false
             if (opener != null) rangeFrom = opener
           } else {
             if (SPAN_TAGS.has(name) && !/\/$/.test(tag[0])) return false

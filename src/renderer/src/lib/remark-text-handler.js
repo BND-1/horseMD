@@ -96,12 +96,12 @@ function textHandler(node, parent, state, info) {
   if (beforeBreak && /[^ \t][ \t]+$/.test(value)) value = value.replace(/[ \t]+$/, '')
   const match = TRAILING_WHITESPACE_FAST_PATH.exec(value)
   // `restoreHighlightEscapes`: a `\==` mdast skipped after another escape.
-  if (!match) return restoreHighlightEscapes(state.safe(value, { ...info, encode: [] }))
+  if (!match) return restoreHighlightEscapes(state.safe(value, { ...info, encode: [] }), info)
   const [, head, tail] = match
   if (!head) return blankLines(value, !info?.before || /[\r\n]$/.test(info.before), beforeBreak)
   const spelled = blankLines(tail, false, beforeBreak)
-  if (!spelled) return restoreHighlightEscapes(state.safe(head, { ...info, encode: [] }))
-  return restoreHighlightEscapes(state.safe(head, { ...info, after: spelled[0], encode: [] })) + spelled
+  if (!spelled) return restoreHighlightEscapes(state.safe(head, { ...info, encode: [] }), info)
+  return restoreHighlightEscapes(state.safe(head, { ...info, after: spelled[0], encode: [] }), { ...info, after: spelled[0] }) + spelled
 }
 
 // Whitespace after the text's last visible character, line by line. Blanks

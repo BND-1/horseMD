@@ -3,7 +3,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { sleep } from './lib/cdp.mjs'
-import { pressKey, typeTextLikeUser } from './lib/human-input.mjs'
+import { MOD_MODIFIER, pressKey, typeTextLikeUser } from './lib/human-input.mjs'
 
 const root = `/tmp/horsemd-list-literal-marker-${process.pid}`
 const file = join(root, 'literal-marker.md')
@@ -26,8 +26,8 @@ const initial = [
   ''
 ].join('\n')
 
-// The markers typed into an item stay text in the editor (no nested list),
-// so the source escapes each one: unescaped, `1. 2. 测试` reopens as a nested
+// The markers typed into an item are text in the editor here (no nested list;
+// one of the other kind after an undo), so the source escapes each one: unescaped, `1. 2. 测试` reopens as a nested
 // ordered list. The outer lists keep their authored `1.` / `-` markers (a
 // leftover `1)` intent once rewrote the first row to `1)`).
 const expected = [
@@ -126,6 +126,17 @@ async function replaceWithLiteralMarker(evaluate, send, oldText, marker) {
     else await typeTextLikeUser(send, character, { delayMs: keyDelay })
   }
   await typeRawDelimiter(send, delimiterKey(' '))
+  // A marker of the OTHER kind changes the item (2026-12-12, Notion / Feishu;
+  // `1)` and a marker of the list's own kind never did): one undo gives the
+  // typed text back, and that is what this test keeps.
+  if (/^有序/.test(oldText) ? /^[-+*]$/.test(marker) : /^\d+\.$/.test(marker)) {
+    const literal = () => evaluate(`[...document.querySelectorAll('.ProseMirror')].find((node) => node.offsetParent)
+      ?.querySelectorAll('li p').length && [...[...document.querySelectorAll('.ProseMirror')].find((node) => node.offsetParent).querySelectorAll('li p')]
+      .some((node) => node.textContent.trim() === ${JSON.stringify(marker)})`)
+    assert.equal(await literal(), false, `${marker} typed in an item of the other kind is its new marker, not text`)
+    await pressKey(send, { key: 'z', code: 'KeyZ', modifiers: MOD_MODIFIER, delayMs: keyDelay })
+    assert.equal(await literal(), true, `one undo gives ${marker} back as text`)
+  }
   await typeTextLikeUser(send, '测试', { delayMs: keyDelay })
 }
 

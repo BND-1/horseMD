@@ -5,6 +5,7 @@
 // authored source with canonical Markdown just to make a retry succeed.
 export async function settleEditorMarkdown(flush, {
   force = false,
+  settle = false,
   delays = [0, 40, 120, 260]
 } = {}) {
   if (typeof flush !== 'function') return null
@@ -17,7 +18,7 @@ export async function settleEditorMarkdown(flush, {
   // once before the first durability read so one user gesture is observed as
   // a complete callback batch.
   await new Promise((resolve) => setTimeout(resolve, 0))
-  let markdown = flush({ force })
+  let markdown = flush({ force, settle })
   let settledMarkdown = typeof markdown === 'string' ? markdown : null
 
   // A successful first flush is not necessarily the end of the structural
@@ -28,7 +29,7 @@ export async function settleEditorMarkdown(flush, {
   // source textarea from an older, semantically-valid prefix.
   for (const delay of delays) {
     await new Promise((resolve) => setTimeout(resolve, Math.max(0, delay)))
-    markdown = flush({ force })
+    markdown = flush({ force, settle })
     if (typeof markdown === 'string') settledMarkdown = markdown
   }
 

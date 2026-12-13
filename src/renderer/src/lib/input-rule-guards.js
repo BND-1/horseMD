@@ -13,10 +13,18 @@
 // `rule.match` / `rule.handler` on every keystroke, so they are patched in
 // place after the editor is created.
 
-const UNANCHORED_UNDERSCORE = String.raw`\b_(?![_\s])(.*?[^_\s])_\b`
-// Same meaning, anchored at the caret: `_text_` just closed by the typed `_`,
-// not preceded by a word character or another underscore.
-const UNDERSCORE_EMPHASIS = /(?:^|[^\w_])_(?![_\s])([^_]*?[^_\s])_$/
+// Milkdown's rule → the rule used instead. The same meaning, plus what
+// CommonMark says about delimiters: none touches a blank on its inner side
+// (`2 * 3 * 4` became italic, `*a **b** c*` at the first of the `**`), and a
+// backslash takes one away.
+const REPLACED = new Map([
+  // Anchored at the caret: `_text_` just closed by the typed `_`, not
+  // preceded by a word character or another underscore.
+  [String.raw`\b_(?![_\s])(.*?[^_\s])_\b`, /(?:^|[^\w_\\])_(?![_\s])([^_]*?[^_\s\\])_$/],
+  [String.raw`(?:^|[^*])\*([^*]+)\*$`, /(?:^|[^*\\])\*((?!\s)[^*]*[^*\s\\])\*$/],
+  [String.raw`(?<![\w:/])(?:\*\*|__)([^*_]+?)(?:\*\*|__)(?![\w/])$`, /(?<![\w/\\])(\*\*|__)((?!\s)[^*_]*[^*_\s\\])\1$/],
+  [String.raw`(?<![\w:/])(~{1,2})(.+?)\1(?!\w|\/)`, /(?<![\w:/~\\])(~~)((?!\s)[^~]*[^~\s\\])\1$/]
+])
 
 export function guardMarkInputRules(rules, schema) {
   if (!Array.isArray(rules) || !schema) return 0
@@ -24,8 +32,9 @@ export function guardMarkInputRules(rules, schema) {
   let patched = 0
   for (const rule of rules) {
     if (!rule || !(rule.match instanceof RegExp) || typeof rule.handler !== 'function' || rule.__hmGuarded) continue
-    if (rule.match.source === UNANCHORED_UNDERSCORE) {
-      rule.match = UNDERSCORE_EMPHASIS
+    const replacement = REPLACED.get(rule.match.source)
+    if (replacement) {
+      rule.match = replacement
       patched += 1
     }
     // The inline-code rule itself builds code from backticks; every other

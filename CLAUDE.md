@@ -645,7 +645,10 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   every re-render (ticking a task): it no longer re-appends a contentDOM that
   is already in place — the move lost the DOM caret, ProseMirror's mutation
   observer read the lost caret and the next Enter went to the heading above.
-  Locked by `test:list-item-mount-selection-ui`.
+  Locked by `test:list-item-mount-selection-ui`. Second fix: prosemirror-tables
+  put a text selection that ends at the START of a text block back into its
+  first block when an end is in a cell — a table with an empty last cell ends
+  there (see Selecting across blocks).
 - **Code-block Tab at cursor** (`editor-codeblock-tab.js`, #39): Crepe's code-mirror
   feature bundles `indentWithTab`, so Tab re-indented the whole line. Override =
   `Prec.highest(keymap.of([{key:'Tab',run:insertTabAtCursor}]))` injected via the
@@ -700,7 +703,15 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   parse follows the source to tell `\=` from `=`: a break split off from
   `&#10;` and a leading U+200B sentinel (stripped with its position kept,
   `alignText`) are followed too — losing track there made `\==g==` reopen
-  as a highlight (fuzz seed 2829). Locked by `test:highlight-parse`, `test:highlight-bold-ui`.
+  as a highlight (fuzz seed 2829). Text after a soft break has no position
+  (Milkdown's remarkLineBreak splits it off): `alignChildren`
+  (`lib/source-text-align.js`, shared with sub / superscript) follows it from
+  the start of the content, in a paragraph and (fuzz seed 9208) inside bold,
+  a link, a heading…; before, `**a⏎b \==g\==**` reopened as a highlight and
+  `H~2~O` on a paragraph's second line as text. The writing side lost the `\`
+  of a literal `==` at the start of a cell or right after an italic
+  (`restoreHighlightEscapes`, fuzz seed 9402). Locked by
+  `test:highlight-parse`, `test:highlight-bold-ui`, `test:subsup-ui`.
   The selection toolbar fades 1.5 s after the selection is made
   (`editor-toolbar-autohide.js`); the countdown starts at mouseup, not
   while the button is held (Feishu / Notion) — a slow drag used to fade it
@@ -1157,7 +1168,8 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `editor-table-insert.js`): Mod+Enter inserts a row under the caret's row,
   same column (Typora; it was a second line-break key); Tab in the last cell
   adds a row (Typora / Word); Enter / Shift+Enter stay the in-cell `<br>`
-  (#7). Column edges (`editor-dom-layout.js`): a draggable edge (8 px each
+  (#7), but Enter at the table's very start opens a line above the table
+  (see Writing between two blocks). Column edges (`editor-dom-layout.js`): a draggable edge (8 px each
   side of the line, Crepe's band; 6 px missed a real press, Air trace) shows
   `col-resize` (`hm-col-edge` on the block); a press there that moves ≥ 2 px
   sideways resizes at once (the 220 ms hold still works; only > 10 px of
@@ -1232,6 +1244,122 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   .milkdown-code-block`, beats Crepe's lazily injected CSS), and the Crepe
   surfaces map to the theme's `--popover-bg` / `--hover-elevated`. Locked
   by `test:theme-surfaces-ui` (all built-in themes).
+- **Readable controls in every theme** (user report 2026-12-12: the table
+  menu's icons could hardly be seen on a dark custom theme; app.css, top:
+  `--panel-*` / `--page-*`). `--crepe-color-outline` is Crepe's ICON colour
+  (table / slash / link / image / code menus, block handle) as well as a few
+  hairlines; mapped to `--border` every one of those icons was 1.2–1.7:1 (#33
+  had fixed only the selection toolbar). It is `--icon` now. Pick by what a
+  control sits ON: on a floating panel (`--popover-bg`) `--panel-muted` /
+  `--panel-faint` / `--panel-selected` / `--panel-danger` (`--muted` /
+  `--faint` are made for the window background, too weak on a dark theme's
+  lighter panel); drawn straight on the document (code toolbar, block handle,
+  fold toggle, caption) `--page-text` / `--page-icon` / `--page-muted` /
+  `--page-hover` — a custom theme paints the page in its own colours while
+  `--text` stays the built-in theme's, so there they come from
+  `--hm-page-ink`, the theme's text colour measured on a hidden copy of the
+  document's elements (`customThemes.js` `measurePageInk`, again when a
+  remote `@import` arrives); a label on `--accent` is `--on-accent` (dark ink
+  in the dark themes). Selected text on a dark custom theme was near-black
+  (`::selection` took `--text-strong`). Locked by `test:panel-contrast-ui`
+  (22 panels opened with real input × 6 built-in + 3 custom themes: icons
+  3:1, text 4.5:1, shortcuts / disabled items less; `LOOKS=`, `PANELS=`,
+  `SHOTS=<dir>`): a new panel gets an entry there.
+- **Writing between two blocks** (`editor-block-gaps.js`; user report
+  2026-12-12: nothing could be inserted between a code block and a table
+  without source mode). Between two blocks that hold no caret (code, table,
+  image, formula, Mermaid, SVG, raw HTML, divider, a quote / item ending in
+  one) the browser put the caret into the table's first cell or at the START
+  of the document. A click in such a gap (also above the first block) opens
+  an empty line there; with text on one side the caret goes to that text; a
+  drag selects; a thin accent line shows the place after 110 ms. The line
+  has no Markdown: the click never dirties the tab, undo takes it back (the
+  caret is moved beside the spot first, as its own transaction, so undo does
+  not jump). Never above front matter, beside a folded section, while
+  composing or read-only. It is a capture-phase `mousedown` with
+  `preventDefault` only: ProseMirror skips a prevented event, open menus
+  still close. Also right-click › 插入空行 › 在上方 / 在下方 (Typora: Insert Paragraph
+  Before / After). The menu keeps a selected block selected (Windows selects
+  an image before its menu opens; a click does on macOS): read back as a
+  text range between two blocks, it lost 插入空行 and offered 文本格式. Enter at the
+  very start of a table (caret before the first character of its first cell)
+  opens a line above it (Word / Google Docs; user feedback), elsewhere in a
+  cell it is the `<br>` as before and Shift+Enter always is. Enter on a
+  selected raw HTML block adds a line under it (it used to delete the
+  block). Locked by `test:block-gaps-ui`.
+- **Selecting across blocks** (`editor-drag-select.js`, `editor-block-range.js`;
+  user report 2026-12-12: pressed above a code block and released below a
+  table, only lines of the code were selected; Notion, Feishu, Word take both
+  blocks). A code block is a CodeMirror editor and a table selects cells: each
+  kept the drag. A drag that leaves or enters one selects the whole block and
+  everything up to the pointer, both ways; back in the block it started in it
+  selects inside it again; a drag within one block or text to text is the
+  browser's. While it is ours: `domObserver.suppressingSelectionUpdates` (a
+  Chromium press rewrites the page's selection every frame) and a frame loop
+  that puts ours back and scrolls at the page's edges; dispatch the selection
+  BEFORE focusing the document. A press on the selection drags it; but ours
+  covers the place of the press as well, and Chromium then began a drag of the
+  text just selected (at once on Windows, on macOS after a moment's hold): that
+  `dragstart` is cancelled.
+  Such a TextSelection starts in the code / ends in the last cell;
+  `blockRange` is what it means (whole blocks, also a picture / divider at an
+  end, all of a quote or list) and every edit goes by it: Backspace / Delete /
+  Enter, typing, IME (the keydown 229: Chromium starts no composition when
+  the selection begins in a code block's frame), cut, copy (from the
+  document, not CodeMirror's drawn lines), paste, dragging it elsewhere. With
+  no text left on either side an empty line takes its place (they left an
+  empty code block before). A right-click on it keeps it (`onSelectedBlocks`).
+  Code, tables and pictures wholly inside any selection are tinted
+  (`hm-in-range`). A dragged picture moves (Chromium adds its file to the
+  drag: it was copied into the image folder a second time). A drag over a
+  folded section keeps it folded: a boundary under it ends above it
+  (`spot.above`; inside it the fold would open). Any copy across code blocks
+  (also text to text, Select All) takes the code from the document
+  (`materializeCopiedCodeBlocks`): the DOM clone pasted 复制, line numbers
+  and only the lines CodeMirror had drawn. The page's margin
+  starts no selection (as before; the block handle is there). Locked by
+  `test:drag-select-ui`; fuzz with `FUZZ_PAIRS=1`.
+- **List indentation** (`editor-list-indent.js`; user report 2026-12-12: a
+  numbered list could not go inside a bullet list, Ctrl+[ / Ctrl+] did
+  nothing in most places and never for tables / images). Milkdown's
+  sinkListItem only nests under the previous item of the SAME list; the rules
+  are now Typora's moreIndent / lessIndent (read from its main.js), one level
+  per press, every selected item / block, children along: an item joins the
+  sublist already there (its kind) or starts one of its own kind; a list's
+  FIRST item goes under the last item of the list right above, of any kind;
+  any block right after a list goes into its last item (empty lines between
+  have no Markdown and go). Out: an item takes what follows it in its parent
+  as children; a block inside an item (not its first line) leaves it with the
+  blocks after it (the whole item used to leave the list); a block leaves its
+  quote. Mod+] / Mod+[ are ours everywhere, also in tables (Milkdown's
+  next / previous cell; Tab does that); in a code block CodeMirror keeps
+  them — right-click › 缩进 (`api.listIndent`) indents the block. Tab indents
+  only in a list (a paragraph still gets spaces); Shift+Tab never takes the
+  focus out of the document. `1. ` / `- ` typed at the start of an item of
+  the other kind changes that item (Notion, Feishu; one undo gives the text
+  back); Mod+Alt+7 / 8 in a list convert its level. Built from
+  ReplaceAroundSteps that move the list's tokens, so text, nodes and the
+  selection stay. Source: a block that moved keeps its authored bytes,
+  re-indented (`movedText` in reprint.js, level `minimal` only: table
+  columns, fences, markers, a loose list's blank lines, the blank line above
+  it); moved, not copied (no more of it than the source had). Locked by
+  `test:list-indent` (the report's cases + random documents),
+  `test:list-indent-ui`; fuzz with `FUZZ_INDENT=1`.
+- **Source-mode caret** (`editor-source-caret.js`, `textarea-metrics.js`;
+  user report 2026-12-12: "Enter needs two presses", clicks seemed not to
+  land). Source mode hides the native caret and draws its own from a mirror
+  of the textarea. Chromium reports a COLLAPSED range on an empty line, or at
+  the start of a soft-wrapped row, at the end of the line before: the real
+  selection was right, the drawn caret one line up. `mirrorCharRect` measures
+  the character AFTER the offset (surrogate pairs whole); never measure a
+  mirror with a collapsed range. At a soft wrap one offset has two places:
+  the last click / arrow / End decides. The split-scroll offsets use the same
+  measure. A click on the right half of a line's first character goes after
+  it (native; an earlier snap pulled it to the line start). After a mode
+  switch the restore retries stop at the user's first wheel / press / key in
+  the pane (a scroll right after the switch was taken back). Locked by
+  `test:source-caret-ui` (native caret pixels from a screenshot vs the drawn
+  one: empty lines, wraps, random clicks, keys; LF + CRLF).
 - **Code-block fold** (`editor-codeblock-fold.js`): view-only toggle added
   from outside into Crepe's Vue toolbar `.tools-button-group` (first child;
   a MutationObserver re-adds it, and every DOM write is change-guarded or the
@@ -1678,8 +1806,10 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   (html atom / editable `<font>`/`<span>`), keeping the surrounding marks.
   Before, typed tags stayed text and saved as `\<tag>`. Skipped: inline code,
   code blocks, mixed marks/atoms, a block tag (`<div>`, `<p>`…) at the start
-  of a text block (Markdown makes the whole paragraph an HTML block). Locked
-  by `test:html-tag-input-ui`.
+  of a text block (Markdown makes the whole paragraph an HTML block). A
+  closing tag of an editable pair with no opener before it, or with nothing
+  in the pair, stays text: it can still be completed (Inline Markdown in any
+  order). Locked by `test:html-tag-input-ui`.
 - **Raw HTML blocks stand alone** (`editor-html-block.js`, 2026-12-04): a
   `<div>` / `<table>` / comment is an inline `html` atom in a paragraph, and
   Markdown has no spelling for anything beside it (the line is HTML to the
@@ -1744,7 +1874,31 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   before the caret (inline code `_<font>…</font>_`) fired on every keystroke,
   deleting a character and swallowing the typed one (pre-existing). Patched in
   place in `inputRulesCtx` after create: anchored regexp, and every
-  non-backtick rule skips ranges that contain inline code.
+  non-backtick rule skips ranges that contain inline code. The mark rules'
+  patterns are replaced too (2026-12-12): no blank inside a delimiter (`2 * 3
+  * 4` became italic), an escaped opener stays text, `**` / `__` close with
+  what opened them.
+- **Inline Markdown in any order** (`lib/inline-pairs.js` pure,
+  `editor-inline-pairs.js`; user report 2026-12-12, Typora / Obsidian: "it
+  should look the same whenever it is rendered"). Input rules fire only when
+  the CLOSING delimiter is typed last: both backticks first and the text then,
+  the opening one last, a blank removed, pasted text between them — all stayed
+  literal and were saved escaped (`` \`perf\` ``). Every edit now asks
+  `completedPair`: does it complete a pair around the change (code, bold,
+  italic, both, strike, highlight, sub / sup, formula, link, image, inline
+  HTML) that was not one before? The pair is replaced by the PARSER's reading
+  of that text, so it is what the saved file reopens as. Inline code converts
+  at once with the caret inside; the others are drawn as what they will be,
+  delimiters greyed, until the caret leaves (Typora, Obsidian) — plugin state
+  `{ from, to }`, also settled before a save, an export or the switch to
+  source (`settleInlinePairs`; flush options `force` / `settle`: the source
+  view showed `\*it\*` for what a save wrote as `*it*`). Never while an IME
+  composes (30 ms after), never for undo / reload / source edits, literal text of the file, or a pair pasted
+  whole. Undo gives the characters back and they stay. In-order typing uses
+  it as well where no rule existed (bold around code, `**a_b**`, links,
+  images: a typed image alone on its line becomes the image block, the caret
+  below). Left as typed: double-backtick code, `src/**/foo/**`. Locked by
+  `test:inline-pairs`, `test:inline-pairs-ui`; fuzz with `FUZZ_PAIRS=1`.
 - **Inline HTML** (`editor-html.js`): Milkdown splits `<span>x</span>` into
   open/text/close atom nodes; `remarkMergeInlineHtml` coalesces a balanced
   open…close run into one html node so the node view can render it. Block tags →
@@ -1887,8 +2041,11 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   exactly as reported) and `fuzz:math-block-ui` (seeded random formula
   editing; even seeds use a new document; `EDIT_ONLY=1` hunts warnings
   only). Long display math scrolls (`.katex-display { overflow-x:auto }`).
-  Inline math `$x^2$` converts only on the closing `$` (Milkdown input rule
-  `/\$([^$]+)\$/`), so there's no preview while typing the content. `editor-math-preview.js`
+  Inline math `$x^2$` converts when its pair is complete (Milkdown's input rule
+  for the closing `$`; any other order: Inline Markdown in any order, which
+  replaced a second conversion in `editor-inline-math.js`: a letter typed
+  between two literal `$` — `\$5 和 \$6` — made a formula of both prices), so
+  there's no preview while typing the content. `editor-math-preview.js`
   (#45) adds a live KaTeX tooltip near the caret while typing an unclosed `$<mathy>`
   span — purely additive (reads state + renders a floating div, no typing change),
   wired via `prosePluginsCtx` (the channel for raw ProseMirror plugins; `crepe.editor.use`
@@ -2754,7 +2911,9 @@ start of a session and triage new families.
 
 Rich/source sync work: run the seeded fuzzer (`npm run fuzz:rich-source-ui`,
 `FUZZ_FORMAT=1` adds shortcut formatting over ranges and block conversions,
-`FUZZ_UI=1` the slash menu, block-handle drags and table row / column handles),
+`FUZZ_UI=1` the slash menu, block-handle drags and table row / column handles,
+`FUZZ_INDENT=1` Mod+] / Mod+[, `FUZZ_PAIRS=1` inline pairs typed out of order
+and edits over whole selected blocks),
 reproduce with `scripts/lib/probe-session.mjs`, and follow
 [`docs/rich-source-fuzzing.md`](./docs/rich-source-fuzzing.md) (triage flow,
 fixed families with root causes, prioritized open list). UI tests must wait

@@ -103,8 +103,8 @@ export function useSourceModeSwitch({
   const flushRichSource = useCallback(async (id) => {
     const api = editorApis.current[id]
     const markdown = typeof api?.flushMarkdownSettled === 'function'
-      ? await api.flushMarkdownSettled()
-      : api?.flushMarkdown?.()
+      ? await api.flushMarkdownSettled({ settle: true })
+      : api?.flushMarkdown?.({ settle: true })
     if (typeof markdown !== 'string') return false
     const current = tabsRef.current.find((tab) => tab.id === id)
     if (!current) return false
@@ -362,6 +362,18 @@ export function useSourceModeSwitch({
       return true
     }
 
+    // The user's first input in the shown pane ends the retries: a wheel right
+    // after the switch was scrolled back, and a retry between a press and its
+    // release moved the text under the pointer (2026-12-12). Capture phase, so
+    // it counts before anything the input does.
+    const inputEvents = ['wheel', 'pointerdown', 'touchmove', 'keydown']
+    const onUserInput = (event) => {
+      if (event.type === 'keydown' && ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return
+      const pane = sourceMode ? sourceRef.current : editorHostRef.current
+      if (pane?.contains(event.target)) supersededByUserFocus = true
+    }
+    inputEvents.forEach((name) => window.addEventListener(name, onUserInput, { capture: true, passive: true }))
+
     // The first restore must happen in the layout phase, before the newly
     // visible pane can receive input. Deferring every restore to RAF leaves a
     // real window where fast typing lands in the stale hidden-pane selection.
@@ -402,6 +414,7 @@ export function useSourceModeSwitch({
       clearTimeout(t2)
       clearTimeout(t3)
       tailCleans.forEach(clearTimeout)
+      inputEvents.forEach((name) => window.removeEventListener(name, onUserInput, { capture: true }))
     }
   }, [activeIdRef, editorApis, editorHostRef, findStateRef, focusedTabRef, richLoadingRef, sourceMode])
 

@@ -125,7 +125,7 @@ export function createStrikeGuardPlugin() {
         // `~30~` earlier would also block a `~~x~~` being closed at the
         // cursor. Apply that strike here, as the rule would have.
         const strike = !critic && view.state.schema.marks.strike_through
-        const closing = strike && /(?<![\w:/])~~([^~](?:[^]*?[^~])?)~~$/.exec(textBefore + text)
+        const closing = strike && /(?<![\w:/\\])~~([^~\s](?:[^]*?[^~\s\\])?)~~$/.exec(textBefore + text)
         if (closing) {
           const start = from - textBefore.length + closing.index
           const contentEnd = start + 2 + closing[1].length

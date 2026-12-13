@@ -59,3 +59,78 @@ export function alignText(value, source, start, end) {
   return map
 }
 
+// Where the content of a node that holds text starts in the source, or null.
+const CONTENT_PREFIX = {
+  paragraph: /^/,
+  heading: /^(?:#{1,6}(?=[\t ])[\t ]*)?/, // none: underlined with === / ---
+  tableCell: /^\|?[\t ]*/,
+  emphasis: /^[*_]/,
+  strong: /^(?:\*\*|__)/,
+  delete: /^~{1,2}/,
+  link: /^\[/,
+  linkReference: /^\[/,
+  subscript: /^~/,
+  superscript: /^\^/
+}
+const contentStart = (node, source) => {
+  const start = node.position?.start?.offset
+  if (!Number.isInteger(start)) return null
+  if (node.type === 'hmHtmlSpan') return source.startsWith(node.open, start) ? start + node.open.length : null
+  const prefix = CONTENT_PREFIX[node.type]?.exec(source.slice(start, start + 16))
+  return prefix ? start + prefix[0].length : null
+}
+
+// The text children of a node that holds text, followed through the source.
+// Milkdown's remarkLineBreak splits a text at soft breaks into pieces WITHOUT
+// positions before the sub/superscript and highlight parses run, so pieces
+// are followed from the start of the content / the previous positioned
+// sibling: a split break skips the line ending and the next line's
+// indentation / quote prefix. Not followed, `H~2~O` on a paragraph's second
+// line stayed text, and after a line break inside bold an escaped `\==g==`
+// reopened as a highlight (fuzz seed 9208).
+//   texts:      text child -> { map, end } (see alignText; `end`: its end in
+//               the source); absent when it cannot be followed
+//   references: the breaks written as a character reference
+export function alignChildren(node, source) {
+  const texts = new Map()
+  const references = new Set()
+  const bound = Number.isInteger(node.position?.end?.offset) ? node.position.end.offset : source.length
+  let cursor = contentStart(node, source)
+  node.children.forEach((kid, index) => {
+    const start = kid.position?.start?.offset
+    const end = kid.position?.end?.offset
+    if (Number.isInteger(start) && Number.isInteger(end)) {
+      const map = kid.type === 'text' ? alignText(kid.value, source, start, end) : null
+      if (map) texts.set(kid, { map, end })
+      cursor = end
+      return
+    }
+    if (cursor === null) return
+    if (kid.type === 'text') {
+      const map = alignText(kid.value, source, cursor, bound)
+      if (map) texts.set(kid, { map, end: map.end })
+      cursor = map ? map.end : null
+      return
+    }
+    if (kid.type === 'break') {
+      const rest = source.slice(cursor, bound)
+      const ending = /^[\t ]*(?:\r\n|\r|\n)/.exec(rest)
+      if (!ending) {
+        // A line break written as a character reference (`&#10;`, the
+        // serializer's empty line inside a paragraph) is split off too. It
+        // sits mid-line: nothing to skip after it. Without this, every `=`
+        // after one counted and `a\n&#10;\==g==` reopened as a highlight.
+        const reference = /^[\t ]*(?:&#(?:0*13|[xX]0*[dD]);)?&#(?:0*10|[xX]0*[aA]);|^[\t ]*&#(?:0*13|[xX]0*[dD]);/.exec(rest)
+        if (reference) references.add(kid)
+        cursor = reference ? cursor + reference[0].length : null
+        return
+      }
+      cursor += ending[0].length
+      const next = node.children[index + 1]?.value?.[0]
+      while (cursor < bound && (source[cursor] === ' ' || source[cursor] === '\t' || (source[cursor] === '>' && next !== '>'))) cursor += 1
+      return
+    }
+    cursor = null
+  })
+  return { texts, references }
+}

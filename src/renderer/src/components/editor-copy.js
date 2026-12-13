@@ -2,6 +2,8 @@
 // so pasted output keeps its formatting in apps that ignore external CSS
 // (WeChat, email, Notion…).
 
+import { DOMSerializer } from '@milkdown/prose/model'
+
 const COPY_STYLES = {
   H1: 'font-size:1.8em;font-weight:700;line-height:1.3;margin:0.6em 0 0.4em;',
   H2: 'font-size:1.5em;font-weight:700;line-height:1.3;margin:0.6em 0 0.4em;',
@@ -271,6 +273,25 @@ export function restoreClonedTaskLabels(clone, range) {
     const live = liveItems[index].querySelector(':scope > .label-wrapper')
     if (live?.querySelector('.label.checked, .label.unchecked')) li.prepend(live.cloneNode(true))
   })
+}
+
+// A cloned code block is the editor around the code: the language button,
+// 复制, line numbers, only the lines CodeMirror has drawn — all pasted as text
+// ("js 复制 1 let a = 1"). The code itself comes from the document. Clone and
+// live blocks pair up like the list items above. True: some were replaced.
+export function materializeCopiedCodeBlocks(clone, range, view) {
+  const cloned = [...clone.querySelectorAll('.milkdown-code-block')]
+  if (!cloned.length) return false
+  const live = [...view.dom.querySelectorAll('.milkdown-code-block')].filter((block) => range.intersectsNode(block))
+  if (live.length !== cloned.length) return false
+  const serializer = DOMSerializer.fromSchema(view.state.schema)
+  cloned.forEach((block, index) => {
+    const { parentElement } = live[index]
+    const pos = view.posAtDOM(parentElement, Array.prototype.indexOf.call(parentElement.childNodes, live[index]))
+    const node = view.nodeDOM(pos) === live[index] ? view.state.doc.nodeAt(pos) : null
+    if (node?.type.spec.code) block.replaceWith(serializer.serializeNode(node))
+  })
+  return true
 }
 
 export function inlineRichStyles(root, { selectionOrderedLists = false } = {}) {

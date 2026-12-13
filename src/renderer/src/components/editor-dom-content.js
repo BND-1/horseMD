@@ -10,6 +10,7 @@ import {
   copiedMarkdownContent,
   copiedPlainText,
   inlineRichStyles,
+  materializeCopiedCodeBlocks,
   materializeCopiedSoftBreaks,
   restoreClonedTaskLabels
 } from './editor-copy.js'
@@ -20,6 +21,7 @@ import { imageFolderFor } from '../lib/image-folder.js'
 import { attachPlainTextDropHandler } from './editor-drop-text.js'
 import { hasStructuredWebHtml } from './editor-web-paste.js'
 import { foldedSelectionRange } from './editor-heading-fold.js'
+import { blockRange, deleteBlockRange } from './editor-block-range.js'
 import { mountLinkCard } from './editor-link-card.js'
 import { readMermaidCodeSource, renderMermaidForExport } from './editor-mermaid.js'
 
@@ -109,6 +111,7 @@ export function mountEditorContentBindings({
         ? view.serializeForClipboard(foldedSlice).dom
         : selectedCells || range.cloneContents())
       if (range) restoreClonedTaskLabels(wrapper, range)
+      const codeFromDocument = Boolean(range) && materializeCopiedCodeBlocks(wrapper, range, view)
       materializeCopiedSoftBreaks(wrapper)
       // A mid-list selection clones <li> without its list wrapper. Whether the
       // items were ordered is only visible in the LIVE dom — inspect it before
@@ -124,7 +127,7 @@ export function mountEditorContentBindings({
       // text-only paste targets showed the number split from its text.
       const plain = foldedSlice
         ? copiedPlainText(wrapper, foldedSlice.content.textBetween(0, foldedSlice.content.size, '\n\n'), { layout: true })
-        : copiedPlainText(wrapper, selection?.toString() || '')
+        : copiedPlainText(wrapper, selection?.toString() || '', { layout: codeFromDocument })
       let serialized = ''
       if (!view.state.selection.empty) {
         try {
@@ -157,20 +160,35 @@ export function mountEditorContentBindings({
       return false
     }
   }
+  // What the selection takes in beyond its text: the section of a folded
+  // heading, whole code blocks and tables at its ends.
+  const selectedRange = () => {
+    const folded = foldedSelectionRange(view.state)
+    const blocks = blockRange(view.state)
+    if (!folded || !blocks) return folded || blocks
+    return { from: Math.min(folded.from, blocks.from), to: Math.max(folded.to, blocks.to) }
+  }
   const onCopy = (event) => {
-    fillClipboard(event, view.hasFocus() || view.dom.contains(window.getSelection()?.anchorNode) ? foldedSelectionRange(view.state) : null)
+    fillClipboard(event, view.hasFocus() || view.dom.contains(window.getSelection()?.anchorNode) ? selectedRange() : null)
   }
   // Cut of a folded heading takes its section with it (ProseMirror's own cut
   // would remove the heading alone and leave the content to the heading
   // before). Read-only views never get here (capture-phase block).
   const onCut = (event) => {
     if (!view.editable) return
-    const folded = foldedSelectionRange(view.state)
-    if (!folded || !fillClipboard(event, folded)) return
+    const range = selectedRange()
+    if (!range || !fillClipboard(event, range)) return
     event.stopPropagation()
     markUserEdit?.()
-    const tr = view.state.tr.delete(folded.from, folded.to)
-    tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(folded.from, tr.doc.content.size))))
+    if (blockRange(view.state)) {
+      const tr = view.state.tr
+      deleteBlockRange(tr, range)
+      view.dispatch(tr.scrollIntoView().setMeta('uiEvent', 'cut'))
+      view.focus()
+      return
+    }
+    const tr = view.state.tr.delete(range.from, range.to)
+    tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(range.from, tr.doc.content.size))))
     view.dispatch(tr.scrollIntoView().setMeta('uiEvent', 'cut'))
   }
 
@@ -192,6 +210,10 @@ export function mountEditorContentBindings({
   }
   const onDropImage = (event) => {
     if (!imageHandlingActive(event)) return
+    // Something dragged inside the document. Chromium adds the file of a
+    // dragged picture: dropping one made a second copy in the image folder
+    // instead of moving it (ProseMirror's drop does).
+    if (view.dragging) return
     if (insertDroppedMedia(event)) return
     const files = [...(event.dataTransfer?.files || [])].filter((file) => file.type.startsWith('image/'))
     if (!files.length) return

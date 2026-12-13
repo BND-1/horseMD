@@ -1,10 +1,11 @@
 // Real Electron regression for the fixed app viewport and wide-table scrolling.
 // Starts its own hidden built app with scripts/fixtures/table-scroll.md.
+import { fileURLToPath } from 'node:url'
 import { sleep } from './lib/cdp.mjs'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { typeTextLikeUser } from './lib/human-input.mjs'
 
-const fixture = process.env.TABLE_FIXTURE || new URL('./fixtures/table-scroll.md', import.meta.url).pathname
+const fixture = process.env.TABLE_FIXTURE || fileURLToPath(new URL('./fixtures/table-scroll.md', import.meta.url))
 const port = Number(process.env.CDP_PORT || 9222)
 
 function verifyLayout(result, label) {

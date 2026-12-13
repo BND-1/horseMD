@@ -4,7 +4,7 @@
 //   `<mark class="hm-hl-red">x</mark>` → highlight of that color
 // Both also around other formatting (#173).
 
-import { alignText } from './source-text-align.js'
+import { alignChildren } from './source-text-align.js'
 
 // `==text==` → highlight, also around other formatting (#173, Typora
 // parity: `==a **b** c==`). Markdown splits such content into several
@@ -41,59 +41,15 @@ const yellowNode = (children) => ({ type: 'highlight', color: 'yellow', data: { 
 
 // For each text child: the value indexes of `=` written escaped / as a
 // reference (a Set), absent when the child cannot be followed through the
-// source. Milkdown's remarkLineBreak splits a paragraph's text at soft
-// breaks into pieces WITHOUT positions (before this transform runs), so
-// unpositioned pieces are followed from the paragraph start / the previous
-// positioned sibling: a split break skips the line ending and the next
-// line's indentation / quote prefix.
+// source.
 function escapedEqualsByChild(node, source) {
   const found = new Map()
   if (!source) return found
-  const startOf = (n) => n?.position?.start?.offset
-  const endOf = (n) => n?.position?.end?.offset
-  const bound = Number.isInteger(endOf(node)) ? endOf(node) : source.length
-  let cursor = node.type === 'paragraph' && Number.isInteger(startOf(node)) ? startOf(node) : null
-  const record = (kid, map) => {
+  for (const [kid, { map }] of alignChildren(node, source).texts) {
     const escaped = new Set()
     map.forEach((entry, index) => { if (entry?.plain === false && kid.value[index] === '=') escaped.add(index) })
     found.set(kid, escaped)
   }
-  node.children.forEach((kid, index) => {
-    const start = startOf(kid)
-    const end = endOf(kid)
-    if (Number.isInteger(start) && Number.isInteger(end)) {
-      if (kid.type === 'text') {
-        const map = alignText(kid.value, source, start, end)
-        if (map) record(kid, map)
-      }
-      cursor = end
-      return
-    }
-    if (cursor === null) return
-    if (kid.type === 'text') {
-      const map = alignText(kid.value, source, cursor, bound)
-      if (map) { record(kid, map); cursor = map.end } else cursor = null
-      return
-    }
-    if (kid.type === 'break') {
-      const rest = source.slice(cursor, bound)
-      const ending = /^[\t ]*(?:\r\n|\r|\n)/.exec(rest)
-      if (!ending) {
-        // A line break written as a character reference (`&#10;`, the
-        // serializer's empty line inside a paragraph) is split off too. It
-        // sits mid-line: nothing to skip after it. Without this, every `=`
-        // after one counted and `a\n&#10;\==g==` reopened as a highlight.
-        const reference = /^[\t ]*(?:&#(?:0*13|[xX]0*[dD]);)?&#(?:0*10|[xX]0*[aA]);|^[\t ]*&#(?:0*13|[xX]0*[dD]);/.exec(rest)
-        cursor = reference ? cursor + reference[0].length : null
-        return
-      }
-      cursor += ending[0].length
-      const next = node.children[index + 1]?.value?.[0]
-      while (cursor < bound && (source[cursor] === ' ' || source[cursor] === '\t' || (source[cursor] === '>' && next !== '>'))) cursor += 1
-      return
-    }
-    cursor = null
-  })
   return found
 }
 
@@ -247,8 +203,18 @@ export const highlightUnsafe = { character: '=', inConstruct: 'phrasing', before
 // in a table cell that `==` paired with a later highlight's (fuzz seed 6142).
 // Applied to the text handler's output: an unescaped `==` that could open,
 // right after an escaped punctuation character other than `=`, gets its `\`.
+// The same where the text starts with it: the character before (a cell's `|`,
+// the `*` closing an italic) counts there too, and a cell written `\==后== f`
+// was saved without its `\` (fuzz seed 9402). `info`: what is before / after
+// the text in the output.
 const SKIPPED_HIGHLIGHT_ESCAPE = /((?:^|[^\\])(?:\\\\)*\\[!-/:-<>-@[-`{-~])==(?=[^=\s}])/g
-export const restoreHighlightEscapes = (written) => (written.includes('==') ? written.replace(SKIPPED_HIGHLIGHT_ESCAPE, '$1\\==') : written)
+export const restoreHighlightEscapes = (written, { before = '', after = '' } = {}) => {
+  if (!written.includes('==')) return written
+  const next = after.slice(0, 1)
+  let text = (written + next).replace(SKIPPED_HIGHLIGHT_ESCAPE, '$1\\==')
+  if (/^==[^=\s}]/.test(text) && !/[{=]$/.test(before)) text = `\\${text}`
+  return next ? text.slice(0, -1) : text
+}
 
 // Stringify direction (remark handler, registered on remarkStringifyOptionsCtx).
 // yellow → ==text== ; red/blue → <mark class="hm-hl-…">text</mark> (round-trips

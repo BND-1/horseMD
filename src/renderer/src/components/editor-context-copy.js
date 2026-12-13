@@ -7,7 +7,10 @@ import { EditorView as CodeMirrorView } from '@codemirror/view'
 // text/markdown contract (and CodeMirror's own partial-copy handling).
 // 剪切 (#200) is the same with the browser's cut: ProseMirror / CodeMirror
 // write the clipboard as for Cmd/Ctrl+X and delete the selection.
+// `keepSelection`: the click was on a selection of whole blocks
+// (editor-block-range.js); it is copied, not the code under the pointer.
 export function captureEditorContextCopy(view, target, {
+  keepSelection = false,
   findCodeMirror = element => CodeMirrorView.findFromDOM(element),
   executeCopy = document => document.execCommand('copy'),
   executeCut = document => document.execCommand('cut')
@@ -19,7 +22,7 @@ export function captureEditorContextCopy(view, target, {
   const perform = (cut = false) => {
     try { return (cut ? executeCut : executeCopy)(document) === true } catch { return false }
   }
-  const codeRoot = target?.closest?.('.cm-editor')
+  const codeRoot = keepSelection ? null : target?.closest?.('.cm-editor')
   if (codeRoot && view.dom.contains(codeRoot)) {
     let codeView
     try { codeView = findCodeMirror(codeRoot) } catch { return null }
@@ -46,7 +49,7 @@ export function captureEditorContextCopy(view, target, {
   // A cell selection keeps the DOM selection on one cell only; rebuilding a
   // TextSelection from it would copy that single cell.
   const cellSelection = typeof selection.forEachCell === 'function'
-  if (!cellSelection && browserSelection && !browserSelection.isCollapsed) {
+  if (!keepSelection && !cellSelection && browserSelection && !browserSelection.isCollapsed) {
     // A selection in a different mounted tab must never be copied by this menu.
     if (!view.dom.contains(browserSelection.anchorNode) ||
         !view.dom.contains(browserSelection.focusNode)) return null

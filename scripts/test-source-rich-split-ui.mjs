@@ -84,10 +84,9 @@ async function assertLeadingSourceCaret({ evaluate, send }, selector, text) {
     const style = getComputedStyle(textarea)
     return {
       offset,
-      // Click into the first glyph, not merely in the padding. Chromium has
-      // historically placed this at offset +1 for Markdown punctuation/CJK;
-      // source caret handling must snap that leading hit area back to offset 0.
-      x: rect.left + parseFloat(style.paddingLeft) + Math.max(4, parseFloat(style.fontSize) * 0.55),
+      // The left half of the first glyph is before it, as in any editor
+      // (its right half is after it: test-source-caret-ui.mjs).
+      x: rect.left + parseFloat(style.paddingLeft) + parseFloat(style.fontSize) * 0.2,
       y: rect.top + parseFloat(style.paddingTop) + (line * parseFloat(style.lineHeight)) + (parseFloat(style.fontSize) / 2),
       textStartX: rect.left + parseFloat(style.paddingLeft)
     }

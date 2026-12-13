@@ -3,6 +3,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { sleep } from './lib/cdp.mjs'
+import { MOD_MODIFIER, pressKey } from './lib/human-input.mjs'
 import { assertPublishedBy, publishMark } from './lib/publish-path.mjs'
 
 const root = `/tmp/horsemd-empty-bullet-literal-ordered-fence-${process.pid}`
@@ -107,11 +108,11 @@ try {
   await assertPublishedBy(evaluate, async () => {
     assert.equal(spaceOnly.preserve.some((e) => e.reason === 'diverged-inline-ordered-input-rule' && e.preserved === true), true, 'space-only frame did not use the reversible inline ordered input-rule bridge')
   }, 'space-only ordered input-rule frame', { since: spaceMark })
-  // The ordered input rule cannot wrap an item's first paragraph: the item
-  // holds the text `1. `. The source reprint spells that text (`- 1\.`, the
-  // trailing blank has no Markdown); the legacy path wrote a temporary nested
-  // ordered slot (`-   1. `).
-  assert.equal(spaceOnly.integrity.some((e) => e.candidate.includes('\n-   1. \n\n```txt') || e.candidate.includes('\n- 1\\.\n\n```txt')), true, 'space-only authored source did not encode the temporary nested ordered slot')
+  // The typed marker makes the item a numbered one (2026-12-12); one undo
+  // gives the text back, and typing goes on in it.
+  assert.equal(spaceOnly.integrity.some((e) => e.ok === true && e.candidate.includes('\n- u高科技\n\n1.\n\n```txt')), true, 'the typed `1. ` did not make the item a numbered one')
+  await pressKey(app.send, { key: 'z', code: 'KeyZ', modifiers: MOD_MODIFIER })
+  await sleep(600)
 
   await rawKey(app, '测', 'KeyA', 65, '测')
   await sleep(1000)
@@ -121,7 +122,7 @@ try {
   assert.equal(continued.toasts.some((t) => /保存已暂停|无法安全映射|原文件未被覆盖|Save paused/.test(t)), false, 'continuing after literal marker showed warning')
   assert.equal(continued.integrity.some((e) => e.candidate.includes('\n- 1\\. 测\n\n```txt')), true, 'continued authored source did not restore - 1\\. 测 literal spelling')
   assert.equal(continued.integrity.some((e) => e.candidate.includes('```txt\n尼玛，吗了解\n了几百块\n```')), true, 'authored fence changed')
-  console.log('PASS empty bullet -> literal 1. -> isolated space input-rule -> continued text stays source-equivalent')
+  console.log('PASS empty bullet -> literal 1. -> isolated space (numbered item) -> undo -> continued text stays source-equivalent')
 } finally {
   await stopBuiltElectron(app, { removeProfile: true })
   await rm(root, { recursive: true, force: true })

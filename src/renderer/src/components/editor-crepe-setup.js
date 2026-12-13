@@ -5,6 +5,7 @@ import {
   editorViewOptionsCtx,
   nodeViewCtx,
   prosePluginsCtx,
+  parserCtx,
   remarkCtx,
   remarkPluginsCtx,
   remarkStringifyOptionsCtx,
@@ -55,6 +56,8 @@ import { createHeadingFoldPlugin } from './editor-heading-fold.js'
 import { createImageAlignPlugin } from './editor-image-align.js'
 import { createKatexDomPrunePlugin } from './editor-katex-dom-prune.js'
 import { createInlineCodeEditingPlugin } from './editor-inline-code.js'
+import { inlinePairsPlugin } from './editor-inline-pairs.js'
+import { blockRangePlugin } from './editor-block-range.js'
 import { createHtmlTokenEditingPlugin } from './editor-html-token-editing.js'
 import { createTaskListInputPlugin } from './editor-task-list.js'
 import { createSourceTransactionDispatch } from './editor-source-transactions.js'
@@ -75,6 +78,7 @@ import { remarkTaskParagraphPosition } from '../lib/remark-task-paragraph-positi
 import { inlineCodeAtomsPlugin } from './editor-inline-code-atoms.js'
 import { textblockNewlinesPlugin } from './editor-textblock-newlines.js'
 import { createListTypeSyncPlugin } from '../lib/list-type-sync.js'
+import { listIndentKeymap, listMarkerInItemPlugin } from './editor-list-indent.js'
 import { autolinkSafeLinkHandler, deleteStringifyHandler, emphasisStringifyHandler, safeTrailingWhitespaceTextHandler, strongStringifyHandler, tableStringifyHandler, taskListItemStringifyHandler } from '../lib/remark-text-handler.js'
 import { remarkFixMarkerOffsetForBom } from '../lib/remark-marker-bom-fix.js'
 import { remarkSpacedLinkDestinations } from '../lib/remark-spaced-link-destination.js'
@@ -142,6 +146,8 @@ export function createConfiguredCrepe({
   isReadOnly,
   onFrontmatterValueChange,
   onInlineCodeValueChange,
+  // (view, imageBlockPos | null): completed inline Markdown was converted.
+  onInlinePairConverted,
   onSlashCommand,
   onSourceTransactions,
   // () => true while source mode / a reload replaces the document.
@@ -278,6 +284,9 @@ export function createConfiguredCrepe({
     })
 
     ctx.update(prosePluginsCtx, (plugins) => [
+      // Keys on a selection that takes in whole code blocks / tables. First:
+      // the others read the caret such a selection starts at.
+      blockRangePlugin({ onEdit: markUserEdit }),
       createStrikeGuardPlugin(),
       createAngleAutolinkInputPlugin(),
       // Typing the `>` of an HTML tag makes it HTML (Typora parity).
@@ -288,6 +297,10 @@ export function createConfiguredCrepe({
       createHeadingFoldPlugin(getT),
       createImageAlignPlugin({ getT, onEdit: markUserEdit }),
       tableBreakKeymap(),
+      // Mod+] / Mod+[, Tab / Shift+Tab: Typora's list indentation.
+      listIndentKeymap(),
+      // `1. ` / `- ` typed in an item of the other kind changes that item.
+      listMarkerInItemPlugin(),
       // Mod+U: <u> on a selection / off the run at the caret (Typora).
       keymap({ 'Mod-u': toggleUnderline }),
       // Cells and headings are one line: no soft breaks in them (#171).
@@ -309,6 +322,14 @@ export function createConfiguredCrepe({
       createInlineCodeEditingPlugin({
         onEdit: markUserEdit,
         onValueChange: onInlineCodeValueChange
+      }),
+      // Inline Markdown completed in any order (`` typed first, then filled).
+      inlinePairsPlugin({
+        getRemark: () => ctx.get(remarkCtx),
+        parse: (markdown) => { const parser = ctx.get(parserCtx); return (parser.unmemoized || parser)(markdown) },
+        getSyntax: getMarkdownSyntax,
+        isProgrammaticChange,
+        onConverted: onInlinePairConverted
       }),
       // Editing existing inline code and <kbd>/<samp>/<var>/<tt>: the side at
       // their edges, arrows, clicks, delimiters shown inside, IME.

@@ -3,7 +3,8 @@
 // GFM table cells must be a single line; the only valid in-cell break is <br>.
 // Three surgical pieces, none of which touch Milkdown's node definitions:
 //   1. keymap     — Enter / Shift+Enter inside a cell inserts a hardbreak node
-//                   (renders as <br> in the editor).
+//                   (renders as <br> in the editor); Enter at the very start of
+//                   the table opens a line above it instead.
 //   2. serialize  — a custom remark `break` handler emits <br> *only* inside a
 //                   tableCell; everywhere else it defers to the default (so normal
 //                   paragraph line breaks are unchanged).
@@ -14,6 +15,7 @@ import { keymap } from '@milkdown/prose/keymap'
 import { baseKeymap, chainCommands } from '@milkdown/prose/commands'
 import { styledHardBreak } from '../lib/serializer-style.js'
 import { appendRowFromLastCell, insertRowBelow } from './editor-table-insert.js'
+import { lineAboveTable, lineBelowSelectedHtml } from './editor-block-gaps.js'
 
 const BR_RE = /^<br\s*\/?>$/i
 // Node types whose children are phrasing content — the only places an inline
@@ -124,9 +126,11 @@ export function tableBreakKeymap() {
     return true
   }
   // Mod+Enter in a cell inserts a row under the current one and Tab in the
-  // last cell adds a row (Typora; #181). Enter stays the in-cell line break.
+  // last cell adds a row (Typora; #181). Enter stays the in-cell line break,
+  // except at the very start of the table: there the whole table moves down a
+  // line (user feedback 2026-12-12; Word, Google Docs).
   return keymap({
-    Enter: insertBreak,
+    Enter: chainCommands(lineAboveTable, lineBelowSelectedHtml, insertBreak),
     'Shift-Enter': chainCommands(insertBreak, splitHeading, softBreak),
     'Mod-Enter': insertRowBelow,
     Tab: appendRowFromLastCell

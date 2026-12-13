@@ -8,6 +8,7 @@ import { markdownOffsetToPmPos, pmPosToMarkdownOffset, scrollAnchorPairs } from 
 import { createPdfSourceFromEditor } from './editor-pdf-content.js'
 import { suspendHeadingFolds } from './editor-heading-fold.js'
 import { settleHtmlBlocks } from './editor-html-block.js'
+import { settleInlinePairs } from './editor-inline-pairs.js'
 import { applyHighlightInView, toggleHighlightCommand } from './editor-highlight.js'
 import { codeMirrorSelectionInfo } from './editor-codemirror-selection.js'
 import {
@@ -204,9 +205,12 @@ export function createEditorApi({
     return null
   }
 
-  const flushMarkdown = ({ force = false } = {}) => {
+  // `force`: a save or an export. `settle`: the user leaves rich mode. Either
+  // way the document is done with: a pair the caret is still in is converted.
+  const flushMarkdown = ({ force = false, settle = false } = {}) => {
     if (isDestroyed?.() || !crepeRef.current) return null
     try {
+      const settled = (force || settle) && settleInlinePairs(viewRef?.current)
       // A reading-only source toggle must not serialize an entire large
       // ProseMirror document. The flag is raised synchronously for every user
       // edit and cleared only after markdownUpdated (or this flush) commits the
@@ -216,7 +220,7 @@ export function createEditorApi({
       // Saves and exports pass `force` because data durability outranks that
       // optimization: a node view can have a visible transaction even if an
       // edit-intent event was missed or an asynchronous callback is delayed.
-      if (!force && !hasPendingRichFlush?.()) return lastMarkdownRef.current
+      if (!force && !settled && !hasPendingRichFlush?.()) return lastMarkdownRef.current
       // An unforced flush during IME composition would sync uncommitted
       // candidate text; keep the pending flag and let compositionend publish.
       // Composition in the editor's own text (not a stale flag left by one

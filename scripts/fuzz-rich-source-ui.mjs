@@ -19,6 +19,11 @@
 //                 selections, italic / strike / inline code / highlight,
 //                 heading levels, paragraph, quote, bullet / ordered list
 //                 (opt-in: it changes every seed's ops; the nightly run sets it)
+//   FUZZ_INDENT=1 also press Mod+] / Mod+[ (list indentation, 2026-12-12)
+//   FUZZ_PAIRS=1  also type inline Markdown out of order (both delimiters, then
+//                 the text; the opening one last) and delete / type over
+//                 selections that take in whole code blocks / tables
+//                 (2026-12-12)
 //   FUZZ_UI=1     also use the editor's own UI (2026-11-04): the slash menu
 //                 on a new line (`/h2`, `/table`, `/java`…), dragging a block
 //                 by its handle onto another block, the table row / column
@@ -151,6 +156,18 @@ const FORMAT_OPS = [
   ['quote', 1],
   ['bulletList', 1],
   ['orderedList', 1]
+]
+// Mod+] / Mod+[ (list indentation, also of tables, images, quotes) over a
+// caret or a selection of several lines.
+const INDENT_OPS = [
+  ['indent', 5],
+  ['outdent', 4],
+  ['selectLines', 3]
+]
+// Inline pairs completed out of order; edits over whole blocks.
+const PAIR_OPS = [
+  ['pair', 8],
+  ['blocksEdit', 2]
 ]
 // The editor's own UI: slash menu, block drag, table handles.
 const UI_OPS = [
@@ -725,6 +742,59 @@ async function performOp(app, op, rand) {
     case 'delete': await pressKey(app.send, { key: 'Delete' }); return {}
     case 'tab': await pressKey(app.send, { key: 'Tab' }); return {}
     case 'shiftTab': await pressKey(app.send, { key: 'Tab', modifiers: SHIFT }); return {}
+    case 'indent': await pressKey(app.send, { key: ']', code: 'BracketRight', modifiers: MOD }); return {}
+    case 'outdent': await pressKey(app.send, { key: '[', code: 'BracketLeft', modifiers: MOD }); return {}
+    case 'pair': {
+      const [open, text, close] = pick(rand, [['`', 'code x', '`'], ['**', '粗体', '**'], ['*', 'it', '*'], ['_', 'it', '_'], ['~~', '删', '~~'], ['==', 'hi', '=='], ['$', 'x^2', '$'], ['[', '文字', '](a.md)'], ['![', '图', '](p.png)'], ['<u>', 'un', '</u>'], ['<kbd>', 'K', '</kbd>'], ['***', 'b', '***']])
+      const order = pick(rand, ['middle', 'middle', 'opening', 'closing'])
+      const left = async (count) => { for (let index = 0; index < count; index += 1) await pressKey(app.send, { key: 'ArrowLeft' }) }
+      if (order === 'middle') { await typeChars(app, open + close); await left(close.length); await typeChars(app, text) }
+      else if (order === 'opening') { await typeChars(app, text + close); await left(text.length + close.length); await typeChars(app, open) }
+      else await typeChars(app, open + text + close)
+      const then = pick(rand, ['stay', 'right', 'end', 'type'])
+      if (then === 'right') for (let index = 0; index < 3; index += 1) await pressKey(app.send, { key: 'ArrowRight' })
+      if (then === 'end') await pressKey(app.send, { key: 'End' })
+      if (then === 'type') await typeChars(app, 'q')
+      return { open, order, then }
+    }
+    case 'blocksEdit': {
+      // A selection whose ends are in two blocks, at least one a whole code
+      // block or table, as a drag makes it.
+      const range = await app.evaluate(`(() => {
+        const view = globalThis.__hmSourceReprintHarness?.view?.()
+        if (!view) return null
+        const blocks = []
+        view.state.doc.forEach((node, offset) => blocks.push({ node, offset }))
+        const closed = blocks.map((block, index) => ({ ...block, index })).filter(({ node }) => ['code_block', 'table'].includes(node.type.name))
+        if (!closed.length) return null
+        const one = closed[Math.floor(${rand()} * closed.length)]
+        const other = blocks[Math.max(0, Math.min(blocks.length - 1, one.index + [-2, -1, 1, 2][Math.floor(${rand()} * 4)]))]
+        if (other.offset === one.offset) return null
+        const [first, last] = other.offset < one.offset ? [other, one] : [one, other]
+        const TextSelection = Object.getPrototypeOf(view.state.selection.constructor).findFrom(view.state.doc.resolve(0), 1, true).constructor
+        const inside = ({ node, offset }, end) => {
+          let at = null
+          node.descendants((child, pos) => { if (child.isTextblock) { if (at == null || end) at = offset + 1 + pos + 1 + (end ? child.content.size : 0) } return true })
+          return node.isTextblock ? offset + 1 + (end ? node.content.size : 0) : at
+        }
+        const from = inside(first, false), to = inside(last, true)
+        if (from == null || to == null) return null
+        try { view.focus(); view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, to))) } catch { return null }
+        return { first: first.node.type.name, last: last.node.type.name, from, to }
+      })()`)
+      if (!range) return { skipped: true }
+      const edit = pick(rand, ['Backspace', 'Delete', 'Enter', 'type', 'none'])
+      if (edit === 'type') await typeChars(app, '替换')
+      else if (edit === 'Enter') await pressKey(app.send, { key: 'Enter', text: '\r' })
+      else if (edit !== 'none') await pressKey(app.send, { key: edit })
+      return { ...range, edit }
+    }
+    case 'selectLines': {
+      const key = pick(rand, ['ArrowUp', 'ArrowDown'])
+      const count = 1 + Math.floor(rand() * 4)
+      for (let index = 0; index < count; index += 1) await pressKey(app.send, { key, modifiers: SHIFT })
+      return { key, count }
+    }
     case 'arrow': {
       const key = pick(rand, ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'])
       const count = 1 + Math.floor(rand() * 5)
@@ -830,12 +900,16 @@ async function checkpoint({ app, file, seedDir, index, port }) {
   // Leave source mode so the live PM doc is the authoritative view.
   await setSourceMode(app, false)
   await sleep(700)
-  const live = await docJson(app)
+  // The caret is still inside an inline pair it completed: shown as what it
+  // will be, turned into it by the switch to source (editor-inline-pairs.js).
+  const pending = await app.evaluate(`Boolean(globalThis.__hmSourceReprintHarness?.view()?.state['hm-inline-pairs$']?.to)`)
+  let live = await docJson(app)
   // What the source view says before saving (rich → source flush path).
   await setSourceMode(app, true)
   const sourceView = await app.evaluate(`[...document.querySelectorAll('textarea.source-editor')].find((node) => node.offsetParent)?.value ?? null`)
   await setSourceMode(app, false)
   const liveAfterRoundTrip = await docJson(app)
+  if (pending) live = liveAfterRoundTrip
   const hadFab = await app.evaluate(`Boolean(document.querySelector('.hm-save-fab'))`)
   if (hadFab) {
     await app.evaluate(`document.querySelector('.hm-save-fab')?.click()`)
@@ -913,7 +987,7 @@ async function runSeed(seed) {
     // Start like a user: click into the document first.
     report.ops.push({ index: -1, op: 'click', target: await clickRandomText(app, rand) })
     for (let index = 0; index < opsPerSeed; index += 1) {
-      const op = weighted(rand, [...OPS, ...(process.env.FUZZ_FORMAT === '1' ? FORMAT_OPS : []), ...(process.env.FUZZ_UI === '1' ? UI_OPS : []), ...(process.env.FUZZ_PASTE === '1' ? PASTE_OPS : [])])
+      const op = weighted(rand, [...OPS, ...(process.env.FUZZ_FORMAT === '1' ? FORMAT_OPS : []), ...(process.env.FUZZ_UI === '1' ? UI_OPS : []), ...(process.env.FUZZ_PASTE === '1' ? PASTE_OPS : []), ...(process.env.FUZZ_INDENT === '1' ? INDENT_OPS : []), ...(process.env.FUZZ_PAIRS === '1' ? PAIR_OPS : [])])
       let detail = {}
       try {
         detail = await performOp(app, op, rand)

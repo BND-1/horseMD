@@ -27,6 +27,8 @@ FUZZ_SEEDS=31,32,33 FUZZ_OPS=200 FUZZ_CHECKPOINT=40 \
 - 产物：`$FUZZ_OUT/seed-N/report.json`（op 日志、checkpoint 结论、首次 PAUSE 的 trace 尾部：integrity/diff/coordinator/journal(40)/preserve/flush/各 owner trace）、`checkpoint-K.md`（保存字节）、CORRUPT 时另存 live/reopened/source-view。
 - 操作权重见 `OPS`；夹具为中英文混合文档（标题、软换行段落、嵌套列表、有序、任务、引用、代码块、表格、分隔线）。`FUZZ_FIXTURE=path` 可换夹具。`FUZZ_PASTE=1` 额外加入粘贴操作（代码块、列表、表格、引用、公式、多行纯文本，40% 用 CRLF；#171 之前粘贴从未被模糊测试覆盖）；默认关闭，因为加入新操作会改变每个种子的操作序列，文档里引用的种子号会失效。
 - `FUZZ_FORMAT=1` 额外加入按快捷键的格式操作（2026-11-04）：Shift+方向键扩选、斜体 / 删除线 / 行内代码 / 高亮、标题级别、正文、引用、无序 / 有序列表。同样默认关闭（会改变种子序列）；夜间长跑打开它。
+- `FUZZ_INDENT=1` 额外加入 Mod+] / Mod+[ 和按行扩选（2026-12-12，列表缩进）。默认关闭。
+- `FUZZ_PAIRS=1` 额外加入两种操作（2026-12-12）：`pair` 按乱序输入 12 种成对符号（先中间、先开头、先结尾），光标留在里面或移出；`blocksEdit` 选中若干整块后退格 / 删除 / 回车 / 打字。默认关闭。checkpoint 时光标还在没转换的成对符号里，保存会先把它转成格式，所以这时拿保存之后的文档和重开的文档比。它找到的：粗体 / 斜体里换行之后的原样 `==`，重开后变成高亮（种子 9208）。
 - `FUZZ_UI=1` 额外加入编辑器自己的界面操作（2026-11-04）：斜杠菜单（`/h1` `/table` `/mermaid` …）、拖动块手柄、表格行 / 列手柄的按钮。报告里 `dragBlock` 带 `dropped`，没落下时 `why`（`no-handle` / `drop-not-handled`）；第一批种子 33 次拖动只落下 4 次（等手柄只等了 300 ms），改为最多等 1.4 s 后 27 次落下 23 次。
 - 跑 UI 回归或 fuzz 时**不要重建 out/**（会让中途启动的实例失败）。
 

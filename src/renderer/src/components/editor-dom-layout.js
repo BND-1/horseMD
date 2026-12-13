@@ -1,6 +1,8 @@
 import { TextSelection } from '@milkdown/prose/state'
 import { TableMap, cellAround } from '@milkdown/prose/tables'
 import { mountTableActionMenuRetention } from './editor-table-action-menu.js'
+import { mountBlockGaps } from './editor-block-gaps.js'
+import { createDragSelect } from './editor-drag-select.js'
 import { mountTableInsertButtons } from './editor-table-insert-buttons.js'
 
 const clamp = (value, min, max) => {
@@ -932,9 +934,13 @@ export function mountEditorLayoutBindings({ view, host, cleanups, markUserEdit, 
     return value && value !== key ? value : fallback
   }
   mountTableInsertButtons({ view, host, cleanups, markUserEdit, onRichEditPending, t })
+  // After the gaps' own listener (an ancestor, so it runs first).
+  const { follow: followDrag } = createDragSelect({ view, scrollEl, cleanups })
+  mountBlockGaps({ view, host, scrollEl, cleanups, markUserEdit, reportActiveBlock, followDrag })
 
   const onBlankAreaMouseDown = (event) => {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+    if (event.defaultPrevented) return // a gap between two blocks (editor-block-gaps.js)
     if (event.target.closest?.('button, input, textarea, select, a')) return
     const nestedEditable = event.target.closest?.('[contenteditable="true"]')
     if (nestedEditable && nestedEditable !== view.dom) return
@@ -969,6 +975,8 @@ export function mountEditorLayoutBindings({ view, host, cleanups, markUserEdit, 
     view.dispatch(tr.setSelection(TextSelection.atEnd(tr.doc)).scrollIntoView())
     view.focus()
     reportActiveBlock()
+    // Dragged up from there: from the end of the document.
+    followDrag(event, { anchor: { pos: view.state.doc.content.size }, owned: true })
   }
   const blankAreaTarget = scrollEl || host
   blankAreaTarget.addEventListener('mousedown', onBlankAreaMouseDown)

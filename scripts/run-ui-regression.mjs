@@ -125,6 +125,34 @@ const standalone = [
     script: 'scripts/test-theme-surfaces-ui.mjs'
   },
   {
+    name: 'Panels and block controls: every icon and text readable in 9 themes',
+    script: 'scripts/test-panel-contrast-ui.mjs'
+  },
+  {
+    name: 'A line between two blocks by a click, at a table start by Enter, from the menu',
+    script: 'scripts/test-block-gaps-ui.mjs'
+  },
+  {
+    name: 'Source mode: the drawn caret is where the native one is',
+    script: 'scripts/test-source-caret-ui.mjs'
+  },
+  {
+    name: 'List indent / outdent: mixed lists, tables, images, text; typed markers; saved bytes',
+    script: 'scripts/test-list-indent-ui.mjs'
+  },
+  {
+    name: 'Inline Markdown completed in any typing order (pure)',
+    script: 'scripts/test-inline-pairs.mjs'
+  },
+  {
+    name: 'Inline Markdown looks the same however it was typed: orders, IME, undo, save inside, reopen',
+    script: 'scripts/test-inline-pairs-ui.mjs'
+  },
+  {
+    name: 'Selecting across code blocks and tables: drags, delete / type / IME / cut / paste / move, reading mode',
+    script: 'scripts/test-drag-select-ui.mjs'
+  },
+  {
     name: 'Inline tags + toolbar: deletes keep one <kbd>, right-click removes <u> / <kbd>, Mod+U, the toolbar stays and follows its size',
     script: 'scripts/test-inline-tags-ui.mjs'
   },

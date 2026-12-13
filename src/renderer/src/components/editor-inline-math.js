@@ -31,31 +31,6 @@ export function inlineMathAtCaret(text, offset) {
   return findInlineMathSpans(text).find((span) => offset > span.from && offset < span.to) || null
 }
 
-const textblockStream = (node) => {
-  let text = ''
-  node.forEach((child) => {
-    text += child.isText ? child.text : '\uFFFC'.repeat(child.nodeSize)
-  })
-  return text
-}
-
-// Code is text: `$…$` in a code block (a code_block is a textblock too) is
-// never math. Committed there, the math node split the block and the rest
-// of its lines became a paragraph — on a source-mode switch, the blur that
-// commits (fuzz seed 5714).
-const inCode = ($pos) => Boolean($pos.parent.type.spec.code) ||
-  $pos.marks().some((mark) => mark.type.spec.code)
-
-const pendingAtSelection = (state) => {
-  const { selection } = state
-  if (!selection.empty || !selection.$head.parent.isTextblock || inCode(selection.$head)) return null
-  const $head = selection.$head
-  const span = inlineMathAtCaret(textblockStream($head.parent), $head.parentOffset)
-  if (!span) return null
-  const start = $head.start()
-  return { from: start + span.from, to: start + span.to, value: span.value }
-}
-
 const mathNodeAtDeleteBoundary = (state, key) => {
   const { selection } = state
   if (!selection.empty) return null
@@ -68,30 +43,13 @@ const mathNodeAtDeleteBoundary = (state, key) => {
   return { node, pos }
 }
 
+// Backspace / Delete beside a formula selects it first. Text becomes a formula
+// in editor-inline-pairs.js, when an edit completes its `$…$`. (This plugin
+// did that as well, for whatever stood between two `$` around the caret: a
+// letter typed in `\$5 和 \$6` made a formula of the two prices.)
 export function createInlineMathEditingPlugin({ getDeleteMode = () => 'protect' } = {}) {
   return new Plugin({
     key: INLINE_MATH_KEY,
-    state: {
-      init: () => null,
-      apply(tr, pending, _oldState, newState) {
-        const meta = tr.getMeta(INLINE_MATH_KEY)
-        if (meta?.clear) return null
-        if (pending && tr.docChanged) {
-          pending = {
-            ...pending,
-            from: tr.mapping.map(pending.from),
-            to: tr.mapping.map(pending.to, -1)
-          }
-        }
-        if (!tr.docChanged) return pending
-        const current = pendingAtSelection(newState)
-        if (current) return current
-        if (!pending || pending.to > newState.doc.content.size) return null
-        return newState.doc.textBetween(pending.from, pending.to) === `$${pending.value}$`
-          ? pending
-          : null
-      }
-    },
     props: {
       handleKeyDown(view, event) {
         if (event.isComposing || (event.key !== 'Backspace' && event.key !== 'Delete')) return false
@@ -114,32 +72,6 @@ export function createInlineMathEditingPlugin({ getDeleteMode = () => 'protect' 
         )
         return true
       }
-    },
-    appendTransaction(transactions, _oldState, newState) {
-      const pending = INLINE_MATH_KEY.getState(newState)
-      if (!pending) return null
-      const commit = transactions.some((tr) => tr.getMeta(INLINE_MATH_KEY)?.commit)
-      const caretInside = newState.selection.empty &&
-        newState.selection.head > pending.from && newState.selection.head < pending.to
-      if (!commit && caretInside) return null
-
-      const mathType = newState.schema.nodes.math_inline
-      if (!mathType || pending.to > newState.doc.content.size) return null
-      if (newState.doc.textBetween(pending.from, pending.to) !== `$${pending.value}$`) return null
-      if (inCode(newState.doc.resolve(pending.from))) return newState.tr.setMeta(INLINE_MATH_KEY, { clear: true })
-      return newState.tr
-        .replaceWith(pending.from, pending.to, mathType.create({ value: pending.value }))
-        .setMeta(INLINE_MATH_KEY, { clear: true })
-    },
-    view(view) {
-      const onBlur = () => {
-        setTimeout(() => {
-          if (!INLINE_MATH_KEY.getState(view.state)) return
-          view.dispatch(view.state.tr.setMeta(INLINE_MATH_KEY, { commit: true }))
-        }, 0)
-      }
-      view.dom.addEventListener('blur', onBlur, true)
-      return { destroy: () => view.dom.removeEventListener('blur', onBlur, true) }
     }
   })
 }

@@ -97,7 +97,7 @@ async function main() {
         Object.assign(mirror.style, { position: 'absolute', left: '-9999px', top: '0', visibility: 'hidden', whiteSpace: 'pre-wrap', width: t.clientWidth + 'px' })
         mirror.textContent = t.value.slice(0, offset)
         const s = document.createElement('span'); s.textContent = '\\u200b'; mirror.appendChild(s)
-        return s.offsetTop - parseFloat(cs.paddingTop)
+        return s.offsetTop // the scrollTop that puts this line at the top of the pane
       }
       window.__lines = (re) => { const v = ta().value; const out = []; let m; const rx = new RegExp(re, 'gm'); while ((m = rx.exec(v))) out.push(m.index); return out }
       window.__scrollSource = (top) => { const t = ta(); t.dispatchEvent(new WheelEvent('wheel', { bubbles: true })); t.scrollTop = top; t.dispatchEvent(new Event('scroll')) }

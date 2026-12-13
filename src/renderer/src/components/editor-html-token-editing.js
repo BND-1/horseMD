@@ -111,6 +111,11 @@ function setSide(state, pos, range) {
   return tr.setMeta(INSIDE, range ? 'in' : 'out')
 }
 
+// For a transaction that makes a token around its caret: inside it.
+export function enterToken(tr, mark, context) {
+  return tr.setStoredMarks(mark.addToSet(withoutTokens(context))).setMeta(INSIDE, 'in')
+}
+
 // `pos` of the state before `transactions`, in the state after them.
 function mapPos(transactions, pos) {
   return transactions.reduce((at, tr) => tr.mapping.map(at, -1), pos)
@@ -314,6 +319,16 @@ export function createHtmlTokenEditingPlugin({ onEdit, onValueChange } = {}) {
       decorations,
 
       handleKeyDown(view, event) {
+        // End / Home (⌘→ / ⌘← on a Mac) with the caret at the token's own
+        // edge: the line ends after the delimiter. The caret does not move,
+        // so nothing else would say it left.
+        const toEnd = event.key === 'End' || (event.metaKey && event.key === 'ArrowRight')
+        const toStart = event.key === 'Home' || (event.metaKey && event.key === 'ArrowLeft')
+        if ((toEnd || toStart) && !event.shiftKey && !event.isComposing) {
+          const context = caretContext(view.state)
+          if (context?.inside && context.inside === (toEnd ? context.before : context.after)) view.dispatch(setSide(view.state, context.head, null))
+          return false
+        }
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return false
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return false
         const { state } = view

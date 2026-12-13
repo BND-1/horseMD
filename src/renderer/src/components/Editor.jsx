@@ -28,6 +28,8 @@ import { createImagePersister } from './editor-image-persistence.js'
 import { caretBelowImage, imageInsertion } from './editor-image-insert.js'
 import { runHeadingFold } from './editor-heading-fold.js'
 import { runTableMenuAction } from './editor-table-insert.js'
+import { insertEmptyLine } from './editor-block-gaps.js'
+import { runListIndent } from './editor-list-indent.js'
 import { alignTargetOf, setImageAlign, targetAlign } from './editor-image-align.js'
 import { removeHtmlSpanAtSelection } from './editor-html-span-commands.js'
 import { settleHtmlBlocks } from './editor-html-block.js'
@@ -595,10 +597,18 @@ export default function Editor({
       if (!insertion) return
       markUserEdit()
       v.dispatch(insertion.tr.scrollIntoView())
-      if (insertion.block == null) return
+      if (insertion.block != null) continueBelowImage(v, insertion.block)
+    }
+    const continueBelowImage = (v, block) => {
       publishReprintNow(v.state.doc)
-      const below = caretBelowImage(v.state, insertion.block)
+      const below = caretBelowImage(v.state, block)
       if (below) v.dispatch(below.scrollIntoView())
+    }
+    const handleInlinePairConverted = (v, imageBlock) => {
+      markUserEdit()
+      // A typed image alone on its line: the caret goes on below it.
+      if (imageBlock != null && v.state.selection.from === imageBlock) continueBelowImage(v, imageBlock)
+      else publishReprintNow(v.state.doc)
     }
     resizeImageRef.current = (element, ratio) => {
       const v = viewRef.current
@@ -990,6 +1000,7 @@ export default function Editor({
       isReadOnly: () => readOnlyRef.current,
       onFrontmatterValueChange: handleFrontmatterValueChange,
       onInlineCodeValueChange: handleInlineCodeValueChange,
+      onInlinePairConverted: handleInlinePairConverted,
       onSlashCommand: handleSlashCommand,
       onSourceTransactions: handleSourceTransactions,
       isProgrammaticChange: () => Boolean(programmaticReplaceRef.current),
@@ -1970,6 +1981,25 @@ export default function Editor({
           if (done) v.focus()
           return done
         }
+        // 插入空行 › 在上方 / 在下方 ('above' | 'below').
+        api.insertEmptyLine = (side) => {
+          const v = viewRef.current
+          if (!v || !v.editable) return false
+          markUserEdit()
+          return insertEmptyLine(v, side)
+        }
+        // 缩进 › 增加缩进 / 减少缩进 ('in' | 'out'): the same as Mod+] / Mod+[.
+        api.listIndent = (direction) => {
+          const v = viewRef.current
+          if (!v || !v.editable) return false
+          markUserEdit()
+          const done = runListIndent(v, direction)
+          if (done) {
+            publishReprintNow(v.state.doc)
+            v.focus()
+          }
+          return done
+        }
         const {
           getPdfSource,
           getMarkdown,
@@ -2758,6 +2788,61 @@ export default function Editor({
                 </div>
                 <div className="block-menu-divider" />
               </>
+            )}
+            {ctxMenu.emptyLine && (ctxMenu.emptyLine.above != null || ctxMenu.emptyLine.below != null) && (
+              <div className="block-menu-submenu-parent">
+                <button className="block-menu-item block-menu-submenu-trigger" data-context-submenu-trigger="empty-line" aria-haspopup="menu">
+                  <span className="block-menu-short">↵</span>
+                  <span className="block-menu-name">{t('block.insertLine')}</span>
+                  <span className="block-menu-arrow" aria-hidden="true">›</span>
+                </button>
+                <div className="block-menu-submenu" data-context-submenu="empty-line" role="menu">
+                  {[['above', '↑'], ['below', '↓']].map(([side, icon]) => (
+                    <button
+                      key={side}
+                      className="block-menu-item"
+                      data-insert-line={side}
+                      disabled={ctxMenu.emptyLine[side] == null}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        setCtxMenu(null)
+                        apiRef.current?.insertEmptyLine?.(side)
+                      }}
+                    >
+                      <span className="block-menu-short">{icon}</span>
+                      <span className="block-menu-name">{t('block.insertLine.' + side)}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {ctxMenu.listIndent && (ctxMenu.listIndent.in || ctxMenu.listIndent.out) && (
+              <div className="block-menu-submenu-parent">
+                <button className="block-menu-item block-menu-submenu-trigger" data-context-submenu-trigger="list-indent" aria-haspopup="menu">
+                  <span className="block-menu-short">⇥</span>
+                  <span className="block-menu-name">{t('block.indent')}</span>
+                  <span className="block-menu-arrow" aria-hidden="true">›</span>
+                </button>
+                <div className="block-menu-submenu" data-context-submenu="list-indent" role="menu">
+                  {[['in', '→', ']'], ['out', '←', '[']].map(([direction, icon, key]) => (
+                    <button
+                      key={direction}
+                      className="block-menu-item"
+                      data-list-indent={direction}
+                      disabled={!ctxMenu.listIndent[direction]}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        setCtxMenu(null)
+                        apiRef.current?.listIndent?.(direction)
+                      }}
+                    >
+                      <span className="block-menu-short">{icon}</span>
+                      <span className="block-menu-name">{t('block.indent.' + direction)}</span>
+                      <span className="block-menu-sc">{window.api?.platform === 'darwin' ? '⌘' + key : 'Ctrl+' + key}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
             {!ctxMenu.listConversion && (
               <div className="block-menu-submenu-parent">

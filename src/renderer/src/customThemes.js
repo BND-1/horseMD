@@ -191,15 +191,33 @@ const rewriteCss = (css, mapSelector) => {
 export const scopeThemeCss = (css) => rewriteCss(css, scopeThemeSelector)
 export const boostUserCss = (css) => rewriteCss(css, boostUserSelector).css
 
+// The page's text colour under the theme, for the controls drawn on the page
+// (app.css --page-*): read from a hidden copy of the document's own elements,
+// so it is right before an editor is mounted too.
+function measurePageInk() {
+  if (!document.body.classList.contains('hm-has-custom-theme')) return
+  const probe = document.createElement('div')
+  probe.className = 'pane-center'
+  probe.style.cssText = 'position:fixed;width:0;height:0;overflow:hidden;visibility:hidden'
+  probe.innerHTML = '<div class="milkdown"><div class="ProseMirror markdown-body" id="write"></div></div>'
+  document.body.appendChild(probe)
+  const ink = getComputedStyle(probe.querySelector('#write')).color
+  probe.remove()
+  document.body.style.setProperty('--hm-page-ink', ink)
+}
+
 export function applyCustomTheme(css) {
   if (!css) {
     if (styleEl) styleEl.textContent = ''
+    document.body.style.removeProperty('--hm-page-ink')
     document.body.classList.remove('hm-has-custom-theme', 'hm-theme-default-bg', 'hm-theme-font')
     return
   }
   if (!styleEl) {
     styleEl = document.createElement('style')
     styleEl.id = 'hm-custom-theme'
+    // A remote @import arrives later and can change the colours.
+    styleEl.addEventListener('load', measurePageInk)
     // Append last so it overrides the bundled app/Crepe CSS for equal specificity.
     document.head.appendChild(styleEl)
     watchStyleOrder()
@@ -210,6 +228,7 @@ export function applyCustomTheme(css) {
   document.body.classList.toggle('hm-theme-default-bg', !scoped.background)
   document.body.classList.toggle('hm-theme-font', Boolean(scoped.font))
   enforceStyleOrder()
+  measurePageInk()
 }
 
 // User CSS snippets (issue #81) are injected into their own <style> tag after

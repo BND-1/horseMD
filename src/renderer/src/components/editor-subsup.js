@@ -11,14 +11,15 @@
 //              delimiter → a `subscript` / `superscript` mdast node with exact
 //              source positions (the reprint engine keeps the authored bytes).
 //              The text is aligned to the source so an escaped `\~` never
-//              delimits; a text node that cannot be aligned is left alone.
+//              delimits, also after a line break (alignChildren); a text
+//              node that cannot be aligned is left alone.
 //   stringify: `~content~` / `^content^`, spaces written `\ `.
 //   typing:    the closing delimiter converts, like `==highlight==`.
 import { markRule } from '@milkdown/prose'
 import { $inputRule, $markSchema, $remark } from '@milkdown/utils'
 import { setLoneTildeEscaping } from '../lib/remark-text-handler.js'
 import { setHtmlMarkTags } from './editor-html-span.js'
-import { alignText } from '../lib/source-text-align.js'
+import { alignChildren } from '../lib/source-text-align.js'
 
 const KINDS = {
   subscript: { char: '~', tag: 'sub' },
@@ -63,29 +64,28 @@ const contentValue = (raw) => raw.replace(/\\ /g, ' ')
 // exact positions (the source reprint keeps the authored bytes).
 function pairDelimiters(node, source, starts, kinds) {
   const kids = node.children
+  if (!kids.some((kid) => kid.type === 'text' && kinds.some((name) => kid.value.includes(KINDS[name].char)))) return false
+  const aligned = alignChildren(node, source)
   const info = kids.map((kid) => {
-    if (kid.type !== 'text') return null
-    const start = kid.position?.start?.offset
-    const end = kid.position?.end?.offset
-    if (!Number.isInteger(start) || !Number.isInteger(end)) return null
-    const map = alignText(kid.value, source, start, end)
-    return map ? { value: kid.value, map, start, end } : null
+    const found = aligned.texts.get(kid)
+    return found ? { value: kid.value, map: found.map, end: found.end } : null
   })
   if (!info.some((entry) => entry && kinds.some((name) => entry.value.includes(KINDS[name].char)))) return false
   const escapedBlank = (entry, at) => entry.map[at]?.plain === false ||
     (entry.value[at] === ' ' && entry.value[at - 1] === '\\' && entry.map[at - 1]?.plain)
   const literalBlank = (entry, at) => isBlank(entry.value[at]) && !escapedBlank(entry, at)
-  const nestedBlankFree = (child) => {
+  const nestedBlankFree = (child, { texts, references }) => {
     if (child.type === 'inlineCode' || child.type === 'inlineMath' || child.type === 'html' || child.type === 'image') return true
+    // A line of the source that ends here is a blank like any other.
+    if (child.type === 'break') return !child.data?.isInline || references.has(child)
     if (child.type === 'text') {
-      const start = child.position?.start?.offset
-      const end = child.position?.end?.offset
-      const map = Number.isInteger(start) && Number.isInteger(end) ? alignText(child.value, source, start, end) : null
-      const entry = { value: child.value, map: map || [] }
+      const entry = { value: child.value, map: texts.get(child)?.map || [] }
       for (let at = 0; at < child.value.length; at += 1) if (literalBlank(entry, at)) return false
       return true
     }
-    return Array.isArray(child.children) ? child.children.every(nestedBlankFree) : true
+    if (!Array.isArray(child.children)) return true
+    const inner = alignChildren(child, source)
+    return child.children.every((kid) => nestedBlankFree(kid, inner))
   }
   // The character just before / after (k, at); 'x' for a non-text sibling.
   const charAt = (k, at) => {
@@ -99,7 +99,7 @@ function pairDelimiters(node, source, starts, kinds) {
   for (let k = 0; k < kids.length; k += 1) {
     const entry = info[k]
     if (!entry) {
-      if (!nestedBlankFree(kids[k])) for (const name of kinds) pending[name] = null
+      if (!nestedBlankFree(kids[k], aligned)) for (const name of kinds) pending[name] = null
       continue
     }
     for (let at = 0; at < entry.value.length; at += 1) {

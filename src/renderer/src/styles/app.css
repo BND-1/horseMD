@@ -265,7 +265,7 @@ body.theme-morandi-dark {
 }
 /* Subfolder hint for a nested theme css (e.g. amatriz · coding). */
 .theme-custom-dir {
-  color: var(--faint);
+  color: var(--panel-faint);
   font-size: 0.85em;
 }
 /* Section label + separator + folder/gallery actions in the theme menu. */
@@ -275,7 +275,7 @@ body.theme-morandi-dark {
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--faint);
+  color: var(--panel-muted);
 }
 .theme-menu-sep {
   height: 1px;
@@ -284,10 +284,40 @@ body.theme-morandi-dark {
 }
 .theme-menu .theme-menu-action {
   gap: 9px;
-  color: var(--muted);
+  color: var(--panel-muted);
 }
 .theme-menu .theme-menu-action:hover {
   color: var(--text);
+}
+
+/* Colours of controls (user report 2026-12-12: buttons hard to see on some
+   themes; test:panel-contrast-ui: icons 3:1, text 4.5:1 in every theme).
+   --panel-*: on a floating panel (--popover-bg). --muted / --faint are made for
+   the window's own background and are too weak on a dark theme's lighter panel.
+   --page-*: drawn straight on the document (code toolbar, block handle, fold
+   toggle, caption). A custom theme paints the page in its own colours while
+   --text / --icon stay the built-in theme's, so there they come from the
+   theme's text colour (customThemes.js measures it: --hm-page-ink). */
+body {
+  --on-accent: #fff; /* a button's label on --accent */
+  --panel-danger: color-mix(in srgb, var(--danger) 72%, var(--text-strong));
+  --panel-muted: color-mix(in srgb, var(--muted) 45%, var(--text));
+  --panel-faint: color-mix(in srgb, var(--muted) 80%, var(--text));
+  /* The chosen row: the accent's tint, dark (light) enough on --popover-selected. */
+  --panel-selected: color-mix(in srgb, var(--accent-strong) 72%, var(--text-strong));
+  --page-text: var(--text);
+  --page-icon: var(--icon);
+  --page-muted: var(--panel-muted);
+  --page-hover: var(--hover);
+}
+body.dark {
+  --on-accent: #1d1914; /* white on the dark themes' light accents: 2.5:1 */
+}
+body.hm-has-custom-theme {
+  --page-text: var(--hm-page-ink, var(--text));
+  --page-icon: color-mix(in srgb, var(--page-text) 78%, transparent);
+  --page-muted: var(--page-text);
+  --page-hover: color-mix(in srgb, var(--page-text) 14%, transparent);
 }
 
 /* While a custom (e.g. Typora) theme is active, let it own the writing-area
@@ -415,6 +445,11 @@ body.hm-has-custom-theme .milkdown .ProseMirror blockquote,
 body.hm-has-custom-theme .milkdown .ProseMirror th,
 body.hm-has-custom-theme .milkdown .ProseMirror td {
   color: inherit;
+}
+/* Selected text too: the built-in theme's strong text colour was near-black on
+   a dark custom theme. A theme's own ::selection still wins. */
+body.hm-has-custom-theme .milkdown .ProseMirror ::selection {
+  color: var(--page-text);
 }
 /* Typora: a theme that sets the page's font (html / body / :root / #write,
    `hm-theme-font`) sets the document's font. Our stack on .milkdown and
@@ -741,7 +776,7 @@ button:focus-visible,
   display: grid;
   place-items: center;
   border-radius: 12px;
-  color: #fff;
+  color: var(--on-accent);
   background: linear-gradient(135deg, var(--accent), var(--accent-strong));
   box-shadow: 0 4px 12px var(--accent-glow);
 }
@@ -951,7 +986,7 @@ button:focus-visible,
   border: none;
   border-radius: 10px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -1029,15 +1064,15 @@ button:focus-visible,
   color: var(--text-strong);
 }
 .tab-menu-item:disabled {
-  color: var(--faint);
+  color: color-mix(in srgb, var(--faint) 60%, var(--muted));
   cursor: default;
 }
 .tab-menu-item.danger {
-  color: var(--danger);
+  color: var(--panel-danger);
 }
 .tab-menu-item.danger:hover:not(:disabled) {
   background: color-mix(in srgb, var(--danger) 14%, transparent);
-  color: var(--danger);
+  color: var(--panel-danger);
 }
 .tab-menu-sep {
   height: 1px;
@@ -1058,7 +1093,7 @@ button:focus-visible,
 }
 .context-submenu-trigger svg {
   flex: 0 0 auto;
-  color: var(--faint);
+  color: var(--panel-faint);
 }
 .context-submenu-parent.is-open > .context-submenu-trigger {
   background: var(--popover-hover);
@@ -1157,7 +1192,7 @@ button:focus-visible,
 }
 .hm-rename-actions button.primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .hm-rename-actions button.primary:hover {
   background: var(--accent-strong);
@@ -1273,7 +1308,7 @@ button:focus-visible,
   font-size: 13px;
 }
 .hm-pdf-actions button:hover { background: var(--active); }
-.hm-pdf-actions button.primary { color: #fff; background: var(--accent); }
+.hm-pdf-actions button.primary { color: var(--on-accent); background: var(--accent); }
 .hm-pdf-actions button.primary:hover { background: var(--accent-strong); }
 .hm-pdf-actions button:disabled { opacity: 0.45; cursor: not-allowed; }
 
@@ -2278,7 +2313,7 @@ body.hm-row-resizing { cursor: row-resize; user-select: none; }
   background: var(--popover-hover);
   transform: translateX(2px);
 }
-.context-menu button.danger { color: var(--danger); }
+.context-menu button.danger { color: var(--panel-danger); }
 .context-menu button.danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .menu-sep {
   height: 1px;
@@ -2638,7 +2673,7 @@ body.hm-row-resizing { cursor: row-resize; user-select: none; }
   padding: 4px 12px;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 12.5px;
   font-weight: 600;
   transition: background 0.12s var(--ease-out);
@@ -3479,17 +3514,6 @@ body.hm-table-auto-wrap .milkdown .ProseMirror .hm-html-table-block td {
 .app.hm-selection-toolbar-disabled .milkdown .milkdown-toolbar {
   display: none !important;
 }
-/* Crepe colors toolbar-item icons with --crepe-color-outline, which the app
-   maps to --border — a low-contrast border tone that makes the selection
-   toolbar icons near-invisible on the toolbar surface (issue #33: dark/Morandi
-   were worst, #3a3630 on #24201c ≈ 1.5:1). Use a real icon color (--icon is
-   defined for light + dark, inherited by the Morandi themes). Hover/active
-   keep Crepe's accent override via their more-specific selectors. */
-.milkdown .milkdown-toolbar .toolbar-item,
-.milkdown .milkdown-toolbar .toolbar-item svg {
-  color: var(--icon);
-  fill: var(--icon);
-}
 /* Toolbar size (Settings › 编辑器, `selectionToolbarSize`; user report
    2026-11-27: at Crepe's 32 px buttons + 6 px margins the toolbar was ~450 px
    wide and the far buttons a long reach). Medium is Notion / Feishu size;
@@ -3810,7 +3834,7 @@ body.dark .hm-hl-swatch.hm-hl-blue { background: #4a78b8; }
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--muted) 72%, var(--text) 28%);
+  color: var(--panel-muted);
 }
 .block-menu-divider {
   height: 1px;
@@ -3840,7 +3864,7 @@ body.dark .hm-hl-swatch.hm-hl-blue { background: #4a78b8; }
   color: var(--text-strong);
 }
 .block-menu-item.active {
-  color: var(--accent-strong);
+  color: var(--panel-selected);
   font-weight: 600;
   background: var(--popover-selected);
 }
@@ -3848,7 +3872,7 @@ body.dark .hm-hl-swatch.hm-hl-blue { background: #4a78b8; }
   flex: 0 0 22px;
   font-size: 11px;
   font-weight: 700;
-  color: var(--faint);
+  color: var(--panel-faint);
   text-align: center;
 }
 .block-menu-item:hover .block-menu-short,
@@ -3861,14 +3885,14 @@ body.dark .hm-hl-swatch.hm-hl-blue { background: #4a78b8; }
 .block-menu-sc {
   font-family: var(--font-mono);
   font-size: 11px;
-  color: var(--faint);
+  color: var(--panel-faint);
 }
 .block-menu-submenu-parent {
   position: relative;
 }
 .block-menu-submenu-trigger .block-menu-arrow {
   flex: 0 0 auto;
-  color: var(--faint);
+  color: var(--panel-faint);
   font-size: 16px;
   line-height: 1;
 }
@@ -4043,7 +4067,7 @@ body.hm-full-width .source-editor {
 }
 ::highlight(hm-find-current) {
   background-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .hm-source-find-current {
   position: fixed;
@@ -4315,6 +4339,10 @@ body.hm-full-width .source-editor {
   font-size: 15px;
   font-weight: 500;
 }
+.palette-input input::placeholder,
+.milkdown .milkdown-code-block .search-box .search-input::placeholder {
+  color: var(--panel-faint);
+}
 .palette-input:focus-within {
   box-shadow: inset 0 -1px 0 var(--accent);
 }
@@ -4326,7 +4354,7 @@ body.hm-full-width .source-editor {
 .palette-empty {
   padding: 28px;
   text-align: center;
-  color: var(--faint);
+  color: var(--panel-faint);
   font-size: 14px;
 }
 .palette-item {
@@ -4348,13 +4376,14 @@ body.hm-full-width .source-editor {
 }
 .palette-item.sel {
   background: var(--popover-selected);
-  color: var(--accent-strong);
+  color: var(--panel-selected);
 }
-.palette-item.sel svg { color: var(--accent); }
+.palette-item.sel svg { color: var(--panel-selected); }
+.palette-item.sel .pi-hint { color: inherit; }
 .palette-item .pi-title { flex-shrink: 0; }
 .palette-item .pi-hint {
   margin-left: auto;
-  color: var(--faint);
+  color: var(--panel-muted);
   font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6153,7 +6182,7 @@ body.hm-full-width .source-editor {
 .welcome-actions .btn-primary {
   background: var(--accent);
   border-color: color-mix(in srgb, var(--accent-strong) 26%, transparent);
-  color: #fff;
+  color: var(--on-accent);
   box-shadow: 0 4px 12px var(--accent-glow);
 }
 .btn-primary:hover {
@@ -6289,6 +6318,10 @@ kbd {
 /* =====================================================
    Milkdown Theme — Enhanced rendering
    ===================================================== */
+/* --crepe-color-outline is Crepe's ICON colour (table, slash, link, image and
+   code menus, the block handle) as well as a few hairlines. It was --border,
+   which made every one of those icons 1.2–1.7:1 on its panel (#33 fixed only
+   the selection toolbar); the hairlines that show get --border back below. */
 body.light .milkdown {
   --crepe-color-background: var(--bg-editor);
   --crepe-color-on-background: var(--text);
@@ -6298,8 +6331,8 @@ body.light .milkdown {
   --crepe-color-surface: var(--popover-bg);
   --crepe-color-surface-low: var(--hover-elevated);
   --crepe-color-on-surface: var(--text-strong);
-  --crepe-color-on-surface-variant: var(--muted);
-  --crepe-color-outline: var(--border);
+  --crepe-color-on-surface-variant: var(--panel-muted);
+  --crepe-color-outline: var(--icon);
   --crepe-color-primary: var(--accent);
   --crepe-color-secondary: var(--accent-soft);
   --crepe-color-on-secondary: var(--accent-strong);
@@ -6317,8 +6350,8 @@ body.dark .milkdown {
   --crepe-color-surface: var(--popover-bg);
   --crepe-color-surface-low: var(--hover-elevated);
   --crepe-color-on-surface: var(--text-strong);
-  --crepe-color-on-surface-variant: var(--muted);
-  --crepe-color-outline: var(--border);
+  --crepe-color-on-surface-variant: var(--panel-muted);
+  --crepe-color-outline: var(--icon);
   --crepe-color-primary: var(--accent);
   --crepe-color-secondary: var(--accent-soft);
   --crepe-color-on-secondary: var(--accent-strong);
@@ -6329,6 +6362,32 @@ body.dark .milkdown {
   --crepe-color-hover: var(--hover);
   --crepe-color-selected: var(--accent-soft);
   --crepe-color-inline-area: var(--code-bg);
+}
+
+.milkdown .milkdown-code-block .cm-panel > button {
+  border-color: var(--border);
+}
+/* On the page, not on a panel: the page's colours (see --page-*). */
+.milkdown .milkdown-block-handle {
+  --crepe-color-outline: var(--page-icon);
+  --crepe-color-hover: var(--page-hover);
+}
+.milkdown .milkdown-code-block .tools .tools-button-group {
+  --crepe-color-on-surface-variant: var(--page-muted);
+}
+.milkdown .milkdown-image-block > .caption-input {
+  color: var(--page-text);
+  caret-color: var(--accent);
+}
+.milkdown .milkdown-image-block .image-edit .link-importer .placeholder {
+  color: var(--panel-muted);
+}
+.milkdown .milkdown-image-block .image-edit .link-importer .placeholder .uploader {
+  color: var(--accent-strong);
+}
+/* On a panel inside the document: never the page's inherited colour. */
+.milkdown .milkdown-code-block .language-picker {
+  color: var(--crepe-color-on-surface);
 }
 
 .milkdown {
@@ -6536,6 +6595,50 @@ body.hm-preserve-soft-breaks
 .milkdown .cm-editor .cm-content ::selection {
   /* keep the token's own color so highlighted code stays readable */
   color: inherit;
+}
+/* A pair of inline Markdown the caret is still in (editor-inline-pairs.js):
+   styled already, its delimiters shown until the caret leaves. */
+.milkdown .hm-pair-delimiter { color: var(--page-muted); }
+.milkdown :is(.hm-pair-strong, .hm-pair-strong-emphasis) { font-weight: 700; }
+.milkdown :is(.hm-pair-emphasis, .hm-pair-strong-emphasis) { font-style: italic; }
+.milkdown .hm-pair-strike_through { text-decoration: line-through; }
+.milkdown .hm-pair-highlight { background: #fff3a3; }
+body.dark .milkdown .hm-pair-highlight { background: #7a6c12; }
+.milkdown .hm-pair-link { color: var(--accent); border-bottom: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); }
+.milkdown .hm-pair-subscript { vertical-align: sub; font-size: 0.8em; }
+.milkdown .hm-pair-superscript { vertical-align: super; font-size: 0.8em; }
+/* Blocks wholly inside a selection (editor-drag-select.js `hm-in-range`): one
+   even tint over the block. The browser paints only the letters in a table,
+   and nothing in a code block the selection starts or ends in. */
+.milkdown .hm-in-range ::selection {
+  background: transparent !important;
+}
+/* Under the text, so the code stays as readable as before. */
+.milkdown .milkdown-code-block.hm-in-range .cm-editor {
+  background-image: linear-gradient(color-mix(in srgb, var(--accent) 28%, transparent) 0 0) !important;
+}
+.milkdown .milkdown-code-block.hm-in-range :is(.cm-gutters, .cm-activeLine, .cm-activeLineGutter) {
+  background-color: transparent !important;
+}
+.milkdown .milkdown-code-block.hm-in-range .preview-panel {
+  border-radius: var(--radius-sm);
+  background-image: linear-gradient(var(--accent-soft) 0 0);
+}
+/* The picture, not the margins around it. */
+.milkdown .milkdown-image-block.hm-in-range > .image-wrapper {
+  position: relative;
+}
+.milkdown .milkdown-image-block.hm-in-range > .image-wrapper::after {
+  content: '';
+  position: absolute;
+  inset: var(--hm-img-inset-b, 0px) 0;
+  z-index: 3;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  pointer-events: none;
+}
+.milkdown .milkdown-table-block.hm-in-range :is(th, td) {
+  background-image: linear-gradient(var(--accent-soft), var(--accent-soft));
 }
 /* Don't highlight the "active line" in code blocks — entering a code block would
    otherwise paint a band across the caret's line (and the first line on open).
@@ -7029,7 +7132,10 @@ body.hm-table-resizing * {
   padding: 3px;
   gap: 1px;
   border-radius: 16px;
-  background: color-mix(in srgb, var(--crepe-color-inverse) 60%, transparent);
+  background: color-mix(in srgb, var(--crepe-color-inverse) 80%, transparent);
+}
+.milkdown .milkdown-image-block .image-wrapper .operation > .operation-item {
+  opacity: 0.8; /* 0.6 was grey on grey over a light picture */
 }
 .hm-image-align button {
   display: grid;
@@ -7177,7 +7283,7 @@ body.hm-table-resizing * {
 }
 .block-menu-resize-label {
   font-size: 12px;
-  color: var(--muted);
+  color: var(--panel-muted);
   white-space: nowrap;
 }
 .block-menu-resize-presets {
@@ -7205,7 +7311,7 @@ body.hm-table-resizing * {
 .block-menu-resize-btn.is-active {
   background: var(--accent-soft);
   border-color: var(--accent);
-  color: var(--accent-strong);
+  color: var(--panel-selected);
   font-weight: 600;
 }
 /* Hovering a table edge is reserved for Crepe's add-row/add-column control.
@@ -7311,6 +7417,26 @@ body.hm-table-resizing .hm-table-insert-layer > * {
   opacity: 0;
   pointer-events: none;
 }
+
+/* A gap between two blocks that hold no caret (editor-block-gaps.js): the
+   line a click there writes on. */
+.hm-block-gap-layer {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  z-index: 5;
+  pointer-events: none;
+}
+.hm-block-gap-line {
+  position: absolute;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  opacity: 0.6;
+}
+.hm-block-gap-line[data-show='false'] { display: none; }
+.milkdown .ProseMirror.hm-in-block-gap { cursor: text; }
 
 /* Horizontal rule — elegant divider */
 .milkdown .ProseMirror hr {
@@ -8676,7 +8802,7 @@ body.dark .milkdown .ProseMirror .hm-review-card-text {
 .sync-attention-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
 .sync-attention-actions .settings-action-btn.primary {
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   background: var(--accent);
 }
 .sync-attention-actions .settings-action-btn.primary:hover { filter: brightness(1.05); }
@@ -8725,7 +8851,7 @@ body.dark .milkdown .ProseMirror .hm-review-card-text {
 .sync-e2ee-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sync-e2ee-actions .settings-action-btn.primary {
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   background: var(--accent);
 }
 .sync-e2ee-actions .settings-action-btn.primary:disabled { opacity: .6; }
@@ -8790,16 +8916,16 @@ body.dark .milkdown .ProseMirror .hm-review-card-text {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--muted);
+  color: var(--page-icon);
   font: 600 13px/1 var(--font-ui);
   cursor: pointer;
-  opacity: 0.55;
+  opacity: 0.75;
   transition: opacity 0.12s, background 0.12s, color 0.12s;
 }
 .hm-fold-layer .hm-fold-toggle:hover {
   opacity: 1;
-  background: var(--hover);
-  color: var(--text);
+  background: var(--page-hover);
+  color: var(--page-text);
 }
 .hm-fold-layer .hm-fold-toggle[data-folded="true"] {
   opacity: 1;
@@ -8891,7 +9017,7 @@ body.dark .milkdown .ProseMirror .hm-review-card-text {
 .hm-toast.sticky .hm-toast-action {
   padding: 7px 16px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
 }
 .hm-toast.sticky .hm-toast-action:hover { filter: brightness(1.07); }
@@ -9028,7 +9154,7 @@ body.dark .milkdown .ProseMirror .hm-review-card-text {
 .hm-sync-report-btn.primary {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
 }
 .hm-sync-report-btn.primary:hover { filter: brightness(1.07); }
@@ -9362,7 +9488,7 @@ body.dark .milkdown .ProseMirror .hm-review-card-text {
 .hm-history-btn.primary {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
 }
 .hm-history-btn.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.07); }
@@ -9507,7 +9633,7 @@ body.dark .milkdown .ProseMirror .hm-review-card-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--accent) !important;
+  color: var(--accent-strong) !important;
   text-align: left;
 }
 .hm-link-card-url:hover { text-decoration: underline; }
@@ -9520,7 +9646,7 @@ body.dark .milkdown .ProseMirror .hm-review-card-text {
   place-items: center;
   width: 26px;
   height: 26px;
-  color: var(--muted) !important;
+  color: var(--panel-muted) !important;
 }
 .hm-link-card button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
 .hm-link-card-btn:hover { color: var(--text) !important; }
@@ -9539,7 +9665,7 @@ body.dark .milkdown .ProseMirror .hm-review-card-text {
 .hm-link-card-field span {
   flex: none;
   width: 30px;
-  color: var(--muted);
+  color: var(--panel-muted);
 }
 .hm-link-card-field input {
   flex: 1;
@@ -9565,7 +9691,7 @@ body.dark .milkdown .ProseMirror .hm-review-card-text {
 .hm-link-card-actions button.primary {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .hm-link-card-actions button.primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
 
@@ -9880,10 +10006,10 @@ body.dark .sync-provider-mark.generic {
 .sync-connections .settings-action-btn.primary {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .sync-connections .settings-action-btn.primary:hover:not(:disabled) {
-  color: #fff;
+  color: var(--on-accent);
   filter: brightness(1.06);
 }
 .sync-connections .settings-action-btn:disabled { opacity: .6; cursor: default; }

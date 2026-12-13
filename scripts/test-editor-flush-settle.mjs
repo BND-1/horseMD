@@ -23,11 +23,11 @@ const blocked = await settleEditorMarkdown(() => {
 assert.equal(blocked, null)
 assert.equal(calls, 3, 'a persistent ambiguity must remain fail closed after bounded retries')
 
-let receivedForce = null
-await settleEditorMarkdown((options) => {
-  receivedForce = options.force
-  return 'ok'
-}, { force: true, delays: [] })
-assert.equal(receivedForce, true)
+let received = null
+const receive = (options) => { received = options; return 'ok' }
+await settleEditorMarkdown(receive, { force: true, delays: [] })
+assert.deepEqual(received, { force: true, settle: false })
+await settleEditorMarkdown(receive, { settle: true, delays: [0] })
+assert.deepEqual(received, { force: false, settle: true }, 'the switch to source converts the pair the caret is in')
 
 console.log('PASS editor flush settle: transient mappings retry; persistent ambiguity stays fail closed')

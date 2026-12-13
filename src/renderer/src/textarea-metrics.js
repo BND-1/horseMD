@@ -21,6 +21,22 @@ export const syncTextareaMirrorStyle = (textarea, mirror) => {
   return cs
 }
 
+// The box of the character at `offset` in a mirror's text node (which ends in
+// a U+200B, so there is one at the end of the text too). Its left edge is
+// where the browser draws the caret for that offset. A COLLAPSED range must
+// not be used for this: Chromium answers with the end of the previous line
+// for an empty line and for the start of a soft-wrapped row (2026-12-12: the
+// drawn source caret stayed put on the first Enter at a paragraph's end).
+export const mirrorCharRect = (range, text, offset) => {
+  const data = text.data
+  let start = Math.max(0, Math.min(offset, data.length - 1))
+  const isLow = (index) => { const c = data.charCodeAt(index); return c >= 0xdc00 && c <= 0xdfff }
+  if (start > 0 && isLow(start)) start -= 1
+  range.setStart(text, start)
+  range.setEnd(text, Math.min(data.length, start + (isLow(start + 1) ? 2 : 1)))
+  return range.getClientRects()[0] || range.getBoundingClientRect()
+}
+
 const createMirror = (textarea) => {
   const doc = textarea.ownerDocument
   const mirror = doc.createElement('div')
@@ -36,9 +52,7 @@ export const textareaOffsetY = (textarea, offset) => {
     const text = textarea.ownerDocument.createTextNode(value + '\u200b')
     mirror.appendChild(text)
     const range = textarea.ownerDocument.createRange()
-    range.setStart(text, Math.max(0, Math.min(offset, value.length)))
-    range.collapse(true)
-    return range.getBoundingClientRect().top - mirror.getBoundingClientRect().top
+    return mirrorCharRect(range, text, Math.min(offset, value.length)).top - mirror.getBoundingClientRect().top
   } finally {
     mirror.remove()
   }
@@ -55,11 +69,7 @@ export const textareaOffsetAtScrollTop = (textarea) => {
     mirror.appendChild(text)
     const range = textarea.ownerDocument.createRange()
     const baseTop = mirror.getBoundingClientRect().top
-    const yAt = (offset) => {
-      range.setStart(text, offset)
-      range.collapse(true)
-      return range.getBoundingClientRect().top - baseTop
-    }
+    const yAt = (offset) => mirrorCharRect(range, text, offset).top - baseTop
     let low = 0
     let high = value.length
     while (low < high) {
@@ -82,11 +92,7 @@ export const textareaOffsetsY = (textarea, offsets) => {
     mirror.appendChild(text)
     const range = textarea.ownerDocument.createRange()
     const baseTop = mirror.getBoundingClientRect().top
-    return offsets.map((offset) => {
-      range.setStart(text, Math.max(0, Math.min(offset, value.length)))
-      range.collapse(true)
-      return range.getBoundingClientRect().top - baseTop
-    })
+    return offsets.map((offset) => mirrorCharRect(range, text, Math.min(offset, value.length)).top - baseTop)
   } finally {
     mirror.remove()
   }

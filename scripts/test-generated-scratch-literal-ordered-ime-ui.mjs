@@ -3,6 +3,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { sleep } from './lib/cdp.mjs'
+import { MOD_MODIFIER, pressKey } from './lib/human-input.mjs'
 
 const root = `/tmp/horsemd-rs49-scratch-${process.pid}`
 const file = join(root, 'doc.md')
@@ -136,6 +137,14 @@ async function main() {
     await rawKey(app, '1', 'Digit1', 49, '1')
     await rawKey(app, '.', 'Period', 190, '.')
     await rawKey(app, ' ', 'Space', 32, ' ')
+    await sleep(700)
+    // The typed marker makes the item a numbered one (2026-12-12, Notion /
+    // Feishu); one undo gives the literal text back, as the user wants it here.
+    assert.equal(await app.evaluate(`(() => {
+      const editor = [...document.querySelectorAll('.ProseMirror')].find((node) => node.offsetParent)
+      return !!editor?.querySelector('ol > li, ol li') && !editor.querySelector('ul li')
+    })()`), true, '`1. ` in a bullet item makes it a numbered one')
+    await pressKey(app.send, { key: 'z', code: 'KeyZ', modifiers: MOD_MODIFIER })
     await sleep(700)
     const transient = await app.evaluate(`(() => {
       const editor = [...document.querySelectorAll('.ProseMirror')].find((node) => node.offsetParent)

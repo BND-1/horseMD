@@ -12,7 +12,7 @@
 //      525: text `段落==编` before a highlight reopened as a highlight).
 import assert from 'node:assert/strict'
 import { fromMarkdown } from 'mdast-util-from-markdown'
-import { gfmFromMarkdown } from 'mdast-util-gfm'
+import { gfmFromMarkdown, gfmToMarkdown } from 'mdast-util-gfm'
 import { gfm } from 'micromark-extension-gfm'
 import { findAndReplace } from 'mdast-util-find-and-replace'
 import { toMarkdown } from 'mdast-util-to-markdown'
@@ -137,6 +137,19 @@ assert.equal(parseSplit('> a\n> b\\==c==d==\n'), '"a" [break ] "b==c" [h:yellow 
 assert.equal(parseSplit('> a\nb\\==c==d==\n'), '"a" [break ] "b==c" [h:yellow "d"]')
 assert.equal(parseSplit('**x**\n\\==c==d==\n'), '[strong "x"] [break ] "==c" [h:yellow "d"]')
 assert.equal(parseSplit('a\n==c==\n'), '"a" [break ] [h:yellow "c"]')
+// The same inside bold, a link, an underlined heading…: only a paragraph's
+// own text was followed, so the escaped `==` reopened as a highlight (fuzz
+// seed 9208).
+for (const [open, close] of [['**', '**'], ['*', '*'], ['__', '__'], ['***', '***'], ['~~', '~~'], ['[', '](x)']]) {
+  const read = parseSplit(`${open}a\nb \\==g\\== ==h== i${close}\n`)
+  assert.ok(read.includes('"b ==g== " [h:yellow "h"] " i"'), `${open}: ${read}`)
+}
+{
+  const tree = fromMarkdown('a\nb \\==g\\==\n===\n')
+  splitSoftBreaks(tree)
+  highlightParseTransform(tree, { value: 'a\nb \\==g\\==\n===\n' })
+  assert.equal(show(find(tree, 'heading').children), '"a" [break ] "b ==g=="')
+}
 // An empty line written `&#10;` is split off as a break too (fuzz seed 2829:
 // a code block turned into a heading + paragraph reopened `\==g==` as a
 // highlight).
@@ -185,6 +198,22 @@ const write = (children) => toMarkdown({ type: 'root', children: [{ type: 'parag
   const tree = fromMarkdown(md, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] })
   highlightParseTransform(tree, { value: md })
   assert.deepEqual(merge(tree.children[0].children), strip(children), 'it reads back as text + the highlight')
+}
+// At the start of a cell, or right after an italic, the escape was skipped too
+// (the `|` / `*` before the text counted): fuzz seed 9402.
+for (const md of ['| \\==后== f |\n| - |\n', '| a |\n| - |\n| \\==**后**== f |\n', '*\\[*\\==后== f\n', '**b**\\==后== f\n', '| a |\n| - |\n| *x*\\==后== ==h== |\n']) {
+  const read = (text) => {
+    const tree = fromMarkdown(text, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] })
+    highlightParseTransform(tree, { value: text })
+    return tree
+  }
+  const written = toMarkdown(read(md), {
+    extensions: [gfmToMarkdown()],
+    handlers: { highlight: highlightStringifyHandler, text: safeTrailingWhitespaceTextHandler },
+    unsafe: [highlightUnsafe]
+  })
+  assert.ok(written.includes('\\=='), written)
+  assert.deepEqual(strip(read(written)), strip(read(md)), JSON.stringify({ md, written }))
 }
 const pieces = ['=', '=', '==', 'a', '中', ' ', '{', '}', 'b', '编', '*', '_', '[']
 let roundTrips = 0

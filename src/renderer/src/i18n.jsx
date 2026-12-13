@@ -1154,6 +1154,12 @@ export const STRINGS = {
 
     // block types
     'block.turnInto': 'Turn into',
+    'block.insertLine': 'Insert empty line',
+    'block.insertLine.above': 'Above',
+    'block.insertLine.below': 'Below',
+    'block.indent': 'Indentation',
+    'block.indent.in': 'Indent',
+    'block.indent.out': 'Outdent',
     'block.paragraph': 'Text',
     'block.h1': 'Heading 1',
     'block.h2': 'Heading 2',
@@ -2426,6 +2432,12 @@ export const STRINGS = {
     'svgCode.invalid': '无法显示：代码块里应是一个完整的 <svg> 元素。',
 
     'block.turnInto': '转换为',
+    'block.insertLine': '插入空行',
+    'block.insertLine.above': '在上方',
+    'block.insertLine.below': '在下方',
+    'block.indent': '缩进',
+    'block.indent.in': '增加缩进',
+    'block.indent.out': '减少缩进',
     'block.paragraph': '正文',
     'block.h1': '标题 1',
     'block.h2': '标题 2',

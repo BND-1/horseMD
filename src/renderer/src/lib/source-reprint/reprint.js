@@ -782,6 +782,82 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
     }
     return [line(cellsOf(rows[0])), delimiter, ...rows.slice(1).map((row) => line(cellsOf(row)))].join('\n')
   }
+  // ---- moved blocks --------------------------------------------------------
+  // A block that now stands somewhere else (a table indented into a list item,
+  // a list put under another one, a block dragged down) keeps its authored
+  // bytes — column padding, fence, markers, line breaks — re-indented. Printed
+  // as new, a table lost its columns and a list its blank lines. Only a block
+  // the document holds no more often than the source did (moved, not copied),
+  // and only at the exact level: when it does not verify, the next levels
+  // print it.
+  const MOVABLE = new Set(['paragraph', 'heading', 'code_block', 'table', 'image-block', 'hr', 'blockquote', 'bullet_list', 'ordered_list', 'list_item'])
+  const movedKey = (node) => `${node.type.name}:${node.nodeSize}`
+  let sourceBlocks = null
+  let editorBlocks = null
+  const collectSourceBlocks = () => {
+    sourceBlocks = new Map()
+    const walk = (parent, parentMd) => {
+      const kids = mdChildren(parent, parentMd)
+      if (!kids) return
+      parent.forEach((node, _offset, index) => {
+        const md = kids[index]
+        if (!md) return
+        if (MOVABLE.has(node.type.name)) {
+          const key = movedKey(node)
+          if (!sourceBlocks.has(key)) sourceBlocks.set(key, [])
+          sourceBlocks.get(key).push({ node, md, before: index > 0 ? kids[index - 1] : null, parentMd })
+        }
+        if (!node.isTextblock && node.type.name !== 'table') walk(node, md)
+      })
+    }
+    walk(srcDoc, mdRoot)
+  }
+  const timesInEditor = (node) => {
+    if (!editorBlocks) {
+      editorBlocks = new Map()
+      editorDoc.descendants((child) => {
+        if (MOVABLE.has(child.type.name)) {
+          const key = movedKey(child)
+          if (!editorBlocks.has(key)) editorBlocks.set(key, [])
+          editorBlocks.get(key).push(child)
+        }
+        return !child.isTextblock && child.type.name !== 'table'
+      })
+    }
+    return (editorBlocks.get(movedKey(node)) || []).filter((child) => sameNode(child, node)).length
+  }
+  const movedFrom = (node) => {
+    if (escape !== 'minimal' || !MOVABLE.has(node.type.name) || isBlankParagraph(node)) return null
+    if (!sourceBlocks) collectSourceBlocks()
+    const found = (sourceBlocks.get(movedKey(node)) || []).filter((entry) => sameNode(entry.node, node))
+    return found.length && found.length >= timesInEditor(node) ? found[0] : null
+  }
+  const movedText = (node) => {
+    const entry = node.type.name === 'list_item' ? null : movedFrom(node)
+    const start = startOf(entry?.md)
+    const end = endOf(entry?.md)
+    if (!Number.isInteger(start) || !Number.isInteger(end)) return null
+    const lead = body.slice(lineStartOf(body, start), start)
+    // In a quote every line has its own prefix; a tab is no fixed width.
+    if (/[>\t]/.test(lead)) return null
+    const lines = body.slice(start, end).split(/\r?\n/)
+    if (lines.slice(1).some((line) => /^ *\t/.test(line))) return null
+    if (isSetextMd(entry.md)) return null
+    if (node.type.name === 'code_block') {
+      // Indented code and a fence left open have no such spelling elsewhere.
+      const open = /^(`{3,}|~{3,}|\${2,}|\\\[)/.exec(lines[0])?.[1]
+      const last = lines[lines.length - 1].trim()
+      const closed = open && (open === '\\[' ? last.endsWith('\\]') : last.endsWith(open)) && (lines.length > 1 || last.length >= open.length * 2)
+      if (!closed) return null
+    }
+    const indent = new RegExp(`^ {0,${lead.length}}`)
+    const gap = entry.before ? body.slice(endOf(entry.before), start) : ''
+    return {
+      text: lines.map((line, index) => (index ? line.replace(indent, '') : line)).join('\n'),
+      md: entry.md,
+      blankBefore: /\n[ \t>]*\r?\n/.test(gap)
+    }
+  }
   // ---- container printer -------------------------------------------------
   // Lists, list items and blockquotes are printed by HorseMD itself so every
   // separator follows one rule set (pairSeparator/tightAllowed): Milkdown's
@@ -818,6 +894,8 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
   const leafText = (node) => withSentinels(serializeNodes([node]))
   const printNode = (node, oldMd = null) => {
     const name = node.type.name
+    const moved = oldMd ? null : movedText(node)
+    if (moved) return moved.text
     if (name === 'table') return printTable(node, oldMd?.type === 'table' ? oldMd : null) ?? leafText(node)
     if (name === 'blockquote') {
       const parts = []
@@ -836,6 +914,12 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
     const ordered = list.type.name === 'ordered_list'
     const authored = listMd ? markerFor(listMd, index, ordered) : null
     if (authored) return authored
+    // An item moved here from a list of the same kind brings its marker.
+    const own = index < list.childCount ? movedFrom(list.child(index)) : null
+    const ownMarker = own && Boolean(own.parentMd?.ordered) === ordered
+      ? LIST_MARKER.exec(body.slice(startOf(own.md), startOf(own.md) + 16))?.[2]
+      : null
+    if (ownMarker) return ordered ? `${(list.attrs.order ?? 1) + index}${ownMarker.slice(-1)}` : ownMarker
     // The caller's list input intent (the typed marker) is spent once a list
     // without authored markers is printed: the marker is source now.
     if (!newListNoted) {
@@ -904,7 +988,7 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
     for (const child of taskLedByBlock ? children : children.slice(1)) {
       if (isEditorOnlyParagraph(child) || child === leadList?.node) continue
       // An item that starts empty cannot have a blank line before its content.
-      const separator = !previous || tightAllowed(previous, child) ? '\n' : '\n\n'
+      const separator = !previous || (tightAllowed(previous, child) && !(!isList(child) && movedText(child)?.blankBefore)) ? '\n' : '\n\n'
       text += separator + indent + indentLines(printNode(child), indent)
       previous = child
     }
@@ -2205,6 +2289,12 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
     for (let index = gap.newFrom; index < gap.newTo; index += 1) {
       const node = newNodes[index]
       if (isBlankParagraph(node)) continue // no encoding
+      const thematic = typedThematicBreak(node, kids.slice(gap.oldFrom, gap.oldTo))
+      const moved = thematic == null ? movedText(node) : null
+      if (moved) {
+        printedNew.push({ node, text: indentContinuation(moved.text, frame.prefix), newIndex: index, listMd: isList(node) ? moved.md : null, blankBefore: moved.blankBefore })
+        continue
+      }
       let listMd = null
       if (isList(node)) {
         const at = removedLists.findIndex((md) => Boolean(md.ordered) === (node.type.name === 'ordered_list'))
@@ -2217,7 +2307,7 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
           listMd = usedLists.find((md) => !md.ordered) || null
         }
       }
-      const printed = typedThematicBreak(node, kids.slice(gap.oldFrom, gap.oldTo)) ?? printBlock(node, newNode, mdNode, index, listMd)
+      const printed = thematic ?? printBlock(node, newNode, mdNode, index, listMd)
       if (printed == null) return false
       printedNew.push({ node, text: indentContinuation(printed, frame.prefix), newIndex: index, listMd })
     }
@@ -2300,6 +2390,9 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
         const merged = blanks ? mergedListSeparator(left, item, frame) : null
         if (merged != null) {
           text += merged
+        } else if (raw === undefined && item.blankBefore && !isList(item.node) && !isList(srcNode)) {
+          // A moved block keeps the blank line it had above it.
+          text += blankSeparator(frame)
         } else {
           text += blanks ? '\n'.repeat(2 * (blanks + 1)) : pairSeparator(srcNode, left.node, item.node, frame, raw, separator, item.md)
         }

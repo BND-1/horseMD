@@ -223,6 +223,17 @@ try {
   assert.ok(await toggleSource(), 'rich toggle 2')
   await sleep(1000)
   assert.deepEqual(await warnings(app), [], 'mode round trips: no warning')
+  // 6. After a line break of the source too (the text after one has no source
+  // position of its own: `H~2~O` on a paragraph's second line stayed text).
+  const marksOf = (markdown) => app.evaluate(`(() => {
+    const found = []
+    globalThis.__hmSourceReprintHarness.parse(${JSON.stringify(markdown)}).descendants((node) => { if (node.isText) for (const mark of node.marks) if (/script$/.test(mark.type.name)) found.push(mark.type.name.slice(0, 3) + ':' + node.text) })
+    return found.join(' ')
+  })()`)
+  for (const [markdown, expected] of [
+    ['a\nH~2~O x^2^', 'sub:2 sup:2'], ['**a\nH~2~O**', 'sub:2'], ['> a\n> H~2~O', 'sub:2'], ['- a\n  x^2^', 'sup:2'], ['a  \nH~2~O', 'sub:2'],
+    ['a\n[H~2~O](b)', 'sub:2'], ['x\n~a&#10;b~', 'sub:a sub:b'], ['a\n1\\~2 到 3\\~4', ''], ['~a\nb~', ''], ['x ~a**b\nc**d~', '']
+  ]) assert.equal(await marksOf(markdown), expected, JSON.stringify(markdown))
   console.log('PASS sub/sup: off by default; on renders ~x~/^x^, keeps \\~, ~~strike~~, inline code; typing converts; bytes kept through save + reopen')
 } finally {
   await stopBuiltElectron(app)
