@@ -481,6 +481,14 @@ const standalone = [
     script: 'scripts/test-crlf-code-block-enter-ui.mjs'
   },
   {
+    name: 'HTML comment of several lines pasted into LF / CRLF files: saved whole, no warning (#203)',
+    script: 'scripts/test-crlf-html-paste-ui.mjs'
+  },
+  {
+    name: 'Tags written in a sentence show their source (#202); strikethrough goes through inline code (#204)',
+    script: 'scripts/test-tags-in-text-ui.mjs'
+  },
+  {
     name: 'Yuque export: <font> spans, indented-code lists, in-font breaks edit and save in sync',
     script: 'scripts/test-yuque-export-edit-ui.mjs'
   },

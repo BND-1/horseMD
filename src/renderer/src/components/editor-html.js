@@ -158,6 +158,39 @@ const MEDIA_RE = /<(video|audio|iframe)\b/i
 // would turn the mousedown into a node selection and swallow the click).
 const MEDIA_TARGET = 'video, audio, iframe'
 
+// A tag somebody writes ABOUT, in a sentence, a heading or a table cell
+// (`标题标签 <h1> 没有闭合`, #202): nothing closes it, so there is nothing to
+// render. Drawn as HTML it was an empty heading across the page (and an empty
+// entry in the outline), and `<b>` simply vanished; its source is shown
+// instead (Typora), as a closing tag on its own always was. Kept as before:
+// a block tag that is an HTML block by itself (`<div align="center">` above
+// Markdown, GitHub READMEs), tags that need no closing, players, and an
+// inline tag with attributes or with its closing tag later in the line.
+const LONE_OPENING_TAG_RE = /^\s*<([a-zA-Z][\w-]*)(\s[^>]*)?\/?>\s*$/
+const PLAYER_TAGS = new Set(['video', 'audio', 'iframe'])
+function isTagWrittenAsText(value, isBlock, view, getPos) {
+  const match = LONE_OPENING_TAG_RE.exec(value)
+  const tag = match?.[1].toLowerCase()
+  if (!tag || VOID_TAGS.has(tag) || PLAYER_TAGS.has(tag)) return false
+  let $pos = null
+  try {
+    const pos = typeof getPos === 'function' ? getPos() : null
+    if (Number.isFinite(pos)) $pos = view.state.doc.resolve(pos)
+  } catch { /* view not ready: rendered as before */ }
+  if (!$pos?.parent.isTextblock) return false
+  if (isBlock) {
+    const inCell = $pos.depth > 1 && /^table_(cell|header)$/.test($pos.node(-1).type.name)
+    return $pos.parent.childCount > 1 || $pos.parent.type.name !== 'paragraph' || inCell
+  }
+  if (match[2]?.trim()) return false
+  let closed = false
+  const closing = new RegExp(`</${tag}\\s*>`, 'i')
+  $pos.parent.forEach((child, offset) => {
+    if (offset > $pos.parentOffset && child.type.name === 'html' && closing.test(child.attrs.value)) closed = true
+  })
+  return !closed
+}
+
 // ProseMirror node view for Milkdown's `html` node. Renders recognized HTML as
 // real DOM (block tags → a block <div>, inline tags → an inline <span>); leaves
 // unsafe/unknown html nodes to the default escaped-text rendering. The node is
@@ -169,7 +202,7 @@ export function renderHtmlNodeView(node, view, getPos) {
   if (svg) return renderSvgNodeView(value, svg, view, getPos)
   const isBlock = BLOCK_RE.test(value)
   const isInline = !isBlock && INLINE_RE.test(value)
-  if (!isBlock && !isInline) {
+  if ((!isBlock && !isInline) || isTagWrittenAsText(value, isBlock, view, getPos)) {
     // Not something we render — mimic the default: escaped text in a span.
     const span = document.createElement('span')
     span.setAttribute('data-type', 'html')

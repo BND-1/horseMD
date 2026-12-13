@@ -1234,8 +1234,9 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `\r\n` inside `code`/`math` values, but CodeMirror inserts `\n`, so in a
   CRLF file every code-block Enter failed the save check (editor `x\n` vs
   re-parsed `x\r\n`). The transform normalizes those values to `\n`; owners
-  spell line breaks with the file's EOL on write. Locked by
-  `test:crlf-code-block-enter-ui`.
+  spell line breaks with the file's EOL on write. `html` values too (#203,
+  Windows: a comment of several lines pasted into a CRLF file paused every
+  save). Locked by `test:crlf-code-block-enter-ui`, `test:crlf-html-paste-ui`.
 - **Theme surfaces** (user report 2026-11-23): Crepe paints a code block's
   wrapper (language row, toolbar, padding) and its floating panels with
   `--crepe-color-surface(-low)`, which were one fixed warm white / brown —
@@ -1904,6 +1905,16 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   open…close run into one html node so the node view can render it. Block tags →
   `hm-html-block`, safe inline tags → `hm-html-inline`, everything else → escaped
   text. Sanitized (scripts/styles/on* handlers stripped).
+  A tag written ABOUT, with nothing closing it (`标题标签 <h1> 没有闭合`, #202),
+  shows its source (Typora): drawn, it was an empty heading across the page
+  and in the outline, and `<b>` was invisible. `isTagWrittenAsText`: a lone
+  block tag beside other content or in a heading / table cell; a lone inline
+  tag without attributes and no closing tag later in the block. As before: a
+  block tag that is an HTML block by itself (`<div align="center">` above
+  Markdown), void tags, players, inline tags with attributes. Inline code is
+  an inline-block (Crepe), which a line-through / underline around it does not
+  go through (#204): app.css draws it on the code. Locked by
+  `test:tags-in-text-ui`.
 - **GFM autolink + non-ASCII** (`editor-autolink.js`): remark-gfm's
   autolink-literal extends a `www.`/`http://` URL across non-ASCII text (Chinese,
   full-width punctuation) because its terminator set is ASCII-only — so prose like

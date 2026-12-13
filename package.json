@@ -1,6 +1,6 @@
 {
   "name": "horse",
-  "version": "0.14.13",
+  "version": "0.14.14",
   "description": "HorseMD Markdown Editor",
   "author": "mini_md",
   "license": "MIT",
@@ -51,6 +51,8 @@
     "test:custom-theme-typora-base-ui": "node scripts/test-custom-theme-typora-base-ui.mjs",
     "test:spaced-link-destination": "node scripts/test-spaced-link-destination.mjs",
     "test:spaced-image-path-ui": "node scripts/test-spaced-image-path-ui.mjs",
+    "test:tags-in-text-ui": "node scripts/test-tags-in-text-ui.mjs",
+    "test:crlf-html-paste-ui": "node scripts/test-crlf-html-paste-ui.mjs",
     "test:crlf-code-block-enter-ui": "node scripts/test-crlf-code-block-enter-ui.mjs",
     "test:yuque-export-edit-ui": "node scripts/test-yuque-export-edit-ui.mjs",
     "test:codeblock-fold-ui": "node scripts/test-codeblock-fold-ui.mjs",

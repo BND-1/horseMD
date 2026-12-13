@@ -1,4 +1,4 @@
-// Line endings inside code, read the way the spec reads them.
+// Line endings inside code and raw HTML, read the way the spec reads them.
 //
 // Code blocks and math: micromark keeps a CRLF file's `\r\n` inside code and
 // math values, but CodeMirror (the editor of both) inserts `\n` on Enter. One
@@ -13,7 +13,11 @@
 // serializer writes a space where the next line would start with syntax, so
 // the same span read back differently (`docs/empty-paragraph-contract.md`,
 // a span wrapped before `===`). The value holds the space, as the spec says.
-const BLOCK_LITERAL = new Set(['code', 'math'])
+//
+// Raw HTML is literal text as well: a comment or a `<div>` of several lines
+// held `\r\n` from a CRLF file but `\n` when it came from the clipboard, so
+// pasting one into a CRLF file paused the save (#203).
+const BLOCK_LITERAL = new Set(['code', 'math', 'html'])
 
 function walk(node, crlf) {
   if (crlf && BLOCK_LITERAL.has(node?.type) && typeof node.value === 'string' && node.value.includes('\r')) {

@@ -6735,6 +6735,13 @@ body.dark .milkdown .hm-pair-highlight { background: #7a6c12; }
   font-family: var(--font-mono);
   line-height: 1.4;
 }
+/* Crepe draws inline code as an inline-block, and a line drawn by the text
+   around it (strikethrough, underline) does not go through one: `~~`code`~~`
+   looked like plain code (#204). */
+.milkdown .ProseMirror :is(del, s, strike, .hm-pair-strike_through) code:not(pre code) { text-decoration: line-through; }
+.milkdown .ProseMirror :is(u, ins) code:not(pre code) { text-decoration: underline; }
+.milkdown .ProseMirror :is(u, ins) :is(del, s, strike) code:not(pre code),
+.milkdown .ProseMirror :is(del, s, strike) :is(u, ins) code:not(pre code) { text-decoration: underline line-through; }
 .milkdown .ProseMirror .hm-inline-code-delimiter {
   color: color-mix(in srgb, var(--accent-strong) 72%, var(--text) 28%);
   font-family: var(--font-mono);
