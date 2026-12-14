@@ -428,6 +428,7 @@
     "test:activity-bar-toggle-ui": "node scripts/test-activity-bar-toggle-ui.mjs",
     "test:theme-surfaces-ui": "node scripts/test-theme-surfaces-ui.mjs",
     "test:panel-contrast-ui": "node scripts/test-panel-contrast-ui.mjs",
+    "test:quote-backspace-ui": "node scripts/test-quote-backspace-ui.mjs",
     "test:block-gaps-ui": "node scripts/test-block-gaps-ui.mjs",
     "test:source-caret-ui": "node scripts/test-source-caret-ui.mjs",
     "test:list-indent": "node scripts/test-list-indent.mjs",

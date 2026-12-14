@@ -58,6 +58,7 @@ import { createKatexDomPrunePlugin } from './editor-katex-dom-prune.js'
 import { createInlineCodeEditingPlugin } from './editor-inline-code.js'
 import { inlinePairsPlugin } from './editor-inline-pairs.js'
 import { blockRangePlugin } from './editor-block-range.js'
+import { quoteBackspacePlugin } from './editor-quote-backspace.js'
 import { createHtmlTokenEditingPlugin } from './editor-html-token-editing.js'
 import { createTaskListInputPlugin } from './editor-task-list.js'
 import { createSourceTransactionDispatch } from './editor-source-transactions.js'
@@ -287,6 +288,8 @@ export function createConfiguredCrepe({
       // Keys on a selection that takes in whole code blocks / tables. First:
       // the others read the caret such a selection starts at.
       blockRangePlugin({ onEdit: markUserEdit }),
+      // Backspace at the start of a quote: its first block leaves the quote.
+      quoteBackspacePlugin(),
       createStrikeGuardPlugin(),
       createAngleAutolinkInputPlugin(),
       // Typing the `>` of an HTML tag makes it HTML (Typora parity).

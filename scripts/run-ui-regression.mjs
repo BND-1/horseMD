@@ -133,6 +133,10 @@ const standalone = [
     script: 'scripts/test-block-gaps-ui.mjs'
   },
   {
+    name: 'Backspace at the start of a quote: its first block leaves the quote, the block above stays',
+    script: 'scripts/test-quote-backspace-ui.mjs'
+  },
+  {
     name: 'Source mode: the drawn caret is where the native one is',
     script: 'scripts/test-source-caret-ui.mjs'
   },

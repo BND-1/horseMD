@@ -9,9 +9,14 @@
 //
 // A click in such a gap now opens an empty line there with the caret in it
 // (what the click below the last block has always done); a thin line shows
-// the place while the pointer rests there. When one side is text, the caret
-// goes to that text. A drag from a gap selects (editor-drag-select.js). The
-// empty line has no Markdown, so the click alone never dirties the document.
+// the place while the pointer rests there. When one side is a paragraph or a
+// heading, the caret goes to that text (Enter there makes the line). The text
+// of a quote or a list does not count: it is inside its block, and nothing
+// typed there comes to stand between the two (user report 2026-12-14: a click
+// between a code block and a quote went into the quote; CKEditor's Magic Line
+// takes quotes and lists for such blocks too). A drag from a gap selects
+// (editor-drag-select.js). The empty line has no Markdown, so the click alone
+// never dirties the document.
 //
 // Also here: 插入空行 › 在上方 / 在下方 in the right-click menu (Typora:
 // Insert Paragraph Before / After), Enter at the very start of a table, which
@@ -41,6 +46,9 @@ const closedAt = (node, side) => {
   }
   return true
 }
+
+// A paragraph or a heading: a caret in it can make a line beside it.
+const isOpenText = (node) => Boolean(node?.isTextblock) && !isClosed(node)
 
 const canInsertAt = (state, pos) => {
   const $pos = state.doc.resolve(pos)
@@ -164,8 +172,8 @@ export function mountBlockGaps({ view, host, scrollEl, cleanups, markUserEdit, r
   const doc = view.dom.ownerDocument
   const win = doc.defaultView
 
-  // The gap at a point: { insert: pos } between two closed blocks,
-  // { text: { pos, side, element } } next to text, null = no gap (or text on
+  // The gap at a point: { insert: pos } when neither side is a paragraph or a
+  // heading, { text: { pos, side, y } } next to one, null = no gap (or text on
   // both sides: the browser's own placement is right there).
   const gapAt = (event) => {
     let target = event.target
@@ -210,16 +218,15 @@ export function mountBlockGaps({ view, host, scrollEl, cleanups, markUserEdit, r
     const previousElement = before ? children[previous] : null
     // A folded section lies in between.
     if (before && (!previousElement || !boxOf(previousElement))) return null
-    const closedBefore = !before || closedAt(before, 'end')
-    const closedAfter = closedAt($pos.nodeAfter, 'start')
-    if (closedBefore && closedAfter) {
-      if (!canInsertAt(view.state, pos)) return null
+    if (!isOpenText(before) && !isOpenText($pos.nodeAfter) && canInsertAt(view.state, pos)) {
       // The line is drawn in the middle of what is seen between them.
       const below = visibleEdges(children[next]).top
       const above = previousElement ? visibleEdges(previousElement).bottom : below - 24
       return { insert: pos, line: (above + below) / 2, box: children[next].getBoundingClientRect() }
     }
-    if (!closedBefore && !closedAfter) return null
+    // Between two list items there is no place for a paragraph either.
+    const closedBefore = !before || closedAt(before, 'end')
+    if (closedBefore === closedAt($pos.nodeAfter, 'start')) return null
     return closedBefore
       ? { text: { pos, side: 1, y: visibleEdges(children[next]).top + 12 } }
       : { text: { pos, side: -1, y: visibleEdges(previousElement).bottom - 12 } }

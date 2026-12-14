@@ -537,6 +537,14 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
     if ((node?.type === 'code' || node?.type === 'math') && Number.isInteger(end) && end > 0 && body[end - 1] === '\n') {
       return end - (body[end - 2] === '\r' ? 2 : 1)
     }
+    // In a quote the parser ends a list after the `>` of the blank line under
+    // it (`> - x` + `>`). Counted as the list's, that line was missing from
+    // the gap: a paragraph put after the list got two blank lines above it
+    // and none below.
+    if ((node?.type === 'list' || node?.type === 'listItem') && Number.isInteger(end) && node.children?.length) {
+      const last = endOf(node.children[node.children.length - 1])
+      if (Number.isInteger(last) && last < end && /^(?:\r?\n[ \t]*(?:>[ \t]*)+)+$/.test(body.slice(last, end))) return last
+    }
     return end
   }
   const notes = []

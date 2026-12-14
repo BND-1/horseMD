@@ -1268,12 +1268,16 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `SHOTS=<dir>`): a new panel gets an entry there.
 - **Writing between two blocks** (`editor-block-gaps.js`; user report
   2026-12-12: nothing could be inserted between a code block and a table
-  without source mode). Between two blocks that hold no caret (code, table,
-  image, formula, Mermaid, SVG, raw HTML, divider, a quote / item ending in
-  one) the browser put the caret into the table's first cell or at the START
-  of the document. A click in such a gap (also above the first block) opens
-  an empty line there; with text on one side the caret goes to that text; a
-  drag selects; a thin accent line shows the place after 110 ms. The line
+  without source mode). Between two such blocks the browser put the caret
+  into the table's first cell or at the START of the document. A click in a
+  gap where NEITHER side is a paragraph or a heading (also above the first
+  block) opens an empty line there; next to one the caret goes to that text
+  (Enter there makes the line); a drag selects; a thin accent line shows the
+  place after 110 ms. The text of a quote or a list does not count as a
+  place to write: it is inside its block (2026-12-14: the first rule, "a
+  caret fits on one side", sent a click between a code block and a quote
+  into the quote; CKEditor's Magic Line also names blockquote / ul / ol).
+  Between two items of one list nothing opens. The line
   has no Markdown: the click never dirties the tab, undo takes it back (the
   caret is moved beside the spot first, as its own transaction, so undo does
   not jump). Never above front matter, beside a folded section, while
@@ -1287,7 +1291,23 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   opens a line above it (Word / Google Docs; user feedback), elsewhere in a
   cell it is the `<br>` as before and Shift+Enter always is. Enter on a
   selected raw HTML block adds a line under it (it used to delete the
-  block). Locked by `test:block-gaps-ui`.
+  block). Found with it: in a quote the parser ends a list after the `>` of
+  the blank line under it, so a block put after that list was written with
+  two blank lines above and none below (`endOf` in `reprint.js`). Locked by
+  `test:block-gaps-ui` (EVERY ordered pair of the 16 block kinds, not a
+  hand-picked list; a new block kind goes into its `BLOCKS`),
+  `test:source-reprint-ui`.
+- **Backspace at the start of a quote** (`editor-quote-backspace.js`; user
+  decision 2026-12-14, Typora / Notion): the quote's first paragraph leaves
+  the quote (`lift`, one level a press); the next press joins it with the
+  block above, as at the start of any paragraph. Milkdown's Backspace is
+  `joinTextblockBackward`, so the press depended on what stood above: the line
+  went into a code block or a formula, and under a table or a picture that
+  block was selected (a second press deleted it). The first item of a list
+  right under a quote too (the whole list went into the quote; everywhere else
+  the item becomes a paragraph). A heading or an item at the start of a quote
+  becomes a paragraph first, as before. Locked by `test:quote-backspace-ui`
+  (9 kinds of quote × 15 blocks above, saved bytes, LF + CRLF).
 - **Selecting across blocks** (`editor-drag-select.js`, `editor-block-range.js`;
   user report 2026-12-12: pressed above a code block and released below a
   table, only lines of the code were selected; Notion, Feishu, Word take both

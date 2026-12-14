@@ -1,11 +1,16 @@
 // Writing between two blocks that hold no caret (user report 2026-12-12: no
 // way to write between a code block and the table under it; a click there
 // went into the table, between two code blocks or two images it went to the
-// start of the document). Real mouse and keys:
-// 1) a click in the gap of every such pair opens an empty line, the tab stays
-//    clean, typing lands there and the saved file is the original plus that
-//    paragraph — LF and CRLF; undo gives the original back;
-// 2) next to text the caret goes to that text; 3) a drag from a gap selects;
+// start of the document; 2026-12-14: between a code block and a quote it went
+// into the quote — the rule had counted a quote's or a list's own text as a
+// place to write). Real mouse and keys:
+// 1) EVERY ordered pair of blocks of which neither is a paragraph or a heading
+//    (not a hand-picked list: that is how quotes and lists were missed): a
+//    click in the gap opens an empty line, the tab stays clean, typing lands
+//    there and the saved file is the original plus that paragraph (some of
+//    them in CRLF too); undo gives the original back;
+// 2) next to a paragraph / heading the caret goes to that text, and Enter there
+//    makes the line; 3) a drag from a gap selects;
 // 4) the same inside a list item and a quote, above the first block, under
 //    front matter, beside a folded section; 5) an IME; 6) the hint line;
 // 7) Enter at the very start of a table moves the table down, elsewhere in it
@@ -37,10 +42,20 @@ const BLOCKS = {
   para: 'para text',
   heading: '## head',
   quote: '> quote',
-  list: '- item'
+  quoteTwo: '> one\n>\n> two',
+  quoteList: '> - item',
+  list: '- item',
+  ordered: '1. item',
+  task: '- [ ] item'
 }
-const CLOSED = ['code-table', 'table-code', 'code-code', 'table-table', 'image-image', 'image-table', 'code-image', 'math-table', 'math-math', 'mermaid-table', 'mermaid-mermaid', 'svg-code', 'html-table', 'code-html', 'hr-table', 'table-hr', 'image-hr', 'quoteCode-table', 'listCode-table'].map((pair) => pair.split('-'))
-const TEXT = [['para', 'table', -1], ['table', 'para', 1], ['heading', 'code', -1], ['image', 'heading', 1], ['quote', 'table', -1], ['list', 'image', -1], ['table', 'list', 1], ['code', 'quote', 1]]
+const OPEN_TEXT = ['para', 'heading']
+const BULLETS = ['list', 'task', 'listCode']
+// Two lists of one kind in a row are one list in Markdown.
+const oneList = (a, b) => (BULLETS.includes(a) && BULLETS.includes(b)) || (a === 'ordered' && b === 'ordered')
+const KINDS = Object.keys(BLOCKS).filter((kind) => !OPEN_TEXT.includes(kind))
+const EVERY = KINDS.flatMap((a) => KINDS.map((b) => [a, b])).filter(([a, b]) => !oneList(a, b) && (!process.env.PAIRS || process.env.PAIRS.split(',').includes(`${a}-${b}`)))
+const SOME = ['code-table', 'table-code', 'code-code', 'table-table', 'image-image', 'image-table', 'code-image', 'math-table', 'math-math', 'mermaid-table', 'mermaid-mermaid', 'svg-code', 'html-table', 'code-html', 'hr-table', 'table-hr', 'image-hr', 'quoteCode-table', 'listCode-table', 'code-quote', 'quote-code', 'table-quoteTwo', 'quote-quote', 'quote-list', 'list-quote', 'code-list', 'ordered-code', 'task-image', 'hr-quote', 'quoteList-table', 'list-ordered'].map((pair) => pair.split('-'))
+const TEXT = [['para', 'table', -1], ['table', 'para', 1], ['heading', 'code', -1], ['image', 'heading', 1], ['code', 'heading', 1]]
 const doc = (pairs) => pairs.map(([a, b], i) => `start ${i}\n\n${BLOCKS[a]}\n\n${BLOCKS[b]}\n\nend ${i}`).join('\n\n') + '\n'
 const editor = "[...document.querySelectorAll('.ProseMirror')].find((node) => node.offsetParent)"
 // Every mounted tab has its own layer: the one of the editor on screen.
@@ -51,7 +66,7 @@ async function open(name, text) {
   const file = join(root, name)
   await writeFile(file, text)
   port += 1
-  const app = await launchBuiltElectron({ profileDir: join(root, 'profile'), port, appArgs: [file] })
+  const app = await launchBuiltElectron({ profileDir: join(root, `profile-${port}`), port, appArgs: [file] })
   const { evaluate, send } = app
   const until = async (fn, label, ms = 10000) => {
     const end = Date.now() + ms
@@ -85,14 +100,21 @@ async function open(name, text) {
     },
     // The point in the middle of what is seen between two blocks (index of the
     // first one among the editor's children, or a container selector).
+    // Measured when it has stopped moving: in a long document the blocks above
+    // get their real height only once they are near the screen.
     gap: (index, container = null) => evaluate(`(async () => {
       const box = ${container ? `(${editor}).querySelector(${JSON.stringify(container)})` : editor}
       const a = box.children[${index}], b = box.children[${index + 1}]
-      ;(a || b).scrollIntoView({ block: 'center' })
-      await new Promise((resolve) => setTimeout(resolve, 160))
       const images = [a, b].flatMap((n) => n ? [...n.querySelectorAll('img')] : [])
-      for (let i = 0; i < 40 && !images.every((img) => img.complete && img.naturalWidth); i += 1) await new Promise((resolve) => setTimeout(resolve, 50))
-      ;(a || b).scrollIntoView({ block: 'center' })
+      let last = null
+      for (let i = 0, still = 0; i < 80 && still < 4; i += 1) {
+        const top = b.getBoundingClientRect().top
+        const ready = images.every((img) => img.complete && img.naturalWidth)
+        still = ready && top === last ? still + 1 : 0
+        if (!still) (a || b).scrollIntoView({ block: 'center' })
+        last = b.getBoundingClientRect().top
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      }
       const ra = a?.getBoundingClientRect(), rb = b.getBoundingClientRect()
       return { x: Math.round(rb.left + Math.min(160, rb.width / 2)), y: a ? (ra.bottom + rb.top) / 2 : rb.top - 6 }
     })()`),
@@ -103,13 +125,13 @@ async function open(name, text) {
   return ui
 }
 
-async function closedPairs(eol, label) {
-  const original = doc(CLOSED).replace(/\n/g, eol)
+async function closedPairs(eol, label, pairs) {
+  const original = doc(pairs).replace(/\n/g, eol)
   const ui = await open(`closed-${label}.md`, original)
   try {
     let expected = original
-    for (let i = 0; i < CLOSED.length; i += 1) {
-      const name = `${label} ${CLOSED[i].join(' | ')}`
+    for (let i = 0; i < pairs.length; i += 1) {
+      const name = `${label} ${pairs[i].join(' | ')}`
       const at = await ui.indexOf(`start ${i}`)
       const before = await ui.count()
       await ui.click(await ui.gap(at + 1))
@@ -121,7 +143,7 @@ async function closedPairs(eol, label) {
         assert.equal(await ui.dirty(), false, `${name}: the empty line alone does not change the document`)
       }
       await ui.type(`new ${i}`)
-      const [a, b] = CLOSED[i].map((kind) => BLOCKS[kind].replace(/\n/g, eol))
+      const [a, b] = pairs[i].map((kind) => BLOCKS[kind].replace(/\n/g, eol))
       const from = `start ${i}${eol}${eol}${a}${eol}${eol}${b}`
       assert.ok(expected.includes(from))
       expected = expected.replace(from, () => `start ${i}${eol}${eol}${a}${eol}${eol}new ${i}${eol}${eol}${b}`)
@@ -134,9 +156,9 @@ async function closedPairs(eol, label) {
 }
 
 async function undoAndText() {
-  const ui = await open('text.md', doc([['code', 'table'], ['image', 'image'], ...TEXT]))
+  const ui = await open('text.md', doc([['code', 'table'], ['image', 'image'], ['code', 'quote'], ['quote', 'list'], ...TEXT]))
   try {
-    for (const i of [0, 1]) {
+    for (const i of [0, 1, 2, 3]) {
       const before = await ui.markdown()
       const scroll = () => ui.evaluate(`document.querySelector('.editor-scroll').scrollTop`)
       const count = await ui.count()
@@ -152,13 +174,34 @@ async function undoAndText() {
     }
     for (let k = 0; k < TEXT.length; k += 1) {
       const [a, b, side] = TEXT[k]
-      const i = k + 2
+      const i = k + 4
       const before = await ui.count()
       await ui.click(await ui.gap(await ui.indexOf(`start ${i}`) + 1))
       const caret = await ui.caret()
-      const text = { para: 'para text', heading: 'head', quote: 'quote', list: 'item' }[side < 0 ? a : b]
+      const text = { para: 'para text', heading: 'head' }[side < 0 ? a : b]
       assert.equal(await ui.count(), before, `${a} | ${b}: no line next to text`)
       assert.ok(!caret.cell && caret.text === text, `${a} | ${b}: the caret goes to the text ${JSON.stringify(caret)}`)
+      // From there Enter makes the line: at the end of the text above, or at
+      // the start of the text below.
+      await pressKey(ui.send, side < 0 ? { key: 'End', code: 'End' } : { key: 'Home', code: 'Home' })
+      await ui.enter()
+      if (side > 0) await pressKey(ui.send, { key: 'ArrowUp', code: 'ArrowUp' })
+      await sleep(80)
+      await ui.type(`room ${i}`)
+      assert.ok((await ui.markdown()).replace(/\| - \| - \|/g, '| --- | --- |').includes(`${BLOCKS[a]}\n\nroom ${i}\n\n${BLOCKS[b]}`), `${a} | ${b}: Enter makes a line between them`)
+    }
+    // Down from the gap between a code block and a quote: the quote's text,
+    // nothing is inserted.
+    {
+      const from = await ui.gap(await ui.indexOf('start 2') + 1)
+      const count = await ui.count()
+      const to = await ui.evaluate(`(() => { const q = [...(${editor}).querySelectorAll('blockquote p')].find((n) => n.getBoundingClientRect().top > ${from.y}); const r = q.getBoundingClientRect(); return { x: ${from.x}, y: r.top + r.height / 2 } })()`)
+      await ui.mouse('mousePressed', from)
+      for (const f of [0.3, 0.6, 1]) { await ui.mouse('mouseMoved', { x: from.x, y: from.y + (to.y - from.y) * f }, { buttons: 1 }); await sleep(40) }
+      await ui.mouse('mouseReleased', to)
+      await sleep(120)
+      assert.equal(await ui.count(), count, 'a drag from the gap above a quote inserts nothing')
+      assert.equal((await ui.evaluate('String(getSelection())')).trim(), 'quote', 'a drag from the gap above a quote selects its text')
     }
     // A drag from a gap selects.
     const start = await ui.gap(await ui.indexOf('start 1') + 1)
@@ -229,8 +272,39 @@ async function places() {
   }
 }
 
+// The first block of a document, and the same gaps inside a list item / a quote.
+async function edges() {
+  for (const kind of KINDS) {
+    const ui = await open(`first-${kind}.md`, `${BLOCKS[kind]}\n\nafter\n`)
+    try {
+      await ui.click(await ui.gap(-1))
+      await ui.type('top')
+      await ui.save()
+      assert.equal(await readFile(ui.file, 'utf8'), `top\n\n${BLOCKS[kind]}\n\nafter\n`, `above ${kind} at the start of a document`)
+    } finally {
+      await stopBuiltElectron(ui.app)
+    }
+  }
+  const nested = '- first\n\n  ```js\n  code\n  ```\n\n  > inner\n- second\n- third\n\n> intro\n>\n> - point\n>\n> ```\n> q\n> ```\n\nlast\n'
+  const ui = await open('nested.md', nested)
+  try {
+    const between = (a, b) => ui.evaluate(`(() => { const ed = ${editor}; const ra = ed.querySelector(${JSON.stringify(a)}).getBoundingClientRect(), rb = ed.querySelector(${JSON.stringify(b)}).getBoundingClientRect(); return { x: rb.left + 60, y: (ra.bottom + rb.top) / 2 } })()`)
+    await ui.click(await between('li .milkdown-code-block', 'li blockquote'))
+    await ui.type('in the item')
+    await ui.click(await between('blockquote ul', 'blockquote ul ~ .milkdown-code-block'))
+    await ui.type('in the quote')
+    // Two items of one list: no paragraph can stand there.
+    const items = await ui.evaluate(`(() => { const li = [...(${editor}).querySelectorAll('li')]; const a = li.find((n) => n.textContent.includes('second')).getBoundingClientRect(), b = li.find((n) => n.textContent.includes('third')).getBoundingClientRect(); return { x: b.left + 60, y: (a.bottom + b.top) / 2 } })()`)
+    await ui.click(items)
+    await ui.save()
+    assert.equal(await readFile(ui.file, 'utf8'), nested.replace('  > inner', '  in the item\n\n  > inner').replace('> - point\n>\n', '> - point\n>\n> in the quote\n>\n'), 'inside a list item and a quote')
+  } finally {
+    await stopBuiltElectron(ui.app)
+  }
+}
+
 async function hintAndMenus() {
-  const ui = await open('menus.md', `${BLOCKS.code}\n\n${BLOCKS.table}\n\n${BLOCKS.image}\n\n${BLOCKS.image}\n\ntext line\n`)
+  const ui = await open('menus.md', `${BLOCKS.code}\n\n${BLOCKS.table}\n\n${BLOCKS.image}\n\n${BLOCKS.image}\n\ntext line\n\n${BLOCKS.quote}\n\n${BLOCKS.list}\n`)
   try {
     const { evaluate, send } = ui
     const shown = () => evaluate(`(${hintLine})?.dataset.show === 'true'`)
@@ -306,6 +380,13 @@ async function hintAndMenus() {
     assert.ok(await menu(`[...(${editor}).children].find((n) => n.textContent === 'text line')`, 'above'))
     await ui.type('overtext')
     assert.match(await ui.markdown(), /overtext\n\ntext line/, 'a line above a paragraph')
+    assert.ok(await menu(`(${editor}).querySelector('blockquote p')`, 'above'))
+    await ui.type('overquote')
+    assert.ok(await menu(`(${editor}).querySelector('blockquote p')`, 'below'))
+    await ui.type('underquote')
+    assert.ok(await menu(`(${editor}).querySelector('li p')`, 'above'))
+    await ui.type('overlist')
+    assert.ok((await ui.markdown()).includes('text line\n\noverquote\n\n> quote\n\nunderquote\n\noverlist\n\n- item'), 'above / below a quote and a list')
   } finally {
     await stopBuiltElectron(ui.app)
   }
@@ -350,10 +431,18 @@ async function readingMode() {
 
 try {
   const only = process.env.ONLY?.split(',')
-  for (const [name, run] of Object.entries({ lf: () => closedPairs('\n', 'LF'), crlf: () => closedPairs('\r\n', 'CRLF'), text: undoAndText, places, menus: hintAndMenus, enter: enterOnBlocks, reading: readingMode })) {
-    if (!only || only.includes(name)) await run()
+  for (const [name, run] of Object.entries({ lf: async () => {
+    // Several files, three windows at a time.
+    const parts = []
+    for (let from = 0; from < EVERY.length; from += 40) parts.push([`LF-${from}`, EVERY.slice(from, from + 40)])
+    await Promise.all([0, 1, 2].map(async () => { for (let part = parts.shift(); part; part = parts.shift()) await closedPairs('\n', ...part) }))
+  }, crlf: () => closedPairs('\r\n', 'CRLF', SOME), text: undoAndText, edges, places, menus: hintAndMenus, enter: enterOnBlocks, reading: readingMode })) {
+    if (only && !only.includes(name)) continue
+    const began = Date.now()
+    await run()
+    console.log(`  ${name}: ${((Date.now() - began) / 1000).toFixed(0)} s`)
   }
-  console.log(`PASS block gaps: ${CLOSED.length} pairs of blocks without a caret take a line by a click (LF + CRLF saved bytes, clean until typed, undo), text takes the caret, a drag selects, lists / quotes / front matter / folds / IME, hint line, Enter at a table's start, 插入空行, Enter on selected blocks, reading mode`)
+  console.log(`PASS block gaps: all ${EVERY.length} pairs of blocks that are not a paragraph or a heading take a line by a click (saved bytes, ${SOME.length} of them in CRLF too; clean until typed, undo), above ${KINDS.length} kinds of first block, a paragraph / heading takes the caret, a drag selects, lists / quotes / front matter / folds / IME, hint line, Enter at a table's start, 插入空行, Enter on selected blocks, reading mode`)
 } finally {
   await rm(root, { recursive: true, force: true })
 }

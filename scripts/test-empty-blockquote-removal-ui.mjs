@@ -100,6 +100,16 @@ async function main() {
       false,
       'the second Backspace must remove the blockquote from rich mode'
     )
+    // The line itself stays, as an empty paragraph outside the quote (user
+    // decision 2026-12-14, editor-quote-backspace.js); the third press takes it.
+    const lines = () => app.evaluate(`(() => {
+      const editor = [...document.querySelectorAll('.ProseMirror')].find((node) => node.offsetParent)
+      return [...editor.children].map((node) => node.textContent)
+    })()`)
+    assert.deepEqual(await lines(), ['before', '', 'after'])
+    await pressKey(app.send, { key: 'Backspace', code: 'Backspace', delayMs: 60 })
+    await sleep(700)
+    assert.deepEqual(await lines(), ['before', 'after'])
 
     assert.equal(await toggleSource(app.evaluate), true, 'could not switch to source mode')
     const source = await waitFor(
