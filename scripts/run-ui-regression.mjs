@@ -677,6 +677,10 @@ const standalone = [
     script: 'scripts/test-pdf-preview-churn-ui.mjs'
   },
   {
+    name: 'PDF preview always ends: changed at every stage, crashed page, silent image servers',
+    script: 'scripts/test-pdf-preview-stall.mjs'
+  },
+  {
     name: 'PDF images: local and remote resources stage for printing',
     script: 'scripts/test-pdf-images-ui.mjs'
   },

@@ -4,6 +4,12 @@ import { fileURLToPath } from 'node:url'
 
 export const MAX_PDF_IMAGE_BYTES = 32 * 1024 * 1024
 export const MAX_PDF_IMAGE_TOTAL_BYTES = 256 * 1024 * 1024
+// A picture is given up when its server sends nothing for this long. After
+// that its server's next pictures get a quarter of it, and after three in a
+// row that never came the rest are not asked for (a dead image host costs
+// 18 s, not 12 s a picture); one that comes starts the count again.
+export const IMAGE_STALL_MS = 12000
+const MAX_STALLS_IN_A_ROW = 3
 
 const MIME_EXTENSIONS = Object.freeze({
   'image/avif': '.avif',
@@ -51,7 +57,45 @@ const stageLocalImage = async (src, target, maximumBytes) => {
   return info.size
 }
 
-const readResponseBytes = async (response, maximumBytes) => {
+const originOf = (src) => {
+  if (!/^https?:/i.test(src)) return ''
+  try { return new URL(src).origin } catch { return '' }
+}
+
+// Runs `work(signal, progress)`; aborts it when `progress` was not called for
+// `stallMs` (a server that accepts the connection and never answers would
+// hold the export for ever). The caller's own signal still cancels.
+const withStallLimit = async (work, { signal, stallMs }) => {
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  let timer = null
+  let stalled = false
+  let giveUp = null
+  const given = new Promise((_resolve, reject) => { giveUp = reject })
+  given.catch(() => {})
+  const progress = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      stalled = true
+      controller.abort()
+      giveUp(new Error('Image server does not answer'))
+    }, stallMs)
+  }
+  if (signal?.aborted) cancel()
+  signal?.addEventListener?.('abort', cancel, { once: true })
+  progress()
+  try {
+    return { value: await Promise.race([work(controller.signal, progress), given]) }
+  } catch (error) {
+    if (!stalled) throw error
+    return { stalled: true }
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener?.('abort', cancel)
+  }
+}
+
+const readResponseBytes = async (response, maximumBytes, progress = () => {}) => {
   const reader = response.body?.getReader?.()
   if (!reader) {
     const bytes = Buffer.from(await response.arrayBuffer())
@@ -63,6 +107,7 @@ const readResponseBytes = async (response, maximumBytes) => {
   while (true) {
     const { done, value } = await reader.read()
     if (done) break
+    progress()
     size += value.byteLength
     if (size > maximumBytes) {
       await reader.cancel()
@@ -73,7 +118,7 @@ const readResponseBytes = async (response, maximumBytes) => {
   return size ? Buffer.concat(chunks, size) : null
 }
 
-const stageRemoteImage = async (src, assetsDir, basename, fetchImpl, signal, maximumBytes) => {
+const stageRemoteImage = async (src, assetsDir, basename, fetchImpl, signal, maximumBytes, progress) => {
   if (!/^https?:/i.test(src) || typeof fetchImpl !== 'function') return null
   const response = await fetchImpl(src, {
     signal,
@@ -81,10 +126,11 @@ const stageRemoteImage = async (src, assetsDir, basename, fetchImpl, signal, max
       Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8'
     }
   })
+  progress?.()
   if (!response?.ok) return null
   const declaredSize = Number(response.headers?.get?.('content-length') || 0)
   if (declaredSize > maximumBytes) return null
-  const bytes = await readResponseBytes(response, maximumBytes)
+  const bytes = await readResponseBytes(response, maximumBytes, progress)
   if (!bytes?.length) return null
   const extension = imageExtension(src, response.headers?.get?.('content-type'))
   const filename = `${basename}${extension}`
@@ -98,7 +144,11 @@ export async function stagePdfImages(source, {
   fetchImpl,
   signal,
   maximumBytes = MAX_PDF_IMAGE_BYTES,
-  maximumTotalBytes = MAX_PDF_IMAGE_TOTAL_BYTES
+  maximumTotalBytes = MAX_PDF_IMAGE_TOTAL_BYTES,
+  stallMs = IMAGE_STALL_MS,
+  // What a picture whose server never answered gets as its src (null: its own
+  // URL, as any other picture that could not be fetched).
+  stalledSrc = null
 } = {}) {
   if (!source || typeof source === 'string' || !Array.isArray(source.images) || !source.images.length) {
     return {
@@ -113,6 +163,7 @@ export async function stagePdfImages(source, {
   let stagedImages = 0
   let unresolvedImages = 0
   let stagedBytes = 0
+  const stallsInARow = new Map()
   await fs.mkdir(assetsDir, { recursive: true })
 
   for (let index = 0; index < source.images.length; index += 1) {
@@ -124,6 +175,7 @@ export async function stagePdfImages(source, {
 
     let replacement = src
     let staged = null
+    let silent = false
     const available = Math.max(0, Math.min(maximumBytes, maximumTotalBytes - stagedBytes))
     if (available > 0) {
       const basename = `image-${String(index + 1).padStart(4, '0')}`
@@ -133,13 +185,25 @@ export async function stagePdfImages(source, {
           const size = await stageLocalImage(src, join(assetsDir, filename), available)
           if (size != null) staged = { size, filename }
         } else {
-          staged = await stageRemoteImage(src, assetsDir, basename, fetchImpl, signal, available)
+          const origin = originOf(src)
+          const stalls = stallsInARow.get(origin) || 0
+          silent = stalls >= MAX_STALLS_IN_A_ROW
+          if (!silent) {
+            const fetched = await withStallLimit((stallSignal, progress) =>
+              stageRemoteImage(src, assetsDir, basename, fetchImpl, stallSignal, available, progress),
+            { signal, stallMs: stalls ? stallMs / 4 : stallMs })
+            silent = !!fetched.stalled
+            stallsInARow.set(origin, silent ? stalls + 1 : 0)
+            staged = fetched.value || null
+          }
         }
         if (staged) replacement = `./${staged.filename}`
       } catch {
         staged = null
       }
     }
+
+    if (silent && stalledSrc != null) replacement = stalledSrc
 
     if (!staged) {
       unresolvedImages += 1

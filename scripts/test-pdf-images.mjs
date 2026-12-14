@@ -91,5 +91,39 @@ assert.equal(totalLimited.stagedBytes, svg.length)
   }
 }
 
+// A server that never answers (2026-12-14: it held the export for ever). The
+// picture is given up, its server's next ones get a shorter wait, after three
+// in a row the rest are not asked for; one that comes starts the count again.
+{
+  const asked = []
+  const silentFetch = (url, { signal }) => {
+    asked.push(new URL(url).pathname)
+    if (url.includes('good')) return fetchImpl('https://example.test/remote.svg?x=1&y=2')
+    return new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }))
+  }
+  const pictures = (paths) => ({
+    html: paths.map((_path, index) => `<img src="horsemd-pdf-resource-${String(index).padStart(4, '0')}">`).join(''),
+    images: paths.map((path, index) => ({ placeholder: `horsemd-pdf-resource-${String(index).padStart(4, '0')}`, src: `https://host.test/${path}` }))
+  })
+  const run = (paths, extra) => {
+    asked.length = 0
+    return stagePdfImages(pictures(paths), { assetsDir: join(root, 'silent'), fetchImpl: silentFetch, stallMs: 80, ...extra })
+  }
+  const mixed = await run(['good1', 'dead1', 'good2', 'dead2', 'good3', 'dead3', 'good4', 'dead4', 'good5'])
+  assert.equal(mixed.stagedImages, 5, 'dead pictures between good ones cost only themselves')
+  assert.ok(mixed.source.html.includes('https://host.test/dead1'), 'the HTML export keeps the picture URL')
+  const dead = await run(['a', 'b', 'c', 'd', 'e', 'good'], { stalledSrc: 'data:,' })
+  assert.deepEqual(asked, ['/a', '/b', '/c'])
+  assert.equal(dead.unresolvedImages, 6)
+  assert.equal(dead.source.html.split('src="data:,"').length - 1, 6, 'the print page does not ask again')
+  // Cancelling does not wait for the limit.
+  const controller = new AbortController()
+  const started = Date.now()
+  const canceled = run(['a', 'b'], { stallMs: 60000, signal: controller.signal })
+  setTimeout(() => controller.abort(), 20)
+  await assert.rejects(canceled, /canceled/)
+  assert.ok(Date.now() - started < 5000)
+}
+
 await fs.rm(root, { recursive: true, force: true })
 console.log('PASS PDF images: local and remote resources stage beside the temporary print document')

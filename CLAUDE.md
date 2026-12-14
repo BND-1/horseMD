@@ -2773,6 +2773,21 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   its native print backend has recovered, causing the next request to fail with
   `Printing failed`. Let active printing finish, discard stale output, and wait
   for the worker's asynchronous cleanup before starting the latest request.
+  Every stage must END (2026-12-14: a preview stuck on「正在生成预览…」about
+  once in nine quick font-size changes, until a restart): Electron's
+  `executeJavaScript` never settles when its window is destroyed or its
+  renderer dies, and the next preview waits for the one before. Stages race
+  with the abort / `render-process-gone` (`unlessStopped`). Nor may a picture
+  hold it: a server that accepts and never answers held the download, and
+  `loadFile` (did-finish-load) waits for every picture, so the 12 s limit in
+  the page never began. Now 12 s without a byte gives a picture up, its
+  server's next ones get 3 s, after three in a row the rest are not asked for
+  (`pdf-images.js`, HTML export too), and the page gets 12 s after dom-ready,
+  then `webContents.stop()`; the preview shows how many failed. Known, Electron
+  34 itself: a renderer that dies WHILE printing makes every later print of
+  the app fail ("Printing failed", shown as an error). Locked by
+  `test:pdf-preview-stall` (bare Electron, each stage cancelled on purpose;
+  `HM_PDF_SRC=<old src>` shows the old code hang), `test:pdf-export`.
 - **Document export subsystem** (PDF / HTML / Pandoc / AI): three independent
   output pipelines. PDF and HTML share the structured editor snapshot
   `{ html, headings, title, images }` from `editor-pdf-content.js`

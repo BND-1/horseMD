@@ -182,6 +182,7 @@
     "test:pdf-postprocess": "node scripts/test-pdf-postprocess.mjs",
     "test:pdf-ui": "node scripts/test-pdf-studio-ui.mjs",
     "test:pdf-churn-ui": "node scripts/test-pdf-preview-churn-ui.mjs",
+    "test:pdf-preview-stall": "node scripts/test-pdf-preview-stall.mjs",
     "test:pdf-images-ui": "node scripts/test-pdf-images-ui.mjs",
     "test:editor-images": "node scripts/test-editor-images.mjs",
     "test:editor-input": "node scripts/test-editor-inline-code.mjs && node scripts/test-literal-triple-backtick-parser.mjs && node scripts/test-editor-inline-math.mjs && node scripts/test-editor-frontmatter.mjs",

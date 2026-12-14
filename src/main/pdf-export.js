@@ -16,6 +16,28 @@ const RESOURCE_WAIT_MS = 12000
 const FONT_WAIT_MS = 1500
 const MAX_SOURCE_HTML = 50 * 1024 * 1024
 
+// `did-finish-load` (what loadFile waits for) comes after the last picture,
+// however long its server takes. The document itself is there at dom-ready:
+// from then on pictures get RESOURCE_WAIT_MS, the rest is given up.
+async function loadPage(window, file) {
+  let timer = null
+  let gaveUp = false
+  window.webContents.once('dom-ready', () => {
+    timer = setTimeout(() => {
+      if (window.isDestroyed()) return
+      gaveUp = true
+      window.webContents.stop()
+    }, RESOURCE_WAIT_MS)
+  })
+  try {
+    await window.loadFile(file)
+  } catch (error) {
+    if (!gaveUp || window.isDestroyed()) throw error
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 function validateSource(source) {
   const html = typeof source === 'string' ? source : source?.html
   if (typeof html !== 'string' || !html.trim()) throw new Error('PDF source is empty')
@@ -44,20 +66,32 @@ export function createPdfExportService({ getMainWindow, getParentWindow = () => 
     await fs.mkdir(tempDir, { recursive: true })
     let window = null
     let printing = false
+    // webContents.executeJavaScript never settles once its window is destroyed
+    // or its renderer has died (loadFile does reject). The next preview waits
+    // for this one to end, so one option changed in that moment left every
+    // later preview on "generating" until the app was restarted.
+    let stop = null
+    const stopped = new Promise((_resolve, reject) => { stop = reject })
+    stopped.catch(() => {})
+    const unlessStopped = (work) => Promise.race([work, stopped])
     const abort = () => {
       // Destroying a BrowserWindow while Chromium is inside printToPDF rejects
       // the promise before the native print backend has actually recovered.
       // A replacement print started immediately afterwards can then fail with
       // "Printing failed". Once printing starts, let it finish and discard its
       // stale result; loading/resource stages remain safe to interrupt.
-      if (!printing && window && !window.isDestroyed()) window.destroy()
+      if (printing) return
+      if (window && !window.isDestroyed()) window.destroy()
+      stop(new Error('PDF preview canceled'))
     }
     signal.addEventListener('abort', abort, { once: true })
     try {
       const prepared = await stagePdfImages(source, {
         assetsDir: tempDir,
         fetchImpl: (url, init) => net.fetch(url, init),
-        signal
+        signal,
+        // The page would wait for the same silent server once more.
+        stalledSrc: 'data:,'
       })
       await fs.writeFile(tempHtml, buildPdfDocument(prepared.source, page), 'utf8')
       if (signal.aborted) throw new Error('PDF preview canceled')
@@ -70,13 +104,18 @@ export function createPdfExportService({ getMainWindow, getParentWindow = () => 
         }
       })
       window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-      await window.loadFile(tempHtml)
-      const resources = await window.webContents.executeJavaScript(printableResourcesScript({ resourceWaitMs: RESOURCE_WAIT_MS, fontWaitMs: FONT_WAIT_MS }), true)
+      window.webContents.once('render-process-gone', (_event, details) => {
+        stop(new Error(`PDF page stopped (${details?.reason || 'gone'})`))
+      })
+      await unlessStopped(loadPage(window, tempHtml))
+      const resources = await unlessStopped(window.webContents.executeJavaScript(
+        printableResourcesScript({ resourceWaitMs: RESOURCE_WAIT_MS, fontWaitMs: FONT_WAIT_MS }), true
+      ))
       const headerFooter = buildPdfHeaderFooter(page)
       printing = true
       let pdf
       try {
-        pdf = await window.webContents.printToPDF({
+        pdf = await unlessStopped(window.webContents.printToPDF({
           printBackground: true,
           pageSize: page.printPageSize,
           scale: page.scale / 100,
@@ -85,7 +124,7 @@ export function createPdfExportService({ getMainWindow, getParentWindow = () => 
           generateTaggedPDF: page.generateOutline,
           generateDocumentOutline: page.generateOutline,
           ...headerFooter
-        })
+        }))
       } finally {
         printing = false
       }
