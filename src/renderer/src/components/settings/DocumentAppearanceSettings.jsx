@@ -62,6 +62,20 @@ export default function DocumentAppearanceSettings({
         </div>
         <TableWrapPreview wraps={settings.tableAutoWrap === true} t={t} />
       </section>
+      <section className="settings-block" data-settings-group="code-blocks">
+        <h2 className="settings-block-title">{t('settings.codeBlocks')}</h2>
+        <div className="settings-row">
+          <div className="settings-row-text">
+            <div className="settings-row-label">{t('settings.codeBlockWrap')}</div>
+            <div className="settings-row-desc">{t('settings.codeBlockWrapDesc')}</div>
+          </div>
+          <Toggle
+            checked={settings.codeBlockWrap !== false}
+            onChange={(codeBlockWrap) => onUpdateSettings({ codeBlockWrap })}
+            label={t('settings.codeBlockWrap')}
+          />
+        </div>
+      </section>
       <section className="settings-block" data-settings-group="source-appearance">
         <h2 className="settings-block-title">{t('settings.sourceMode')}</h2>
         <p className="settings-block-desc">{t('settings.sourceFontDesc')}</p>

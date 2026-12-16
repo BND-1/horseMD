@@ -509,6 +509,10 @@ const standalone = [
     script: 'scripts/test-codeblock-fold-ui.mjs'
   },
   {
+    name: '代码块自动换行: on by default, the setting reaches open and new blocks, folded blocks re-measured',
+    script: 'scripts/test-codeblock-wrap-ui.mjs'
+  },
+  {
     name: 'Editable <font>/<span>: caret, partial selection, byte-exact typing, split, bold, anchors',
     script: 'scripts/test-html-span-edit-ui.mjs'
   },

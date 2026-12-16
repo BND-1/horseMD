@@ -57,6 +57,7 @@
     "test:crlf-code-block-enter-ui": "node scripts/test-crlf-code-block-enter-ui.mjs",
     "test:yuque-export-edit-ui": "node scripts/test-yuque-export-edit-ui.mjs",
     "test:codeblock-fold-ui": "node scripts/test-codeblock-fold-ui.mjs",
+    "test:codeblock-wrap-ui": "node scripts/test-codeblock-wrap-ui.mjs",
     "test:html-span-edit-ui": "node scripts/test-html-span-edit-ui.mjs",
     "test:incremental-parse-ui": "node scripts/test-incremental-parse-ui.mjs",
     "test:subsup-ui": "node scripts/test-subsup-ui.mjs",

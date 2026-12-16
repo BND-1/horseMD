@@ -138,6 +138,19 @@ async function main() {
       if (tablePreviewCell.getBoundingClientRect().height <= unwrappedHeight) {
         throw new Error('Wide-table preview did not make the long cell taller after wrapping')
       }
+      // 代码块自动换行: on by default (Typora); the switch writes the setting.
+      const codeWrapToggle = [...document.querySelectorAll('button[role="switch"]')]
+        .find((button) => visible(button) && /代码块自动换行|wrap long lines/i.test(button.getAttribute('aria-label') || ''))
+      if (!codeWrapToggle) throw new Error('Missing code-block wrap toggle')
+      if (codeWrapToggle.getAttribute('aria-checked') !== 'true') throw new Error('Code-block wrap must default to on')
+      codeWrapToggle.click()
+      await sleep(240)
+      if (settings().codeBlockWrap !== false || codeWrapToggle.getAttribute('aria-checked') !== 'false') {
+        throw new Error('Code-block wrap did not turn off and persist')
+      }
+      codeWrapToggle.click()
+      await sleep(240)
+      if (settings().codeBlockWrap !== true) throw new Error('Code-block wrap did not turn on again and persist')
 
       const largePreset = buttons().find((button) => ['大', 'Large'].includes(textOf(button)))
       if (!largePreset) throw new Error('Missing Large font preset')

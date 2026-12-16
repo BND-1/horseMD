@@ -27,6 +27,7 @@ import { applyCustomTheme, applyUserCss } from '../customThemes.js'
 import { useSystemColorScheme } from './useSystemColorScheme.js'
 import { LS } from '../paths.js'
 import { setLatexDelimitersEnabled } from '../lib/latex-delimiters.js'
+import { setCodeBlockWrap } from '../lib/code-wrap.js'
 import { setImageSavePrefs } from '../lib/image-folder.js'
 import { setTreeShowsImageFolders } from '../lib/tree-image-folders.js'
 
@@ -79,6 +80,9 @@ export function useSharedPrefs({ session, isSecondary }) {
   useEffect(() => {
     applyTableAutoWrap(settings.tableAutoWrap)
   }, [settings.tableAutoWrap])
+  useEffect(() => {
+    setCodeBlockWrap(settings.codeBlockWrap !== false)
+  }, [settings.codeBlockWrap])
   useEffect(() => {
     applySoftBreakDisplay(settings.preserveSoftBreaks)
   }, [settings.preserveSoftBreaks])

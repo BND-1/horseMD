@@ -68,7 +68,7 @@ export function mountCodeBlockFold({ view, cleanups, getT }) {
     const host = block.querySelector('.codemirror-host')
     const lines = block.querySelectorAll('.cm-content > .cm-line')
     const last = lines[Math.min(FOLD_VISIBLE_LINES, lines.length) - 1]
-    if (host && last) return Math.ceil(last.getBoundingClientRect().bottom - host.getBoundingClientRect().top) + 10
+    if (host && last) return Math.ceil(last.getBoundingClientRect().bottom - host.getBoundingClientRect().top + host.scrollTop) + 10
     const content = block.querySelector('.cm-content')
     const lineHeight = content ? parseFloat(getComputedStyle(content).lineHeight) || 22 : 22
     return Math.ceil(lineHeight * FOLD_VISIBLE_LINES) + 34
@@ -161,6 +161,38 @@ export function mountCodeBlockFold({ view, cleanups, getT }) {
     if (block) setFolded(block, false)
   }
 
+  // 代码块自动换行 changed (lib/code-wrap.js): the first lines of a folded
+  // block are taller or shorter now. The wrapping class is already on the
+  // lines (CodeMirror sets it in the update), so they are measured at once,
+  // and once more a moment later in case CodeMirror redrew lines. Not by
+  // animation frames: the setting is changed in the settings window, and an
+  // occluded window on Windows gets a frame a second or more apart.
+  const refit = () => {
+    for (const block of dom.querySelectorAll(`.milkdown-code-block.${FOLDED}`)) {
+      const host = block.querySelector('.codemirror-host')
+      if (!host) continue
+      // Measured as setFolded does, in the open layout (the folded one
+      // moves the lines); within one task, so nothing is drawn between.
+      const top = host.scrollTop
+      host.style.maxHeight = ''
+      block.classList.remove(FOLDED)
+      const height = visibleHeight(block)
+      block.classList.add(FOLDED)
+      host.style.maxHeight = `${height}px`
+      host.scrollTop = top
+    }
+  }
+  let refitting = 0
+  const refitFolded = () => {
+    refit()
+    clearTimeout(refitting)
+    refitting = setTimeout(() => {
+      refitting = 0
+      refit()
+    }, 150)
+  }
+  window.addEventListener('hm-code-wrap-changed', refitFolded)
+
   let pending = 0
   const schedule = () => {
     if (pending) return
@@ -180,6 +212,8 @@ export function mountCodeBlockFold({ view, cleanups, getT }) {
   cleanups.push(() => {
     observer.disconnect()
     if (pending) cancelAnimationFrame(pending)
+    clearTimeout(refitting)
+    window.removeEventListener('hm-code-wrap-changed', refitFolded)
     dom.removeEventListener('mousedown', onMouseDown, true)
     dom.removeEventListener('click', onClick, true)
     dom.removeEventListener('focusin', onFocusIn, true)

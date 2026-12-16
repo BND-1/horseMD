@@ -1453,6 +1453,18 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   the pane (a scroll right after the switch was taken back). Locked by
   `test:source-caret-ui` (native caret pixels from a screenshot vs the drawn
   one: empty lines, wraps, random clicks, keys; LF + CRLF).
+- **Code-block wrap** (`lib/code-wrap.js`; user report 2026-12-15: a long
+  JSON line could only be read by scrolling sideways): Settings › 外观 › 代码块
+  › 代码块自动换行 = `settings.codeBlockWrap`, ON by default (Typora:
+  Preferences › Markdown › 代码块, `noLineWrapping: false`). CodeMirror's own
+  wrapping class (`cm-lineWrapping`, what `EditorView.lineWrapping` adds)
+  through a FUNCTION in `contentAttributes`, part of the CodeMirror feature's
+  `extensions`: read on every update, so a block created later takes the
+  current value, and `setCodeBlockWrap` (useSharedPrefs) reaches the open
+  blocks with an empty dispatch each (`EditorView.findFromDOM`; Milkdown's
+  code block forwards nothing for an update without a change). Folded blocks
+  are measured again (`hm-code-wrap-changed`). View only. Locked by
+  `test:codeblock-wrap-ui`, `test:settings-view-ui`.
 - **Code-block fold** (`editor-codeblock-fold.js`): view-only toggle added
   from outside into Crepe's Vue toolbar `.tools-button-group` (first child;
   a MutationObserver re-adds it, and every DOM write is change-guarded or the

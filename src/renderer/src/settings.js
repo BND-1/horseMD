@@ -293,7 +293,10 @@ export const DEFAULT_SETTINGS = {
   readingMode: false,
   // Wide tables scroll by default. Readers who prefer a print-like layout can
   // opt into wrapping every column into the current writing width instead.
-  tableAutoWrap: false
+  tableAutoWrap: false,
+  // Long code lines wrap inside the code block (Typora's 代码块自动换行, on by
+  // default; user report 2026-12-15). View only (lib/code-wrap.js).
+  codeBlockWrap: true
 }
 
 function normalizeWidth(w) {
@@ -405,6 +408,7 @@ export function loadSettings() {
       mobileReadOnly: raw.mobileReadOnly === true,
       readingMode: raw.readingMode === true,
       tableAutoWrap: raw.tableAutoWrap === true,
+      codeBlockWrap: raw.codeBlockWrap !== false,
       lastPdfDensityPreset: ['comfort', 'standard', 'compact'].includes(raw.lastPdfDensityPreset)
         ? raw.lastPdfDensityPreset
         : 'standard',
