@@ -909,6 +909,19 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   reason under / after it (`editor-katex-dom-prune.js`, attribute + CSS
   `::after`; #179's formula lacks `\right.` — MathJax rejects it too).
   Locked by `test:table-math-pipes`, `test:table-math-pipes-ui`.
+- **Ctrl + wheel font size** (#155, `hooks/useWheelFontSize.js`; VS Code's
+  `editor.mouseWheelZoom`, Typora): over `.editor-area`, Ctrl + wheel (macOS
+  ⌘ too) changes `settings.fontSize` 1 px a notch (50 px of wheel travel),
+  12–24 px like the 排版 slider: the CSS variable at once, the setting saved
+  300 ms after the last notch; a `.hm-font-size-badge` shows the size for a
+  moment. A trackpad pinch reaches the page as wheel events WITH ctrlKey and
+  no key: only a wheel while Control / ⌘ is really held (a keydown seen,
+  cleared on keyup / blur) is taken, so pinch stays the visual zoom (#180,
+  measured: 9 ctrlKey wheels per pinch, font unchanged). The lightbox's
+  capture listener prevents its wheel first (`defaultPrevented` skipped).
+  The block under the pointer keeps its place (its fraction at the pointer;
+  a textarea keeps its scroll ratio). Phones: none. Locked by
+  `test:wheel-font-size-ui`, `test:pinch-zoom-ui`.
 - **Pinch zoom** (#180, Typora): app windows allow visual zoom 1–4×
   (`setVisualZoomLevelLimits` after every load, `installWindowGuards`); the
   lightbox keeps its own Ctrl+wheel / pinch. Locked by `test:pinch-zoom-ui`.

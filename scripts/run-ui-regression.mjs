@@ -605,6 +605,10 @@ const standalone = [
     script: 'scripts/test-untitled-name-ui.mjs'
   },
   {
+    name: 'Ctrl (macOS also Cmd) + wheel over a document changes the font size; pinch, outside and the lightbox untouched (#155)',
+    script: 'scripts/test-wheel-font-size-ui.mjs'
+  },
+  {
     name: 'File tree leaves out image folders (assets, *.assets) without Markdown; 显示隐藏文件 shows them (#194)',
     script: 'scripts/test-tree-image-folders-ui.mjs'
   },

@@ -486,6 +486,7 @@
     "test:closed-tabs": "node scripts/test-closed-tabs.mjs",
     "test:document-title": "node scripts/test-document-title.mjs",
     "test:untitled-name-ui": "node scripts/test-untitled-name-ui.mjs",
+    "test:wheel-font-size-ui": "node scripts/test-wheel-font-size-ui.mjs",
     "test:outline-default-level-ui": "node scripts/test-outline-default-level-ui.mjs",
     "test:font-cjk-latin-ui": "node scripts/test-font-cjk-latin-ui.mjs",
     "test:settings-mobile-width-ui": "node scripts/test-settings-mobile-width-ui.mjs",

@@ -10312,3 +10312,28 @@ body.dark .sync-provider-mark.generic {
 .sidebar-mobile-sync.confirm { color: var(--warning, #b7791f); }
 .sidebar-mobile-sync.error { color: var(--danger); }
 .sidebar-mobile-sync.off { color: var(--faint); }
+
+/* Ctrl + wheel font size (#155, hooks/useWheelFontSize.js): the new size for a
+   moment, top-centre of the document area, like a browser's zoom badge. */
+.hm-font-size-badge {
+  position: fixed;
+  z-index: 1340;
+  transform: translate(-50%, -4px);
+  padding: 4px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-elevated) 94%, transparent);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.hm-font-size-badge.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}

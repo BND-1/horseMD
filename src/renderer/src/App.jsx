@@ -74,6 +74,7 @@ import { createReviewActions } from './lib/reviewActions.js'
 import { createEditorApiRegistry } from './lib/editor-api-registry.js'
 import { moveHeadingSection } from './outline-reorder.js'
 import { withUntitledTitles } from './lib/document-title.js'
+import { useWheelFontSize } from './hooks/useWheelFontSize.js'
 
 // Outline / file-tree pane drag bounds (px) — single source for the state init,
 // the drag clamp, and the double-click reset. CSS max-width on .pane-left must
@@ -131,6 +132,13 @@ export default function App() {
     followsSystemTheme, effectiveTheme, effectiveCustomTheme,
     pickBuiltinTheme, pickCustomTheme, cycleTheme, markdownSyntax
   } = useSharedPrefs({ session, isSecondary })
+  // Ctrl (macOS: also ⌘) + mouse wheel over a document: font size (#155).
+  useWheelFontSize({
+    enabled: !isMobile,
+    fontSize: settings.fontSize,
+    onCommit: (size) => updateSettings({ fontSize: size }),
+    isMac: window.api.platform === 'darwin'
+  })
   const [recents, setRecents] = useState(session.recents || [])
   const [paletteOpen, setPaletteOpen] = useState(false)
   // "Home" shows the welcome/landing page while keeping open tabs mounted (so

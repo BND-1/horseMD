@@ -312,7 +312,7 @@ function normalizeThemeId(value, fallback) {
     : fallback
 }
 
-function normalizeFontSize(s) {
+export function normalizeFontSize(s) {
   const n = Number(s)
   if (!Number.isFinite(n)) return DEFAULT_FONT_SIZE
   return Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(n)))
