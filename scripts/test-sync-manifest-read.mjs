@@ -75,7 +75,11 @@ async function normal(tag, root, server, options) {
   await sleep(2200) // the manifest is older than 2 s from here on
   const first = await check(b)
   assert.equal(first.result.idle, true, `${tag} first check`)
-  assert.deepEqual(first.manifest.map((entry) => entry.status), [200], `${tag} one read, in full the first time`)
+  // One read. In full, unless the pull above already kept it: that pull reads
+  // a manifest older than 2 s when setting up took long (encrypted: two
+  // password derivations; seen on a busy mini, 2026-12-15).
+  assert.equal(first.manifest.length, 1, `${tag} one read the first time`)
+  assert.ok([200, 304].includes(first.manifest[0].status), `${tag} the first read: ${first.manifest[0].status}`)
   const second = await check(b)
   assert.equal(second.result.idle, true, `${tag} second check`)
   assert.deepEqual(second.manifest.map((entry) => [entry.status, entry.bytesIn]), [[304, 0]], `${tag} unchanged: one read, nothing downloaded`)
