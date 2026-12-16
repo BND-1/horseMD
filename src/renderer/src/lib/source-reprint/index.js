@@ -37,6 +37,7 @@ export function joinEmptyItemContinuations(markdown) {
  */
 export function reprintVerified({ source, editorDoc, previousDoc = null, parse, parseTree = null, remark, serialize, equivalent, newListMarkers = null }) {
   let last = null
+  let failed = null
   const candidates = []
   // Exact patches first; 'block' (changed text blocks printed whole, marked
   // degraded) is the last step before giving up. Verified strictly first:
@@ -51,7 +52,10 @@ export function reprintVerified({ source, editorDoc, previousDoc = null, parse, 
     } catch (error) {
       return { ok: false, reason: 'reprint-threw', error: String(error?.stack || error) }
     }
-    if (!result.ok) return result
+    // Not expressible as an edit of the authored text at this level: the next
+    // ones print more of it, the last one all of it. (Returning here gave up
+    // before the levels that could have written the change.)
+    if (!result.ok) { failed ||= result; continue }
     // Two lists directly adjacent in the editor must not read back as one
     // (list-boundaries.js).
     const separated = separateAdjacentLists(result.markdown, editorDoc, remark)
@@ -89,5 +93,5 @@ export function reprintVerified({ source, editorDoc, previousDoc = null, parse, 
     }
     if (verified) return { ...result, verified: true, escape, literalEmphasis: true }
   }
-  return { ...last, ok: false, verified: false, reason: 'reprint-verify-failed' }
+  return last ? { ...last, ok: false, verified: false, reason: 'reprint-verify-failed' } : failed
 }

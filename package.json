@@ -447,6 +447,7 @@
     "test:table-empty-header-ui": "node scripts/test-table-empty-header-ui.mjs",
     "test:cv-caret-ui": "node scripts/test-cv-caret-ui.mjs",
     "test:open-work-ui": "node scripts/test-open-work-ui.mjs",
+    "test:footnote-edit-ui": "node scripts/test-footnote-edit-ui.mjs",
     "test:composition-into-code-block-ui": "node scripts/test-composition-into-code-block-ui.mjs",
     "test:quit-trace-ui": "node scripts/test-quit-trace-ui.mjs",
     "test:inline-math-code-ui": "node scripts/test-inline-math-code-ui.mjs",

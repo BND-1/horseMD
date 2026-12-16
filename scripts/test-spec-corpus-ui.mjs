@@ -8,6 +8,10 @@
 //   3. (reported, not asserted) the full serialization of the document
 //      parses back to it — what a new document / Copy as Markdown write.
 //
+// GFM's spec text has no footnote examples, so none of them was here — and no
+// document with a footnote definition could be saved after an edit
+// (2026-12-14): FOOTNOTES below, each with LF and CRLF.
+//
 // Fixtures: scripts/fixtures/commonmark-spec-0.31.2.json
 // (https://spec.commonmark.org/0.31.2/spec.json) and
 // scripts/fixtures/gfm-spec-extensions.json (the `example <ext>` blocks of
@@ -24,9 +28,39 @@ import { sleep } from './lib/cdp.mjs'
 
 const commonmark = JSON.parse(await readFile(new URL('./fixtures/commonmark-spec-0.31.2.json', import.meta.url), 'utf8'))
 const gfm = JSON.parse(await readFile(new URL('./fixtures/gfm-spec-extensions.json', import.meta.url), 'utf8'))
+const FOOTNOTES = [
+  'a[^1] b\n\n[^1]: note\n',
+  '# h\n\na[^1]\n\nb\n\nc\n\n[^1]: note\n',
+  'a[^1]\n\n[^1]: note\n\nafter\n',
+  'a[^1] c[^2]\n\n[^1]: one\n[^2]: two\n',
+  'a[^1] c[^2]\n\n[^1]: one\n\n[^2]: two\n',
+  '[^1]: never used\n\ntext\n',
+  'text [^1] without a definition\n',
+  'para[^1]\n[^1]: right below\n',
+  '- a[^1]\n- b\n[^1]: below a list\n',
+  '> q[^1]\n[^1]: below a quote\n',
+  '| a[^1] | b |\n| --- | --- |\n| c | d[^1] |\n\n[^1]: in a table\n',
+  'a[^1]\n\n[^1]: first\n\n    second\n\n    third\n\nafter\n',
+  'a[^1]\n\n[^1]: first\nlazy line\n\nafter\n',
+  'a[^1]\n\n[^1]: first\n    indented line\n',
+  'a[^1]\n\n[^1]: - x\n    - y\n\nafter\n',
+  'a[^1]\n\n[^1]: text\n\n    - x\n    - y\n\n    ```js\n    let a = 1\n    ```\n',
+  'a[^1]\n\n[^1]: > quoted\n\n    end\n',
+  'a[^1]\n\n[^1]: # heading in a note\n',
+  'a[^1]\n\n[^1]:\n\nafter\n',
+  'a[^1]\n\n[^1]:\n    starts on the next line\n',
+  'a[^Note-1] b[^note-1]\n\n[^NOTE-1]: case\n',
+  '\u6b63\u6587[^\u6ce8]\u3002\n\n[^\u6ce8]: \u811a\u6ce8\u5185\u5bb9\uff0c**\u91cd\u70b9**\u3002\n',
+  '**bold[^1]** *i[^1]* ~~s[^1]~~ ==h[^1]==\n\n[^1]: [link](https://a.com) `code` $x^2$\n',
+  '## title[^1]\n\ntext\n\n[^1]: note\n',
+  '- item\n\n  [^1]: in an item\n\na[^1]\n',
+  '> a[^1]\n>\n> [^1]: in a quote\n',
+  'a[^1]\n\n[^1]: see [^2]\n[^2]: end\n\n[ref]: https://a.com\n\nb [l][ref]\n'
+].flatMap((markdown, i) => [{ id: `footnote-${i + 1}`, section: 'footnotes', markdown }, { id: `footnote-${i + 1}-crlf`, section: 'footnotes', markdown: markdown.replace(/\n/g, '\r\n') }])
 const only = process.env.ONLY ? Number(process.env.ONLY) : null
 const examples = [
   ...commonmark.filter((e) => only == null || e.example === only).map((e) => ({ id: `cm${e.example}`, section: e.section, markdown: e.markdown })),
+  ...(only == null ? FOOTNOTES : []),
   ...(only == null ? gfm.map((e, i) => ({ id: `gfm-${e.extension}-${i + 1}`, section: e.section, markdown: e.markdown })) : [])
 ]
 
@@ -126,7 +160,7 @@ try {
   console.log(`${results.length} examples; ${failing.length} with failures ${JSON.stringify(bySection)}; canonical round trip not exact: ${canonicalBad.length} (reported only); details: ${out}`)
   for (const r of failing.slice(0, 8)) console.log(' ', r.id, r.section, JSON.stringify(r.fails[0]).slice(0, 400))
   assert.equal(failing.length, 0, `${failing.length} spec examples fail`)
-  console.log(`PASS spec corpus: ${results.length} CommonMark / GFM spec examples reprint unchanged to their bytes; typing / deleting at the start, middle and end of every text block reprints, verifies and stays inside its block`)
+  console.log(`PASS spec corpus: ${results.length} CommonMark / GFM spec and footnote examples reprint unchanged to their bytes; typing / deleting at the start, middle and end of every text block reprints, verifies and stays inside its block`)
 } finally {
   if (app) await stopBuiltElectron(app, { removeProfile: true })
   await rm(root, { recursive: true, force: true })

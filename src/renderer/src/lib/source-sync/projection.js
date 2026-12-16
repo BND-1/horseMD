@@ -25,7 +25,7 @@ const EDITOR_ONLY_ATTRS = {
 const MARK_EDITOR_ONLY_ATTRS = { strong: ['marker'], emphasis: ['marker'] }
 const BLANK = /[\s​]/g
 const TEXTBLOCKS = new Set(['paragraph', 'heading', 'code_block'])
-const CONTAINERS = new Set(['doc', 'blockquote', 'bullet_list', 'ordered_list', 'list_item', 'table', 'table_row', 'table_header_row', 'table_cell', 'table_header'])
+const CONTAINERS = new Set(['doc', 'blockquote', 'footnote_definition', 'bullet_list', 'ordered_list', 'list_item', 'table', 'table_row', 'table_header_row', 'table_cell', 'table_header'])
 
 const projectors = new WeakMap()
 
@@ -149,18 +149,72 @@ const skeleton = (json, path = [], out = []) => {
   return out
 }
 
+// Footnotes: `[^1]` is a reference only in a document that defines it
+// (`[^1]: …`), anywhere; without a definition it is text.
+export const footnoteKey = (label) => String(label || '').replace(/\s+/g, ' ').trim().toLowerCase()
+const footnoteCache = new WeakMap()
+// What a block (or a whole document) references and defines: key → label.
+const footnotesOf = (node) => {
+  if (footnoteCache.has(node)) return footnoteCache.get(node)
+  const found = { uses: new Map(), defines: new Set() }
+  if (node.type.name === 'footnote_reference') found.uses.set(footnoteKey(node.attrs.label), node.attrs.label)
+  if (node.type.name === 'footnote_definition') found.defines.add(footnoteKey(node.attrs.label))
+  if (!node.isTextblock && !node.isLeaf) {
+    node.forEach((child) => {
+      const inner = footnotesOf(child)
+      for (const [key, label] of inner.uses) found.uses.set(key, label)
+      for (const key of inner.defines) found.defines.add(key)
+    })
+  } else if (node.isTextblock) {
+    node.forEach((child) => { if (child.type.name === 'footnote_reference') found.uses.set(footnoteKey(child.attrs.label), child.attrs.label) })
+  }
+  footnoteCache.set(node, found)
+  return found
+}
+const undefinedFootnotes = (doc) => {
+  const { uses, defines } = footnotesOf(doc)
+  return [...uses].filter(([key]) => !defines.has(key)).map(([, label]) => label)
+}
+// The keys of footnotes the document uses and does not define (cached per node).
+export const danglingFootnoteKeys = (doc) => {
+  const { uses, defines } = footnotesOf(doc)
+  return new Set([...uses.keys()].filter((key) => !defines.has(key)))
+}
+// The document as it reads back once a definition was deleted: what still
+// refers to it is the text `[^1]`.
+const withoutDanglingFootnotes = (doc) => {
+  const dangling = new Set(undefinedFootnotes(doc).map(footnoteKey))
+  if (!dangling.size) return doc
+  const plain = (node) => {
+    if (node.type.name === 'footnote_reference') return dangling.has(footnoteKey(node.attrs.label)) ? node.type.schema.text(`[^${node.attrs.label}]`, node.marks) : node
+    if (node.isText || ![...footnotesOf(node).uses.keys()].some((key) => dangling.has(key))) return node
+    const children = []
+    node.forEach((child) => children.push(plain(child)))
+    return node.type.create(node.attrs, children, node.marks)
+  }
+  return plain(doc)
+}
+
 export const projectDocument = (doc) => {
   const projector = projectors.get(doc?.type?.schema)
   if (!projector) return { ok: false, reason: 'no-projector' }
   let markdown
   let reparsed
+  // One block on its own: the footnotes it refers to are defined elsewhere in
+  // the document. They get a definition here, taken off again below.
+  const schema = doc.type.schema
+  const borrowed = schema.nodes.footnote_definition ? undefinedFootnotes(doc) : []
   try {
-    markdown = projector.serialize(doc)
+    const whole = borrowed.length
+      ? doc.copy(doc.content.append(schema.topNodeType.create(null, borrowed.map((label) => schema.nodes.footnote_definition.create({ label }, schema.nodes.paragraph.create(null, schema.text('x'))))).content))
+      : doc
+    markdown = projector.serialize(whole)
     reparsed = projector.parse(markdown)
   } catch (error) {
     return { ok: false, reason: 'projection-threw', error: String(error).slice(0, 200) }
   }
   const projected = stripAttrs(reparsed.toJSON())
+  if (borrowed.length && Array.isArray(projected.content)) projected.content = projected.content.slice(0, -borrowed.length)
   const original = doc.toJSON()
   const a = skeleton(original)
   const b = skeleton(projected)
@@ -255,7 +309,8 @@ const pairableBlocks = (doc) => {
   return unpairable ? null : kept
 }
 
-export const areDocumentsEquivalentByProjection = (parsed, expected) => {
+export const areDocumentsEquivalentByProjection = (parsed, editorDoc) => {
+  const expected = withoutDanglingFootnotes(editorDoc)
   // Fast: the same blocks pair up and each pair is identical or projects
   // the same; only blocks that differ are projected.
   const a = pairableBlocks(parsed)
@@ -306,7 +361,8 @@ const withoutEmphasis = (json) => {
   if (Array.isArray(out.content)) out.content = withoutEmphasis(out.content)
   return out
 }
-export const literalEmphasisOnly = (parsed, expected) => {
+export const literalEmphasisOnly = (parsed, editorDoc) => {
+  const expected = withoutDanglingFootnotes(editorDoc)
   const left = projectBlocks(parsed)
   const right = projectBlocks(expected)
   return left.ok && right.ok && JSON.stringify(withoutEmphasis(left.json)) === JSON.stringify(withoutEmphasis(right.json))

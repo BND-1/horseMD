@@ -46,8 +46,11 @@ const sentinelWhereItReadsBack = (match, lead, prefix, offset, whole) => {
 const startOf = (node) => node?.position?.start?.offset
 const endOf = (node) => node?.position?.end?.offset
 
-const MD_SKIP_IN_DOC = new Set(['definition', 'footnoteDefinition'])
-const CONTAINERS = new Set(['doc', 'blockquote', 'bullet_list', 'ordered_list', 'list_item', 'table', 'table_header_row', 'table_row'])
+// Source nodes without an editor node. A footnote definition has one
+// (`footnote_definition`): skipped here, every document with a `[^1]: …` was
+// out of step and no edit anywhere in it could be written back (2026-12-14).
+const MD_SKIP_IN_DOC = new Set(['definition'])
+const CONTAINERS = new Set(['doc', 'blockquote', 'footnote_definition', 'bullet_list', 'ordered_list', 'list_item', 'table', 'table_header_row', 'table_row'])
 
 const ignoredAttrs = {
   heading: ['id'],
@@ -690,6 +693,8 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
       const marker = /^[ \t]{0,3}>[ \t]?/.exec(body.slice(start, start + 8))?.[0]?.trimStart() || '> '
       return { prefix: frame.prefix + marker, quoteDepth: frame.quoteDepth + 1 }
     }
+    // What follows a footnote's first line belongs to it when indented by four.
+    if (name === 'footnote_definition') return { prefix: `${frame.prefix}    `, quoteDepth: frame.quoteDepth }
     if (name === 'list_item') {
       const start = startOf(mdNode)
       const match = LIST_MARKER.exec(body.slice(start, start + 16))
@@ -798,7 +803,7 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
   // the document holds no more often than the source did (moved, not copied),
   // and only at the exact level: when it does not verify, the next levels
   // print it.
-  const MOVABLE = new Set(['paragraph', 'heading', 'code_block', 'table', 'image-block', 'hr', 'blockquote', 'bullet_list', 'ordered_list', 'list_item'])
+  const MOVABLE = new Set(['paragraph', 'heading', 'code_block', 'table', 'image-block', 'hr', 'blockquote', 'bullet_list', 'ordered_list', 'list_item', 'footnote_definition'])
   const movedKey = (node) => `${node.type.name}:${node.nodeSize}`
   let sourceBlocks = null
   let editorBlocks = null
@@ -1068,6 +1073,20 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
     return '\n' + frame.prefix.replace(/[ \t]+$/, '') + '\n' + frame.prefix
   }
 
+  // Footnote labels the editor document defines (keys as Markdown matches them).
+  const noteKey = (label) => String(label || '').replace(/\s+/g, ' ').trim().toLowerCase()
+  let editorNotes = null
+  const definedInEditor = () => {
+    if (!editorNotes) {
+      editorNotes = new Set()
+      editorDoc.descendants((node) => {
+        if (node.type.name === 'footnote_definition') editorNotes.add(noteKey(node.attrs.label))
+        return !node.isTextblock
+      })
+    }
+    return editorNotes
+  }
+
   // ---- text blocks ----------------------------------------------------------
   // 'minimal' writes exactly what was typed (plus the unavoidable cases);
   // 'full' escapes every inline-syntax character. The verifier tries minimal
@@ -1144,6 +1163,19 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
     if (!map || map.units.length !== oldUnits.length) {
       degraded = true
       return false
+    }
+    // A reference to a footnote the editor no longer defines is the text
+    // `[^1]` there (editor-footnote-dangling.js), which its authored bytes
+    // spell exactly: compared as those characters, they are kept (printed,
+    // they came out as `\[^1]`).
+    for (let index = oldUnits.length - 1; index >= 0; index -= 1) {
+      const unit = oldUnits[index]
+      if (unit.kind !== 'leaf' || unit.node.type.name !== 'footnote_reference' || definedInEditor().has(noteKey(unit.node.attrs.label))) continue
+      const at = map.units[index]
+      const raw = body.slice(at.from, at.to)
+      if (raw !== `[^${unit.node.attrs.label}]`) continue
+      oldUnits.splice(index, 1, ...raw.split('').map((char) => ({ kind: 'char', char, marks: unit.marks })))
+      map.units.splice(index, 1, ...raw.split('').map((_char, offset) => ({ from: at.from + offset, to: at.from + offset + 1, top: at.top })))
     }
     // Whitespace at the end of a text block (and at both edges of a cell) has
     // no encoding — the parsed source never has it, the editor may. Leave it
@@ -1465,6 +1497,10 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
     if (srcNode.type !== newNode.type) return false
     if (name === 'paragraph' || name === 'heading') {
       if (!attrsEqual(srcNode, newNode)) return false
+      // An aligned paragraph / heading is HTML (lib/aligned-block.js): its
+      // text is not Markdown, so a character patch would write Markdown
+      // escapes into it. Printed whole.
+      if (srcNode.attrs.align || newNode.attrs.align) return false
       return patchTextblock(srcNode, mdNode, newNode, frame)
     }
     if (name === 'table_cell' || name === 'table_header') {
@@ -1974,6 +2010,26 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
       lastOld = oldIndex
       lastNew = newIndex
     }
+    // A deleted footnote definition next to a block that changed (its
+    // references became the text `[^1]`, editor-footnote-dangling.js) made
+    // the region uneven, and the block was printed whole: `[^1]` came out as
+    // `\[^1]`. The definitions go on their own; the rest pairs one to one.
+    for (let index = gaps.length - 1; index >= 0; index -= 1) {
+      const gap = gaps[index]
+      const olds = oldNodes.slice(gap.oldFrom, gap.oldTo)
+      const notes = olds.filter((node) => node.type.name === 'footnote_definition').length
+      const newCount = gap.newTo - gap.newFrom
+      if (!notes || newCount === 0 || olds.length - notes !== newCount) continue
+      if (encodedNew.slice(gap.newFrom, gap.newTo).some((node) => node.type.name === 'footnote_definition')) continue
+      const parts = []
+      let next = gap.newFrom
+      olds.forEach((node, offset) => {
+        const at = gap.oldFrom + offset
+        if (node.type.name === 'footnote_definition') parts.push({ oldFrom: at, oldTo: at + 1, newFrom: next, newTo: next })
+        else { parts.push({ oldFrom: at, oldTo: at + 1, newFrom: next, newTo: next + 1 }); next += 1 }
+      })
+      gaps.splice(index, 1, ...parts)
+    }
     for (const gap of gaps) {
       const oldCount = gap.oldTo - gap.oldFrom
       const newCount = gap.newTo - gap.newFrom
@@ -2028,7 +2084,7 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
           const predecessor = newIndex > 0 ? encodedNew[newIndex - 1] : null
           const gapBefore = oldIndex > 0 ? body.slice(endOf(kids[oldIndex - 1]), startOf(md)) : null
           const containerName = srcNode.type.name
-          const blockContainer = containerName === 'doc' || containerName === 'blockquote' || containerName === 'list_item'
+          const blockContainer = containerName === 'doc' || containerName === 'blockquote' || containerName === 'list_item' || containerName === 'footnote_definition'
           // Likewise the gap AFTER it: a heading turned paragraph merges with a
           // paragraph that followed it on the next line (seed 111).
           const successor = newIndex + 1 < encodedNew.length ? encodedNew[newIndex + 1] : null
@@ -2217,7 +2273,10 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
     const a = prev.type.name
     const b = next.type.name
     if (a === 'heading' || a === 'code_block' || a === 'hr') return true
-    if (a === 'paragraph') {
+    // A footnote definition starts on any line but one of a raw HTML block;
+    // after one the same may follow as after a paragraph.
+    if (b === 'footnote_definition') return a === 'footnote_definition' || a === 'table' || a === 'blockquote' || isList(prev) || (a === 'paragraph' && !/html/.test(prev.firstChild?.type.name || ''))
+    if (a === 'paragraph' || a === 'footnote_definition') {
       return b === 'heading' || b === 'blockquote' || b === 'code_block' || (isList(next) && listCanInterrupt(next))
     }
     return false

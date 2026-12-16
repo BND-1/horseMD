@@ -47,10 +47,23 @@ export function cellMathValue(value) {
 
 const defaultInlineMath = mathToMarkdown().handlers.inlineMath
 
+// The delimiters of a formula whose value holds `$`: one dollar more than its
+// longest run. mdast-util-math takes the shortest length none of its runs
+// has (`a$$b` → `$a$$b$`), but in our parser a longer run after a non-blank
+// closes the formula (math-text.js, Pandoc: `$a$$b$` is two formulas). The
+// value written in between is mdast-util-math's (padding, line endings).
+const withDelimiters = (written, value) => {
+  const longest = Math.max(0, ...(value.match(/\$+/g) || []).map((run) => run.length))
+  const size = /^\$+/.exec(written)?.[0].length || 0
+  if (!longest || !size) return written
+  const sequence = '$'.repeat(longest + 1)
+  return sequence + written.slice(size, written.length - size) + sequence
+}
+
 export function inlineMathStringifyHandler(node, parent, state, info) {
-  if (!state.stack?.includes('tableCell') || !String(node.value || '').includes('|')) {
-    return defaultInlineMath(node, parent, state, info)
-  }
-  return defaultInlineMath({ ...node, value: cellMathValue(node.value) }, parent, state, info)
+  const value = String(node.value || '')
+  const inCell = state.stack?.includes('tableCell') && value.includes('|')
+  const written = inCell ? cellMathValue(value) : value
+  return withDelimiters(defaultInlineMath(inCell ? { ...node, value: written } : node, parent, state, info), written)
 }
 inlineMathStringifyHandler.peek = defaultInlineMath.peek

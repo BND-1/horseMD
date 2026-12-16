@@ -21,11 +21,14 @@ import { fromMarkdown } from 'mdast-util-from-markdown'
 import { gfm } from 'micromark-extension-gfm'
 import { gfmFromMarkdown } from 'mdast-util-gfm'
 import { math } from 'micromark-extension-math'
-import { mathFromMarkdown } from 'mdast-util-math'
 import {
   hasInnerMathRun, mathBlockLines, mathCloseIndex, mathFlowSyntax
 } from '../src/renderer/src/lib/math-flow.js'
 import { withLiteralBlocksProtected } from '../src/renderer/src/lib/literal-blocks.js'
+import { inlineMathStringifyHandler } from '../src/renderer/src/lib/remark-table-math-pipes.js'
+import { toMarkdown } from 'mdast-util-to-markdown'
+import { gfmToMarkdown } from 'mdast-util-gfm'
+import { mathFromMarkdown, mathToMarkdown } from 'mdast-util-math'
 import {
   markdownListSlotFingerprint, markdownListSlotFingerprintExact
 } from '../src/renderer/src/lib/source-structure-fingerprint.js'
@@ -107,6 +110,55 @@ assert.equal(hasInnerMathRun('a $$ b$$', 2), true)
 assert.equal(hasInnerMathRun('a \\$$ b', 2), false)
 assert.equal(hasInnerMathRun('a $ b$$', 2), false)
 
+// ---- 1b. inline formulas side by side (lib/math-text.js) ---------------------
+// A formula opened by n dollars ends at the first n of a longer run when the
+// rest opens the next formula (Pandoc / TeX): `$x^2$$y$` is two formulas, as
+// the editor holds a formula typed right after another one. After a blank the
+// next formula must start with a non-blank (`$a $$ b$` stays one).
+{
+  const inline = (md) => (after(md).children[0]?.children || [])
+    .map((node) => node.type === 'inlineMath' ? `$${node.value}` : node.type === 'text' ? `t:${node.value}` : node.type)
+  const INLINE = [
+    ['$x^2$$y$', ['$x^2', '$y']],
+    ['第一$x^2$$y$项', ['t:第一', '$x^2', '$y', 't:项']],
+    ['$a$$b$$c$', ['$a', '$b', '$c']],
+    ['$$x$$$y$', ['$x', '$y']],
+    ['$$ a$ $$$b$', ['$a$', '$b']],
+    ['$x$$$ $ $$', ['$x', '$$']],
+    // The rest of the run opens nothing: formula text / text, as before.
+    ['$a$$', ['t:$a$$']],
+    ['x $a$$b c', ['t:x $a$$b c']],
+    ['$5 和 $$10', ['t:$5 和 $$10']],
+    // Unchanged: a blank before the run, formulas opened by two or more.
+    ['$a $$ b$', ['$a $$ b']],
+    ['$5 和 $$', ['t:$5 和 $$']],
+    ['a $$x$$ b', ['t:a ', '$x', 't: b']],
+    ['$$a$b$$', ['$a$b']],
+    ['$$$a$$b$$$', ['$a$$b']],
+    ['\\$a$$b$', ['t:$a$$b$']],
+    ['`$a$$b$`', ['inlineCode']],
+    ['$a$ $b$', ['$a', 't: ', '$b']]
+  ]
+  for (const [md, expect] of INLINE) assert.deepEqual(inline(md), expect, JSON.stringify(md))
+  const md = 'p $x^2$$y$ q'
+  const [, first, second] = after(md).children[0].children
+  assert.equal(md.slice(first.position.start.offset, first.position.end.offset), '$x^2$')
+  assert.equal(md.slice(second.position.start.offset, second.position.end.offset), '$y$')
+
+  // The writer: two formulas side by side, and values holding `$`, read back
+  // as written (remark-table-math-pipes.js inlineMathStringifyHandler).
+  const write = (tree) => toMarkdown(tree, {
+    extensions: [gfmToMarkdown(), mathToMarkdown()],
+    handlers: { inlineMath: inlineMathStringifyHandler }
+  })
+  const formulas = (tree) => tree.children[0].children.filter((node) => node.type === 'inlineMath').map((node) => node.value)
+  for (const values of [['x^2', 'y'], ['a$$b'], ['a$b'], ['a', 'b$$c', 'd'], ['\\$5'], ['a\\', 'b'], ['$'], ['a$$$b', 'c'], ['\\\\$5', 'x'], ['x', '\\\\$5'], ['a$', 'b'], ['a ', 'b'], ['x', ' y'], ['x', '$']]) {
+    const tree = { type: 'root', children: [{ type: 'paragraph', children: values.map((value) => ({ type: 'inlineMath', value })) }] }
+    const text = write(tree)
+    assert.deepEqual(formulas(after(text)), values, `${JSON.stringify(values)} written ${JSON.stringify(text)}`)
+  }
+}
+
 // ---- 2. unchanged elsewhere ------------------------------------------------
 const commonmark = JSON.parse(await readFile(new URL('./fixtures/commonmark-spec-0.31.2.json', import.meta.url), 'utf8'))
 const gfmSpec = JSON.parse(await readFile(new URL('./fixtures/gfm-spec-extensions.json', import.meta.url), 'utf8'))
@@ -169,4 +221,4 @@ for (const md of [
   assert.ok(seen[0].includes('$$5 price\n- c'), 'an unclosed opener is text for the pass')
 }
 
-console.log(`PASS math flow: ${CASES.length} cases; ${spec.length} spec examples and ${files.length} repository files parse as before; scanners agree with the parser`)
+console.log(`PASS math flow: ${CASES.length} cases, formulas side by side read and written as two; ${spec.length} spec examples and ${files.length} repository files parse as before; scanners agree with the parser`)

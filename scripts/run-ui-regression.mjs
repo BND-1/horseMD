@@ -725,6 +725,10 @@ const standalone = [
     script: 'scripts/test-open-work-ui.mjs'
   },
   {
+    name: 'Footnotes: edits in the text, at a reference and in a note are saved and reopen the same',
+    script: 'scripts/test-footnote-edit-ui.mjs'
+  },
+  {
     name: 'Quit flow traced: clean quit steps, unsaved edit shows the confirm',
     script: 'scripts/test-quit-trace-ui.mjs'
   },

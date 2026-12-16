@@ -143,7 +143,7 @@ const isEmptyParagraph = (node) => node?.type === 'paragraph' && !(node.children
 const normalizeEmptyParagraphs = (node) => {
   if (!node || typeof node !== 'object' || !Array.isArray(node.children)) return
   node.children.forEach(normalizeEmptyParagraphs)
-  if (node.type === 'listItem' || node.type === 'blockquote') {
+  if (node.type === 'listItem' || node.type === 'blockquote' || node.type === 'footnoteDefinition') {
     // Milkdown's `<br />` placeholder (preserve empty line) is an empty
     // paragraph. At the top level it stays: it reads back as one, the
     // projection drops it, and the incremental serializer's segments keep

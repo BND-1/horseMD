@@ -1323,6 +1323,36 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `test:block-gaps-ui` (EVERY ordered pair of the 16 block kinds, not a
   hand-picked list; a new block kind goes into its `BLOCKS`),
   `test:source-reprint-ui`.
+- **Footnotes** (2026-12-14, found while measuring the opening speed;
+  0.14.15 and earlier): any document with a definition `[^1]: …` could not
+  be saved after ANY rich-mode edit, anywhere in it (「原文件未被覆盖」 /
+  「富文本与源码不一致」; the file was left alone, the edit not stored).
+  Milkdown has PM nodes `footnote_definition` (a block container) and
+  `footnote_reference`; the reprint skipped `footnoteDefinition` in the
+  source as if it had none (`MD_SKIP_IN_DOC`), so its children never lined
+  up with the editor's. Now it is a container (continuation lines indented
+  four, `childFrame`; movable; tight neighbours as after a paragraph,
+  `tightAllowed`). Two more pieces: `reprintVerified` went on to the next
+  level only when a level printed something that did not verify, and gave up
+  at the first level that could not print (the `document` level would have
+  written it) — it now tries every level; and the projection reads one block
+  alone, where `[^1]` without its definition is text, so a paragraph with a
+  reference never matched: `projectDocument` adds a stand-in definition for
+  each footnote the block uses and does not define and removes it from the
+  result; a reference whose definition was deleted reads as the text `[^1]`
+  (`withoutDanglingFootnotes`), as reopening the file gives. The editor
+  says so too (`editor-footnote-dangling.js`, appendTransaction, Typora /
+  Obsidian): once a definition is gone its references become the text
+  `[^1]` (same undo step; not while an IME composes) — the footnote fuzz
+  found them drawn as footnotes until a reopen showed text. The reprint
+  keeps their bytes: an old reference to a label the editor no longer
+  defines is compared as the characters of its authored `[^1]`, and a
+  deleted definition beside a changed block is its own region (the block
+  was printed whole, `\[^1]`). GFM's spec text
+  has no footnote examples, so the spec corpus had none: it now carries 27
+  footnote documents × LF / CRLF (`FOOTNOTES` in `test-spec-corpus-ui.mjs`).
+  Locked by `test:footnote-edit-ui` (real keys, saved bytes, cold reopen),
+  `test:spec-corpus-ui`.
 - **Backspace at the start of a quote** (`editor-quote-backspace.js`; user
   decision 2026-12-14, Typora / Notion): the quote's first paragraph leaves
   the quote (`lift`, one level a press); the next press joins it with the
@@ -2076,6 +2106,20 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   rewrites only the formula between the delimiters; `fenceLeftOpen` reads
   the same close rule). Locked by `test:math-flow` (spec corpus + every
   repo .md parse as before) and `test:math-block-edit-ui` §8–9.
+  Two inline formulas side by side (`lib/math-text.js`, 2026-12-15; Windows
+  fuzz, 0.14.15 too): a formula typed right after another one is two
+  `math_inline` nodes, written `$x^2$$y$`, and remark-math's `mathText`
+  reads a `$` run as one delimiter — ONE formula `x^2$$y`, so every save
+  after it paused. Replaced by name in `mathFlowSyntax` (so in every parser):
+  a formula opened by n dollars ends at the first n of a longer run when the
+  rest opens the next formula (checked ahead; after a blank that formula must
+  start with a non-blank) — Pandoc 3.12 and TeX read two there; `$a $$ b$`,
+  `$5 和 $$10` keep their reading. The writer
+  (`remark-table-math-pipes.js` `inlineMathStringifyHandler`) spells a value
+  holding `$` with one dollar more than its longest run (mdast-util-math wrote
+  `a$$b` as `$a$$b$`). Locked by `test:math-flow` §1b (readings, writer round
+  trips; spec + repo files unchanged), `test:math-block-edit-ui` §10 (real
+  typing, CRLF, cold reopen).
   Crepe's `remarkMathBlock` rebuilds every `math` node as a
   `code` node (lang LaTeX) WITHOUT `position`, so the source reprint engine
   sliced at `undefined` (the whole document printed twice around the edit)

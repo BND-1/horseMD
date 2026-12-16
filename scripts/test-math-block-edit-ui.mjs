@@ -11,7 +11,7 @@ import fs from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
-import { pressKey } from './lib/human-input.mjs'
+import { pressKey, typeTextLikeUser } from './lib/human-input.mjs'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const root = await fs.mkdtemp(join(tmpdir(), 'horsemd-math-edit-'))
@@ -316,7 +316,57 @@ try {
     assert.deepEqual((await blocks(h)).math.map((m) => m.error), [null, null], 'still drawn')
   })
 
-  console.log('PASS math block edit UI: #191 $$\\begin{…} … \\end{…}$$ drawn, nothing after it swallowed, an unclosed $$ line stays text, editing keeps the spelling; one-line $$…$$ stays as written (click, edit);  a new document\'s formula keeps \\\\ / <br /> / \\{ (no warning, no failed check); LaTeX \\\\ line breaks survive a full serialization;  typing in a slash-menu 公式 block and in $$ blocks from LF / CRLF files keeps the source exact, no mismatch warning')
+  // 10. Two inline formulas side by side (Windows fuzz 2026-12-15, footnote
+  // fixture seed 305; 0.14.15 too): a formula typed right after another one
+  // is written `$x^2$$y$`, which remark-math read back as ONE formula
+  // (`x^2$$y`), so the save paused. lib/math-text.js reads two, as Pandoc
+  // and TeX do. Real typing, saved bytes, a cold reopen; LF and CRLF.
+  const formulas = (h) => h.evaluate(`(() => {
+    const out = []
+    globalThis.__hmSourceReprintHarness.liveDoc().firstChild.forEach((n) => out.push(n.type.name === 'math_inline' ? '$' + n.attrs.value : n.text))
+    return out
+  })()`)
+  for (const eol of ['\n', '\r\n']) {
+    const name = `inline-side-by-side-${eol.length}`
+    const content = `第一$x^2$项 first${eol}${eol}尾段${eol}`
+    const expected = `第一$x^2$$y$项 first${eol}${eol}尾段${eol}`
+    await session(name, content, async (h, file) => {
+      // Caret right after the formula: the left half of 项.
+      const at = await h.evaluate(`(() => {
+        const pm = [...document.querySelectorAll('.ProseMirror')].find((n) => n.offsetParent)
+        const walker = document.createTreeWalker(pm, NodeFilter.SHOW_TEXT)
+        while (walker.nextNode()) {
+          const node = walker.currentNode
+          const i = node.nodeValue.indexOf('项 first')
+          if (i < 0) continue
+          const range = document.createRange(); range.setStart(node, i); range.setEnd(node, i + 1)
+          const rect = range.getBoundingClientRect()
+          return { x: Math.round(rect.left + 2), y: Math.round(rect.top + rect.height / 2) }
+        }
+        return null
+      })()`)
+      await h.click(at)
+      await typeTextLikeUser(h.app.send, '$y$')
+      await sleep(1500)
+      assert.deepEqual(await formulas(h), ['第一', '$x^2', '$y', '项 first'], `${name}: two formulas in the editor`)
+      assert.deepEqual(await h.toasts(), [], `${name}: no warning`)
+      // A textarea's value has LF line endings; the saved bytes keep CRLF.
+      assert.equal(await h.source(), expected.replace(/\r\n/g, '\n'), `${name}: source`)
+      await h.save()
+      assert.equal(await fs.readFile(file, 'utf8'), expected, `${name}: saved bytes`)
+    })
+    await session(`${name}-reopen`, expected, async (h, file) => {
+      assert.deepEqual(await formulas(h), ['第一', '$x^2', '$y', '项 first'], `${name}: the reopened file holds two formulas`)
+      await h.click(await h.endOfText('尾段'))
+      await typeTextLikeUser(h.app.send, '。')
+      await sleep(1200)
+      assert.deepEqual(await h.toasts(), [], `${name}: an edit after reopening saves`)
+      await h.save()
+      assert.equal(await fs.readFile(file, 'utf8'), expected.replace(`尾段${eol}`, `尾段。${eol}`), `${name}: bytes after reopening`)
+    })
+  }
+
+  console.log('PASS math block edit UI: #191 $$\\begin{…} … \\end{…}$$ drawn, nothing after it swallowed, an unclosed $$ line stays text, editing keeps the spelling; one-line $$…$$ stays as written (click, edit);  a new document\'s formula keeps \\\\ / <br /> / \\{ (no warning, no failed check); LaTeX \\\\ line breaks survive a full serialization;  typing in a slash-menu 公式 block and in $$ blocks from LF / CRLF files keeps the source exact, no mismatch warning; a formula typed right after another one saves as $x^2$$y$ and reopens as two')
 } finally {
   await fs.rm(root, { recursive: true, force: true })
 }

@@ -59,6 +59,7 @@ import { createInlineCodeEditingPlugin } from './editor-inline-code.js'
 import { inlinePairsPlugin } from './editor-inline-pairs.js'
 import { blockRangePlugin } from './editor-block-range.js'
 import { quoteBackspacePlugin } from './editor-quote-backspace.js'
+import { footnoteDanglingPlugin } from './editor-footnote-dangling.js'
 import { createHtmlTokenEditingPlugin } from './editor-html-token-editing.js'
 import { createTaskListInputPlugin } from './editor-task-list.js'
 import { createSourceTransactionDispatch } from './editor-source-transactions.js'
@@ -310,6 +311,8 @@ export function createConfiguredCrepe({
       oneLineBlocksPlugin(),
       // A raw HTML block is alone in its paragraph (Markdown cannot say more).
       htmlBlockPlugin({ getRemark: () => ctx.get(remarkCtx), isProgrammaticChange }),
+      // A footnote reference without its definition is the text `[^1]`.
+      footnoteDanglingPlugin(),
       // A list item never starts with an empty paragraph + a paragraph.
       listItemLeadPlugin(),
       // Lists an edit puts next to each other join (Markdown reads them as one).

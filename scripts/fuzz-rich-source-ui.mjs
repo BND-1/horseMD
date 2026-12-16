@@ -367,14 +367,14 @@ function normalizeDoc(json) {
       // it as an editor-only transient. Empty list items stay significant.
       // Inside a quote or list item, an empty paragraph next to real content
       // has no Markdown spelling either (source reprint design §5).
-      if (node.type === 'list_item') {
+      if (node.type === 'list_item' || node.type === 'footnote_definition') {
         // Only empty paragraphs left (one of them blanks only, which have no
         // spelling): the item is empty, one empty paragraph (seed 269).
         const kept = node.content.filter((child) => !(child.type === 'paragraph' && !child.content?.length))
         node.content = kept.length ? kept : [{ type: 'paragraph' }]
       }
-      if (node.type === 'doc' || node.type === 'blockquote' || node.type === 'list_item') {
-        if (node.type !== 'list_item') node.content = node.content.filter((child) => !(child.type === 'paragraph' && !child.content?.length))
+      if (node.type === 'doc' || node.type === 'blockquote' || node.type === 'list_item' || node.type === 'footnote_definition') {
+        if (node.type !== 'list_item' && node.type !== 'footnote_definition') node.content = node.content.filter((child) => !(child.type === 'paragraph' && !child.content?.length))
         // Adjacent lists of the same kind read back as one (CommonMark), and
         // the source keeps the markers the user wrote (Typora): `1.` typed
         // after a list stays `1.`, an untouched `- b` stays `-`.

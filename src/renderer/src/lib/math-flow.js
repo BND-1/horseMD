@@ -31,6 +31,8 @@
 // The formula is the text between the delimiters; the reprint keeps the
 // authored spelling (patchCodeBlock in source-reprint/reprint.js).
 
+import { mathText } from './math-text.js'
+
 const DOLLAR = 36
 const BACKSLASH = 92
 const SPACE = 32
@@ -308,11 +310,13 @@ function tokenizeMathFlow(effects, ok, nok) {
 
 export const mathFlow = { name: 'hmMathFlow', tokenize: tokenizeMathFlow, concrete: true }
 
-// The micromark extension: remark-math's `mathFlow` off by name, ours on `$`.
+// The micromark extension: remark-math's `mathFlow` and `mathText` off by
+// name, ours on `$` (inline: math-text.js, `$a$$b$` is two formulas).
 // Needs remark-math (or mdast-util-math) for the nodes.
 export const mathFlowSyntax = {
   flow: { [DOLLAR]: mathFlow },
-  disable: { null: ['mathFlow'] }
+  text: { [DOLLAR]: mathText },
+  disable: { null: ['mathFlow', 'mathText'] }
 }
 
 // remark plugin: registers the syntax (with remark-math in the processor).
