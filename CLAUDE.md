@@ -1203,6 +1203,22 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   off under 宽表自动换行. Widths stay
   editor-only `colwidth` (GFM has no spelling; lost on reopen, like Typora).
   Locked by `test:table-add-ui`; `test:table-scroll-ui` checks the rest.
+- **Typed tables** (`editor-table-typed.js`, pure `lib/typed-table-row.js`;
+  user report 2026-12-15: `| 序号 | 功能 |`, Enter, `| --- | --- |` stayed two
+  paragraphs, a blank line apart in the file, until the line was deleted in
+  source mode). Typora: Enter at the end of a paragraph that is one line
+  starting and ending with `|` with at least two cells
+  (`^ *\|([^\|]+\|.+)\|\s*$`, its TypeMark rule) makes a table — that
+  header (marks kept, a `|` inside inline code / a formula does not split),
+  one empty row, no alignment, the caret in the row's first cell. Enter at
+  the end of a delimiter row (`| :-- | --: |`) right under such a line (the
+  two paragraphs the editor made before) joins them, aligned as written.
+  The last command of `tableBreakKeymap`'s Enter chain; one undo step of its
+  own (undo gives the line back); not where the container cannot hold a table
+  (a list item's first line), not with a line break in the paragraph, not
+  while composing. Not handled: `\|` typed in the line splits too (the
+  editor's text cannot tell it from `|`). Locked by `test:typed-table-row`,
+  `test:table-typed-ui` (saved bytes, cold reopen, LF + CRLF).
 - **Mouse cell selection** (`editor-table-cell-drag.js`, Windows): a drag
   across cells left the first cell over Crepe's row handle, prosemirror-
   tables set a one-cell CellSelection whose DOM selection covered the press

@@ -16,6 +16,7 @@ import { baseKeymap, chainCommands } from '@milkdown/prose/commands'
 import { styledHardBreak } from '../lib/serializer-style.js'
 import { appendRowFromLastCell, insertRowBelow } from './editor-table-insert.js'
 import { lineAboveTable, lineBelowSelectedHtml } from './editor-block-gaps.js'
+import { tableFromTypedLine } from './editor-table-typed.js'
 
 const BR_RE = /^<br\s*\/?>$/i
 // Node types whose children are phrasing content — the only places an inline
@@ -128,9 +129,10 @@ export function tableBreakKeymap() {
   // Mod+Enter in a cell inserts a row under the current one and Tab in the
   // last cell adds a row (Typora; #181). Enter stays the in-cell line break,
   // except at the very start of the table: there the whole table moves down a
-  // line (user feedback 2026-12-12; Word, Google Docs).
+  // line (user feedback 2026-12-12; Word, Google Docs). Enter at the end of
+  // a typed `| a | b |` line makes the table (Typora; editor-table-typed.js).
   return keymap({
-    Enter: chainCommands(lineAboveTable, lineBelowSelectedHtml, insertBreak),
+    Enter: chainCommands(lineAboveTable, lineBelowSelectedHtml, insertBreak, tableFromTypedLine),
     'Shift-Enter': chainCommands(insertBreak, splitHeading, softBreak),
     'Mod-Enter': insertRowBelow,
     Tab: appendRowFromLastCell

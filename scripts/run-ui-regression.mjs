@@ -117,6 +117,10 @@ const standalone = [
     script: 'scripts/test-table-add-ui.mjs'
   },
   {
+    name: 'Typed tables: `| a | b |` + Enter is a table (Typora), a delimiter row joins the line above, LF + CRLF',
+    script: 'scripts/test-table-typed-ui.mjs'
+  },
+  {
     name: 'Activity bar toggles the sidebar (VS Code); no collapse button, no status-bar language switch',
     script: 'scripts/test-activity-bar-toggle-ui.mjs'
   },
