@@ -91,7 +91,9 @@ try {
   await setLanguage('English')
   await sleep(800)
   s = await state()
-  assert.equal(s.title, '欢迎使用 HorseMD.md', 'edited welcome kept its title')
+  // Edited, it is the user's document: named after its heading like any
+  // unsaved document (lib/document-title.js).
+  assert.match(s.title, /^欢迎使用 HorseMD.*笔记$/, `edited welcome named after its heading: ${s.title}`)
   assert.match(s.h1, /笔记$/, `edited text kept: ${s.h1}`)
   assert.equal(s.dirty, true)
   console.log('  ✓ edited: kept (Chinese + the typed text) after switching to English')

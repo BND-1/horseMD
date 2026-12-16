@@ -601,6 +601,10 @@ const standalone = [
     script: 'scripts/test-reopen-closed-tab-ui.mjs'
   },
   {
+    name: 'Unsaved documents are named after their text: first H1, else the first sentence; the save dialog suggests it (#172)',
+    script: 'scripts/test-untitled-name-ui.mjs'
+  },
+  {
     name: 'File tree leaves out image folders (assets, *.assets) without Markdown; 显示隐藏文件 shows them (#194)',
     script: 'scripts/test-tree-image-folders-ui.mjs'
   },

@@ -73,6 +73,7 @@ import { useTabDragGuard, windowRole } from './lib/tab-transfer.js'
 import { createReviewActions } from './lib/reviewActions.js'
 import { createEditorApiRegistry } from './lib/editor-api-registry.js'
 import { moveHeadingSection } from './outline-reorder.js'
+import { withUntitledTitles } from './lib/document-title.js'
 
 // Outline / file-tree pane drag bounds (px) — single source for the state init,
 // the drag clamp, and the double-click reset. CSS max-width on .pane-left must
@@ -103,7 +104,15 @@ export default function App() {
   // a 'secondary' window — tab bar + editor + status bar only. Every new
   // behaviour is gated on isSecondary or on an explicit user action.
   const isSecondary = !isMobile && windowRole() === 'secondary'
-  const [tabs, setTabs] = useState([])
+  const [tabs, setTabsState] = useState([])
+  // An unsaved document is named after its text (lib/document-title.js): every
+  // tabs update passes through here, so the name follows every way its text
+  // changes (typing, paste, source mode, review accept, restore, another
+  // window). The label for a document with no text follows the language.
+  const untitledLabelRef = useRef('')
+  const setTabs = useCallback((next) => {
+    setTabsState((prev) => withUntitledTitles(typeof next === 'function' ? next(prev) : next, untitledLabelRef.current))
+  }, [])
   const [activeId, setActiveId] = useState(null)
   // On phones the sidebar overlays the editor, so it starts closed to keep the
   // writing surface front-and-center (desktop keeps its previous default).
@@ -276,6 +285,9 @@ export default function App() {
   // boundaries and openPaths) that must not be recreated on language changes.
   const tRef = useRef(t)
   tRef.current = t
+  untitledLabelRef.current = t('tab.untitled')
+  // An empty unsaved document reads 未命名 / Untitled in the new language.
+  useEffect(() => { setTabs((prev) => prev) }, [lang, setTabs])
 
   const {
     sourceMode,

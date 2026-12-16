@@ -2773,6 +2773,27 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   restore recreates them (with `savedContent: ''` so they stay marked unsaved).
   Saved files are still reopened from disk via `openPaths`. The onboarding/welcome
   doc is skipped if either `openPaths` or `untitled` is present.
+- **Unsaved documents are named after their text** (`lib/document-title.js`;
+  user request 2026-12-16, #172; VS Code's untitled tabs, iA Writer / Bear):
+  a tab with no path shows a name instead of 未命名 — the front matter
+  `title:`, else the first level-1 heading anywhere (ATX, setext,
+  `<h1 align>`), else the first line of text cut at its first sentence end
+  (a new document starts on its empty H1 placeholder, so what is typed first
+  is usually that heading). Markdown / HTML / CriticMarkup deletions and
+  comments taken out; `/ \ : |` → `-`, `" * ? < >` dropped, no leading dot /
+  trailing dot or space, Windows device names get `_`; at most 40
+  characters (whole graphemes, an English word not cut when a space is near)
+  and 200 UTF-8 bytes; '' → 未命名 / Untitled (follows the language). Done
+  in ONE place: App.jsx wraps `setTabs` with `withUntitledTitles`, so every
+  way the text changes (typing, source mode, paste, review accept, restore,
+  another window) renames it; it reads at most 100 000 characters, memoized
+  per text. A document the app gave and nobody edited keeps its title (the
+  welcome document: `content === savedContent`, non-empty). The save
+  dialog (desktop `saveAs`, the phone name prompt) suggests the same name
+  (`suggestedSaveName` in useFileOps.js), editable there; exports of an
+  unsaved document use it too (they read `tab.title`). Once saved, the file
+  name stays when the heading changes (VS Code, Typora). Locked by
+  `test:document-title`, `test:untitled-name-ui`.
 - **Session while restoring** (`lib/session-snapshot.js`, 2026-12-04; seen
   on the Air with 101 files and 63 untitled documents): the restore opens
   the files one by one and adds the untitled documents after them, and the

@@ -36,6 +36,7 @@ import { mergeText } from '../lib/three-way-merge.js'
 import { saveSourceSyncRecovery } from '../lib/source-sync-recovery.js'
 import { imageFolderFor } from '../lib/image-folder.js'
 import { useWorkspace } from './useWorkspace.js'
+import { untitledDocumentName } from '../lib/document-title.js'
 
 // Every successful save → automatic sync of its folder (hooks/useAutoSync.js).
 const notifySaved = (path) => window.dispatchEvent(new CustomEvent('hm:file-saved', { detail: { path } }))
@@ -71,6 +72,17 @@ function takeAutoSaveHint() {
   } catch {
     return false
   }
+}
+
+// The name the save dialog suggests. A new document: the name its text gives
+// it (lib/document-title.js; the tab shows the same), which the user can
+// change in the dialog; a file keeps its name (Save As).
+function suggestedSaveName(tab) {
+  const title = tab.title || 'Untitled'
+  if (tab.path) return /\.(md|markdown|mdx)$/i.test(title) ? title : `${title}.md`
+  const untouched = tab.savedContent && tab.content === tab.savedContent
+  const base = (!untouched && untitledDocumentName(tab.content)) || title.replace(/\.(md|markdown|mdx)$/i, '') || 'Untitled'
+  return `${base}.md`
 }
 
 export function useFileOps({
@@ -797,15 +809,10 @@ export function useFileOps({
         // Mobile has no native save dialog: ask for a filename, then write into
         // the local library (see commitMobileSave). Desktop keeps the dialog.
         if (isMobile) {
-          // A new document suggests its first heading as the name (iA Writer,
-          // Bear); one that already has a name keeps it.
-          const heading = !tab.path && /^ {0,3}#{1,6}[ \t]+(.+?)[ \t#]*$/m.exec(tab.content || '')?.[1]
-          const fromHeading = heading && heading.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60)
-          const base = fromHeading || (tab.title || 'Untitled').replace(/\.(md|markdown|mdx)$/i, '')
-          setSaveNameState({ id, value: base + '.md' })
+          setSaveNameState({ id, value: suggestedSaveName(tab) })
           return
         }
-        target = await window.api.saveAs(tab.title.endsWith('.md') ? tab.title : tab.title + '.md')
+        target = await window.api.saveAs(suggestedSaveName(tab))
         if (!target) return
       } else if (!isMobile || window.api.conflictCopyPath) {
         // Phones too: iCloud / another app can change a file opened in place.
