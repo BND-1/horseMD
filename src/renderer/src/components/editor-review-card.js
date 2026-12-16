@@ -131,11 +131,35 @@ function buildParagraphSnippetFromAnnotation(view, annotation, markup) {
   }
 }
 
-function scrollEditorToPos(view, pos) {
+// The box of a document position. Next to hidden markup (a review marker's
+// `{==` is display: none while the caret is outside it) coordsAtPos measures
+// an element with no box and answers 0 × 0 at the window's top: the other
+// side is tried, then the text block itself (the 批注 sidebar's jump, #65).
+function positionBox(view, pos) {
+  for (const side of [1, -1]) {
+    try {
+      const box = view.coordsAtPos(pos, side)
+      if (box && box.bottom > box.top && !(box.top === 0 && box.left === 0)) return box
+    } catch {
+      // Try the other side / the block.
+    }
+  }
   try {
-    const coords = view.coordsAtPos(pos)
+    const $pos = view.state.doc.resolve(pos)
+    const dom = $pos.depth > 0 ? view.nodeDOM($pos.before($pos.depth)) : null
+    const rect = dom?.getBoundingClientRect?.()
+    if (rect && rect.height > 0) return rect
+  } catch {
+    // No block either.
+  }
+  return null
+}
+
+export function scrollEditorToPos(view, pos) {
+  try {
+    const coords = positionBox(view, pos)
     const scroller = view.dom.closest && view.dom.closest('.editor-scroll')
-    if (!scroller) return
+    if (!scroller || !coords) return
     const rect = scroller.getBoundingClientRect()
     const targetTop = (coords.top + coords.bottom) / 2 - (rect.top + rect.bottom) / 2
     scroller.scrollTop += targetTop

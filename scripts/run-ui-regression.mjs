@@ -125,6 +125,10 @@ const standalone = [
     script: 'scripts/test-activity-bar-toggle-ui.mjs'
   },
   {
+    name: '批注 sidebar (#65): every review item under its heading, filters, rich jump = caret + card, source jump selects the marker, live updates, reading mode',
+    script: 'scripts/test-review-panel-ui.mjs'
+  },
+  {
     name: 'Theme surfaces: code blocks show the page, Crepe panels follow the theme (all built-in themes)',
     script: 'scripts/test-theme-surfaces-ui.mjs'
   },

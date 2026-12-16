@@ -29,7 +29,9 @@ await writeFile(file, [
   '| a | b |', '| --- | --- |', '| 1 | 2 |', '',
   '```js', ...Array.from({ length: 10 }, (_, i) => `const v${i} = ${i}`), '```', '',
   '```svg', '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30"><rect width="60" height="30" fill="#888"/></svg>', '```', '',
-  '![pic](assets/pic.png)', '', '![]()', '', '## Section', '', 'Text under it with $x^2$ inline.', ''
+  '![pic](assets/pic.png)', '', '![]()', '',
+  'Review {==marked==}{>>a note<<}, {++added++}, {--removed--}, {~~old~>new~~}.', '',
+  '## Section', '', 'Text under it with $x^2$ inline.', ''
 ].join('\n'))
 
 const LOOKS = [
@@ -374,6 +376,14 @@ const PANELS = {
     await until(`Boolean(document.querySelector('.block-ctxmenu'))`, 'no context menu')
     await sleep(200)
     return `[document.querySelector('.block-ctxmenu')]`
+  },
+  // 批注 sidebar (#65): filters, group heading, kind tags, quotes, comment.
+  // The shared .panel-head (title, count) is the outline's and is left out.
+  'annotations panel': async () => {
+    await evaluate(`document.querySelector('.review-panel')?.offsetParent ? true : (document.querySelector('.activity-bar [data-activity="review"]').click(), true)`)
+    await sleep(120)
+    await until(`Boolean(document.querySelector('.review-panel .review-item'))`, 'no annotations listed')
+    return `[document.querySelector('.review-panel .review-filters'), document.querySelector('.review-panel .review-list')]`
   },
   'heading fold': async () => {
     await move(await pointOf(`[...(${editor}).children].find((n) => n.tagName === 'H2')`, 0.1))

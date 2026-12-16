@@ -41,6 +41,7 @@ const COMMAND_PALETTE_ICONS = {
   'view.immersive': 'expand',
   'view.showFiles': 'folder',
   'view.showOutline': 'outline',
+  'view.review': 'message',
   'outline.expandAll': 'expand',
   'outline.collapseAll': 'collapse',
   'editor.fold.toggle': 'collapse',
@@ -78,6 +79,7 @@ export const SETTINGS_BACKGROUND_HANDLERS = new Set([
   'exportPandocTxt',
   'toggleSidebar',
   'toggleOutline',
+  'showReview',
   'outlineExpandAll',
   'outlineCollapseAll',
   'headingFoldToggle',
@@ -239,6 +241,11 @@ export function createMenuHandlers({
       setSidebarMode('search')
       setSidebarOpen(true)
     },
+    // 批注 sidebar (#65).
+    showReview: () => {
+      setSidebarMode('review')
+      setSidebarOpen(true)
+    },
     toggleSource,
     toggleTheme: cycleTheme,
     // Main owns the window: hiding/showing it from the renderer is a round trip
@@ -280,6 +287,7 @@ export function createMenuHandlers({
     handlers.toggleSidebar = toMain('toggleSidebar')
     handlers.toggleFiles = toMain('toggleFiles')
     handlers.toggleOutline = toMain('toggleOutline')
+    handlers.showReview = toMain('showReview')
     handlers.openSettings = toMain('settings')
     handlers.settings = toMain('settings')
   }

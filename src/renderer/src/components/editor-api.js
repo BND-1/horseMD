@@ -2,7 +2,8 @@ import { TextSelection, NodeSelection } from '@milkdown/prose/state'
 import { commandsCtx, remarkCtx, serializerCtx } from '@milkdown/kit/core'
 import { toggleMark } from '@milkdown/prose/commands'
 import { replaceAll } from '@milkdown/utils'
-import { applyReviewMarkupInView } from './editor-review.js'
+import { applyReviewMarkupInView, openReviewNoteAt } from './editor-review.js'
+import { scrollEditorToPos } from './editor-review-card.js'
 import { chooseCodeBlockMountMode } from './editor-codeblock-eager.js'
 import { markdownOffsetToPmPos, pmPosToMarkdownOffset, scrollAnchorPairs } from './editor-source-map.js'
 import { createPdfSourceFromEditor } from './editor-pdf-content.js'
@@ -21,6 +22,71 @@ import { toggleLinkCommand } from '@milkdown/kit/component/link-tooltip'
 import { settleEditorMarkdown } from '../lib/editor-flush-settle.js'
 import { generatedScratchMarkdown } from '../markdown-source-preservation.js'
 import { docCounts, selectionCounts } from '../lib/text-stats.js'
+
+// The ways a review marker's source can read in the editor's text: as
+// written; a substitution whose tildes remark escaped (`{\~\~a\~>b\~\~}`,
+// read back as `{~~a~>b~~}`); a highlight comment Milkdown parsed into a
+// highlight mark (`{` + highlighted text + `}{>>note<<}`). Last, the opener
+// alone (formatting inside the marker changes the rest of its text).
+function reviewMarkerSpellings(raw) {
+  const spellings = [raw]
+  const unescaped = raw.replace(/\\~/g, '~')
+  if (unescaped !== raw) spellings.push(unescaped)
+  const parsedHighlight = raw.replace(/^\{==([\s\S]*?)==\}/, '{$1}')
+  if (parsedHighlight !== raw) spellings.push(parsedHighlight)
+  const opener = unescaped.slice(0, 3)
+  if (/^\{(?:\+\+|--|~~|==|>>)$/.test(opener)) spellings.push(opener)
+  return spellings
+}
+
+// Text of a textblock with one U+FFFC per inline atom: index i = position
+// start + i.
+function textblockText(node) {
+  let text = ''
+  node.forEach((child) => {
+    text += child.isText ? child.text : '\uFFFC'.repeat(child.nodeSize)
+  })
+  return text
+}
+
+// Where the marker starts: the spelling found nearest `near` in the
+// textblock at `near`, else in any textblock (nearest first). -1: nowhere.
+function findReviewMarkerPos(doc, near, raw) {
+  const spellings = reviewMarkerSpellings(raw)
+  const nearest = (text, start, candidates) => {
+    let best = -1
+    for (const spelling of candidates) {
+      let at = text.indexOf(spelling)
+      while (at >= 0) {
+        const pos = start + at
+        if (best < 0 || Math.abs(pos - near) < Math.abs(best - near)) best = pos
+        at = text.indexOf(spelling, at + 1)
+      }
+      if (best >= 0) return best
+    }
+    return -1
+  }
+  try {
+    const $near = TextSelection.near(doc.resolve(Math.max(0, Math.min(near, doc.content.size)))).$from
+    if ($near.parent.isTextblock) {
+      const found = nearest(textblockText($near.parent), $near.start(), spellings)
+      if (found >= 0) return found
+    }
+  } catch {
+    // Fall back to the whole document.
+  }
+  // Mapped into the wrong block: the nearest whole spelling anywhere (not
+  // the bare opener — any `{++` of the document would do).
+  const whole = spellings.filter((spelling) => spelling.length > 3)
+  let best = -1
+  doc.descendants((node, pos) => {
+    if (!node.isTextblock) return true
+    const found = nearest(textblockText(node), pos + 1, whole)
+    if (found >= 0 && (best < 0 || Math.abs(found - near) < Math.abs(best - near))) best = found
+    return false
+  })
+  return best
+}
 
 export function createEditorApi({
   viewRef,
@@ -328,6 +394,67 @@ export function createEditorApi({
     }
   }
 
+  // 批注 sidebar (#65): a collapsed caret at the START of the review marker
+  // (a caret strictly inside reveals its syntax; at its start the editor
+  // still draws it), the line centred in the editor, and a highlight
+  // comment's card opened. A folded section around it opens (the heading
+  // fold plugin opens what the selection lands in). `start` is the raw offset
+  // of `raw` in the Markdown the panel read; when the editor's Markdown
+  // differs (an edit not synced yet) the nearest occurrence of `raw` counts.
+  const revealReviewItem = ({ start, raw, kind, focus = true } = {}) => {
+    const v = viewRef.current
+    if (isDestroyed?.() || !v || !crepeRef.current || typeof raw !== 'string' || !raw) return false
+    try {
+      const markdown = lastMarkdownRef.current || ''
+      let offset = Number.isFinite(start) ? start : 0
+      if (markdown.slice(offset, offset + raw.length) !== raw) {
+        const before = markdown.lastIndexOf(raw, offset)
+        const after = markdown.indexOf(raw, offset)
+        if (before >= 0 && (after < 0 || offset - before <= after - offset)) offset = before
+        else if (after >= 0) offset = after
+      }
+      const remark = crepe.editor.ctx.get(remarkCtx)
+      const target = markdownOffsetToPmPos(markdown, offset, v.state.doc, remark)
+      const mapped = typeof target === 'number' ? target : target?.pos
+      if (!Number.isFinite(mapped)) return false
+      const doc = v.state.doc
+      const found = findReviewMarkerPos(doc, mapped, raw)
+      const pos = Math.max(0, Math.min(found >= 0 ? found : mapped, doc.content.size))
+      const selection = found >= 0 ? TextSelection.create(doc, pos) : TextSelection.near(doc.resolve(pos))
+      v.dispatch(v.state.tr.setSelection(selection))
+      if (focus && v.editable) v.focus()
+      const caret = v.state.selection.head
+      if (kind === 'highlight') openReviewNoteAt(v, caret)
+      // Centre the line; again while late layout (images, Mermaid, folds
+      // opening, content-visibility) moves it, until the user scrolls, presses
+      // or types, or the caret moves.
+      scrollEditorToPos(v, caret)
+      const scroller = v.dom.closest?.('.editor-scroll')
+      let stopped = false
+      const stop = () => {
+        stopped = true
+      }
+      const events = ['wheel', 'pointerdown', 'keydown', 'touchstart']
+      for (const type of events) scroller?.addEventListener(type, stop, { passive: true, capture: true })
+      const settle = (delay, last) => {
+        setTimeout(() => {
+          const still = !stopped && !isDestroyed?.() && viewRef.current === v &&
+            v.state.selection.empty && v.state.selection.head === caret
+          if (still) scrollEditorToPos(v, caret)
+          if (last || !still) {
+            for (const type of events) scroller?.removeEventListener(type, stop, { capture: true })
+          }
+        }, delay)
+      }
+      settle(60, false)
+      settle(250, false)
+      settle(600, true)
+      return true
+    } catch {
+      return false
+    }
+  }
+
   const markdownOffsetFromSelection = () => {
     const v = viewRef.current
     if (!v || !crepeRef.current) return null
@@ -389,6 +516,7 @@ export function createEditorApi({
     flushMarkdownSettled,
     getRecoveryMarkdown,
     restoreMarkdownOffset,
+    revealReviewItem,
     markdownOffsetFromSelection,
     markdownOffsetFromViewportTop,
     getScrollAnchors,

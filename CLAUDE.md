@@ -120,6 +120,7 @@ src/renderer/src/
   components/editor-review-card.js     review card DOM + edit/navigation actions
   components/editor-{html,images,copy,highlight,mermaid,tablebreak,math,math-preview,autolink,frontmatter,md-paste,toolbar,toolbar-autohide,block-controls,chunked-parse,codeblock-eager,codeblock-tab,source-caret}.js  other Editor helpers
   components/GlobalSearchPanel.jsx  workspace search sidebar pane (third sidebarMode 'search', issue #120)
+  components/ReviewPanel.jsx  批注 sidebar pane (fourth sidebarMode 'review', #65) + hooks/useReviewItems.js, lib/review-items.js
   hooks/useGlobalSearch.js   search state (debounce + stale-drop) + result-jump: source tabs land the
                           FindBar on the exact occurrence (occIdx), rich tabs restoreMarkdownOffset
                           then pick the nearest highlighted range
@@ -2840,6 +2841,34 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   is exact), rich tabs call `restoreMarkdownOffset(fileOffset)` then pick the
   nearest highlighted range at/before the caret. Untitled tabs carry
   `path: null` — path comparisons must tolerate it.
+- **批注 sidebar** (#65, Feishu's comment panel): the fourth sidebar mode
+  (`sidebarMode 'review'`, ActivityBar button after the outline, command
+  `view.review` 显示批注 with no default shortcut). It lists the review items
+  of the document the outline follows (`outlineId`, `outlineSourceMode`), in
+  document order under the nearest heading: 批注 = `{==text==}{>>note<<}` and
+  a bare `{>>note<<}`, 修改 = `{++ ++}` / `{-- --}` / `{~~old~>new~~}`;
+  filters 全部 / 批注 / 修改. The list is read from the Markdown, not the DOM
+  (`lib/review-items.js` `listReviewItems`, linear, one line at a time like the
+  editor's per-text-node scan): nothing in fenced / indented code, `$$`,
+  HTML comments, front matter, inline code or `$…$`; empty contents as
+  `getReviewMarkupDisplayParts` (a highlight with an empty note counts);
+  escaped substitutions; CRLF offsets. Rich mode reads `tab.content` (300 ms
+  after a change), source / plain / heavy tabs the textarea (`input`). It is
+  computed inside `ReviewPanel` (`hooks/useReviewItems.js`), so a list change
+  never renders App. A click: source → the marker's raw range selected and
+  centred; rich → editor API `revealReviewItem({ start, raw, kind })` (waits
+  for the API and the chunked load): the marker found in the mapped block
+  (as written, `\~` unescaped, or a highlight parsed into the mark), a
+  collapsed caret at its START (strictly inside would reveal the syntax),
+  centred again while layout settles (`scrollEditorToPos` measures the
+  visible side: coordsAtPos next to the hidden `{==` answered 0 × 0 at the
+  window's top and the jump scrolled nowhere), a highlight comment's card opened
+  (`openReviewNoteAt`, the badge's `activate`), folds opened by the heading
+  fold plugin. Reading mode lists and jumps (no focus); phones close the
+  drawer and do not focus. Not done: accept / reject per row, plain
+  `==highlights==`, a phone layout of its own. Locked by
+  `test:review-items`, `test:review-panel-ui`, `test:activity-bar-toggle-ui`,
+  `test:panel-contrast-ui`, `test:keybindings`.
 - **File watcher must stay crash-proof.** chokidar recursively watching a tree
   with permission-protected paths throws a flood of `EACCES`/`EAGAIN`/`EBUSY`
   that, left unhandled, `abort()`s the whole main process on launch. The trap:

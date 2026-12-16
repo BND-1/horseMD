@@ -1,7 +1,7 @@
-// Left activity bar: Home / Files / Outline / Search / Settings. Extracted
+// Left activity bar: Home / Files / Outline / 批注 / Search / Settings. Extracted
 // from App.jsx (phase-2 refactor, US-7).
 //
-// Files / Outline / Search toggle like VS Code's activity bar (user report
+// Files / Outline / 批注 / Search toggle like VS Code's activity bar (user report
 // 2026-11-23): a click on the view that is showing hides the sidebar, any
 // other click shows that view. The separate collapse button at the bottom
 // went with it (VS Code has none; the toggle-sidebar shortcut stays). An icon
@@ -10,7 +10,7 @@ import { Icon } from '../icons.jsx'
 import logoUrl from '../../assets/logo-small.png'
 import { labelWithShortcut } from '../../lib/commands/shortcut-labels.js'
 
-export default function ActivityBar({ home, sidebarMode, sidebarOpen, settingsActive, effectiveKeybindings, t, onHome, onFiles, onOutline, onSearch, onSettings, onToggleSidebar }) {
+export default function ActivityBar({ home, sidebarMode, sidebarOpen, settingsActive, effectiveKeybindings, t, onHome, onFiles, onOutline, onReview, onSearch, onSettings, onToggleSidebar }) {
   const showing = (mode) => sidebarOpen && sidebarMode === mode
   const view = (mode, open) => () => (showing(mode) ? onToggleSidebar() : open())
   return (
@@ -42,6 +42,18 @@ export default function ActivityBar({ home, sidebarMode, sidebarOpen, settingsAc
       >
         <Icon name="outline" size={20} />
       </button>
+      {onReview && (
+        <button
+          className={`activity-item${showing('review') ? ' active' : ''}`}
+          title={labelWithShortcut(t('review.panelTitle'), 'view.review', effectiveKeybindings)}
+          aria-label={t('review.panelTitle')}
+          onClick={view('review', onReview)}
+          aria-pressed={showing('review')}
+          data-activity="review"
+        >
+          <Icon name="message" size={20} />
+        </button>
+      )}
       <button
         className={`activity-item${showing('search') ? ' active' : ''}`}
         title={labelWithShortcut(t('cmd.globalSearch'), 'view.globalSearch', effectiveKeybindings)}

@@ -2483,6 +2483,167 @@ body.hm-row-resizing { cursor: row-resize; user-select: none; }
 }
 
 /* =====================================================
+   批注 / Annotations panel (#65) — fourth sidebar mode
+   Kind tags use the editor's review colours (.hm-review-*), with the ink
+   darkened (light) / lightened (dark) to 5:1 on the tag. Secondary text is
+   --panel-muted: --muted / --faint fall under 4.5:1 on some sidebars
+   (morandi-dark), on hover and on the chosen row.
+   ===================================================== */
+.review-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+.review-count {
+  flex-shrink: 0;
+  margin-right: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--panel-muted);
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+  padding: 1px 6px;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.review-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 10px 8px 12px;
+  flex-shrink: 0;
+}
+.review-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: 11px;
+  font-size: 12px;
+  color: var(--panel-muted);
+  transition: background 0.12s var(--ease-out), color 0.12s var(--ease-out);
+}
+.review-filter:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.review-filter:active:not(:disabled) { background: var(--active); }
+.review-filter.active {
+  background: var(--accent-soft);
+  border-color: transparent;
+  /* --panel-selected is 4.48:1 on --accent-soft in morandi-blue; the list's
+     active row uses --text-strong there too. */
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.review-filter:disabled { opacity: 0.45; cursor: default; }
+.review-filter-count { font-variant-numeric: tabular-nums; }
+.review-list {
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+  padding: 0 8px 12px;
+}
+.review-empty {
+  padding: 16px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--panel-muted);
+}
+.review-empty p { margin: 0 0 6px; }
+.review-empty .review-empty-title { color: var(--text); }
+.review-group + .review-group { margin-top: 4px; }
+.review-group-head {
+  padding: 8px 8px 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--panel-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.review-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  color: var(--text);
+  transition: background 0.12s var(--ease-out);
+}
+.review-item:hover { background: var(--hover); }
+.review-item:active { background: var(--active); opacity: 0.9; }
+.review-item.active { background: var(--accent-soft); }
+.review-tag {
+  flex-shrink: 0;
+  margin-top: 1px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 17px;
+  white-space: nowrap;
+  background: var(--rv-bg);
+  color: var(--rv-ink);
+}
+.review-tag[data-kind='highlight'],
+.review-tag[data-kind='comment'] { --rv-bg: #e0f0ff; --rv-ink: #1f5f9e; }
+.review-tag[data-kind='addition'] { --rv-bg: #e3f8e9; --rv-ink: #1d7348; }
+.review-tag[data-kind='deletion'] { --rv-bg: #ffe5e5; --rv-ink: #ad2d2d; }
+.review-tag[data-kind='substitution'] { --rv-bg: #fff0c2; --rv-ink: #7b4f04; }
+body.dark .review-tag[data-kind='highlight'],
+body.dark .review-tag[data-kind='comment'] { --rv-bg: #223e5c; --rv-ink: #b5d6f6; }
+body.dark .review-tag[data-kind='addition'] { --rv-bg: #1d4630; --rv-ink: #9fe3bb; }
+body.dark .review-tag[data-kind='deletion'] { --rv-bg: #562828; --rv-ink: #ffb8b8; }
+body.dark .review-tag[data-kind='substitution'] { --rv-bg: #574313; --rv-ink: #ffe0a3; }
+.review-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.review-quote,
+.review-comment {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+  line-height: 1.45;
+}
+.review-quote {
+  -webkit-line-clamp: 2;
+  font-size: 12.5px;
+}
+/* A comment's quoted text reads as a quote: smaller, secondary, a bar. */
+.review-item[data-kind='highlight'] .review-quote {
+  padding-left: 6px;
+  border-left: 2px solid var(--border);
+  font-size: 12px;
+  color: var(--panel-muted);
+}
+.review-comment {
+  -webkit-line-clamp: 3;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.review-comment-empty { color: var(--panel-muted); font-style: italic; }
+.review-old {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.review-quote .review-old { color: var(--panel-muted); }
+.review-arrow { color: var(--panel-muted); }
+.app.is-mobile .review-item { min-height: 44px; padding-block: 8px; }
+.app.is-mobile .review-quote,
+.app.is-mobile .review-comment { font-size: 14.5px; }
+.app.is-mobile .review-item[data-kind='highlight'] .review-quote { font-size: 14px; }
+.app.is-mobile .review-filter { height: 30px; padding: 0 12px; border-radius: 15px; font-size: 13.5px; }
+.app.is-mobile .review-group-head { font-size: 13px; }
+
+/* =====================================================
    Outline Panel — Fixed scrolling
    ===================================================== */
 .outline {

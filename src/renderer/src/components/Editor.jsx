@@ -2128,6 +2128,8 @@ export default function Editor({
           getRecoveryMarkdown,
           getSyncReport: (where) => captureSyncReport('rich-edit-not-mapped', where),
           restoreMarkdownOffset,
+          // 批注 sidebar (#65): caret at a review marker, its card opened.
+          revealReviewItem: api.revealReviewItem,
           markdownOffsetFromSelection,
           markdownOffsetFromViewportTop,
           getScrollAnchors: api.getScrollAnchors,

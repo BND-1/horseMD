@@ -211,6 +211,36 @@ function addActiveAnnotationDecoration(decorations, annotation) {
   )
 }
 
+// Open the card of the highlight comment that covers `pos` (the 批注 sidebar,
+// #65): the same `activate` a click on its margin badge dispatches. False
+// when no comment there (or the plugin is not installed).
+export function openReviewNoteAt(view, pos) {
+  if (!view || !Number.isFinite(pos)) return false
+  const pluginState = REVIEW_PLUGIN_KEY.getState(view.state)
+  if (!pluginState) return false
+  const { widgetList } = collectReviewDecorations(view.state, pluginState)
+  for (const { part } of widgetList) {
+    if (part?.role !== 'comment-margin' || !part.groupKey) continue
+    const annotations = Array.isArray(part.annotations)
+      ? part.annotations
+      : part.annotation
+        ? [part.annotation]
+        : []
+    const index = annotations.findIndex((annotation) => annotation && annotation.from <= pos && pos < annotation.to)
+    if (index < 0) continue
+    view.dispatch(
+      view.state.tr.setMeta(REVIEW_PLUGIN_KEY, {
+        type: 'activate',
+        groupKey: part.groupKey,
+        activeKey: annotations[index].key || null,
+        activeIndex: index
+      })
+    )
+    return true
+  }
+  return false
+}
+
 export function createReviewDecorationPlugin(options = {}) {
   return new Plugin({
     key: REVIEW_PLUGIN_KEY,

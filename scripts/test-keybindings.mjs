@@ -153,10 +153,22 @@ assert.ok(commandsWithDefaults.length >= 15)
 // app.settings (Settings…, Mod+,; 2026-11-28) is the 57th, in the palette;
 // window.alwaysOnTop (窗口置顶, 2026-11-30) the 58th; image.uploadAll
 // (上传所有本地图片, #196) the 59th; tab.reopenClosed (重新打开关闭的标签页,
-// #197) the 60th, in the palette.
-assert.equal(COMMAND_DEFINITIONS.length, 60)
+// #197) the 60th, in the palette; view.review (显示批注, the 批注 sidebar,
+// #65) the 61st, in the palette.
+assert.equal(COMMAND_DEFINITIONS.length, 61)
 assert.equal(COMMAND_DEFINITIONS.filter((command) => command.configurable === false).length, 4)
-assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 45)
+assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 46)
+// 显示批注 (#65): the fourth sidebar mode; no default shortcut, bindable.
+const reviewPanelCommand = COMMAND_DEFINITIONS.find((command) => command.id === 'view.review')
+assert.ok(reviewPanelCommand)
+assert.deepEqual(reviewPanelCommand.defaultKeybindings, [])
+assert.equal(reviewPanelCommand.handler, 'showReview')
+assert.equal(reviewPanelCommand.palette, true)
+assert.equal(reviewPanelCommand.context, 'app')
+assert.equal(resolveCommandId('showReview'), 'view.review')
+assert.equal(getCommandHandler('view.review'), 'showReview')
+assert.ok(i18nKeyCount('cmd.review') >= 2, 'annotations title in both languages')
+assert.ok(i18nKeyCount('review.panelTitle') >= 2, 'annotations panel title in both languages')
 // 重新打开关闭的标签页 (#197): Mod+Shift+T (VS Code / Chrome / Obsidian), a
 // File-menu accelerator, in the palette, also on Home (app context). It took
 // the shortcut from 切换主题, which keeps its command, menu item and palette
@@ -308,6 +320,7 @@ for (const handler of [
   'exportPdf',
   'toggleSidebar',
   'toggleOutline',
+  'showReview',
   'toggleFiles',
   'toggleSource',
   'find',

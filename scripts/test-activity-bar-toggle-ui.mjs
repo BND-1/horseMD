@@ -1,5 +1,5 @@
 // Activity bar toggles like VS Code (user report 2026-11-23): a click on the
-// view that is showing (files / outline / search) hides the sidebar, another
+// view that is showing (files / outline / 批注 / search) hides the sidebar, another
 // click shows it again; a click on another view switches to it. An icon is
 // marked active only while its view shows. No separate collapse button; the
 // toggle-sidebar shortcut still works. The status bar has no language
@@ -71,7 +71,13 @@ try {
   assert.match(s.active[0] || '', /搜索|Search/)
   s = await clickItem('/搜索|Search/')
   assert.equal(s.open, false)
-  console.log('PASS activity bar: files / outline / search toggle the sidebar (VS Code), active only while showing, no collapse button, no language switch in the status bar')
+  // 批注 (#65) is a fourth view of the same kind.
+  s = await clickItem('/批注|Annotations/')
+  assert.equal(s.open, true)
+  assert.match(s.active[0] || '', /批注|Annotations/)
+  s = await clickItem('/批注|Annotations/')
+  assert.equal(s.open, false)
+  console.log('PASS activity bar: files / outline / 批注 / search toggle the sidebar (VS Code), active only while showing, no collapse button, no language switch in the status bar')
 } finally {
   await stopBuiltElectron(app, { removeProfile: true })
   await fs.rm(root, { recursive: true, force: true })

@@ -54,6 +54,7 @@ export const LEGACY_COMMAND_ALIASES = {
   toggleAlwaysOnTop: 'window.alwaysOnTop',
   toggleFiles: 'view.showFiles',
   toggleOutline: 'view.showOutline',
+  showReview: 'view.review',
   headingFoldToggle: 'editor.fold.toggle',
   headingFoldAll: 'editor.fold.all',
   headingUnfoldAll: 'editor.fold.none',
@@ -339,6 +340,17 @@ export const COMMAND_DEFINITIONS = [
     context: COMMAND_CONTEXTS.APP,
     defaultKeybindings: ['Mod+Shift+L'],
     electronAccelerator: true,
+    palette: true
+  },
+  {
+    // 批注 sidebar (#65): the review items of the document. No default
+    // shortcut (every free Mod+Shift letter is taken or reserved); bindable.
+    id: 'view.review',
+    handler: 'showReview',
+    titleKey: 'cmd.review',
+    category: COMMAND_CATEGORIES.VIEW,
+    context: COMMAND_CONTEXTS.APP,
+    defaultKeybindings: [],
     palette: true
   },
   {

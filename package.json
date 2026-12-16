@@ -241,6 +241,8 @@
     "test:lightbox-ui": "node scripts/test-lightbox-ui.mjs",
     "test:review": "node scripts/review-markup.test.mjs",
     "test:review-ui": "node scripts/test-review-ui.mjs",
+    "test:review-items": "node scripts/test-review-items.mjs",
+    "test:review-panel-ui": "node scripts/test-review-panel-ui.mjs",
     "test:security": "node scripts/test-main-security.mjs && node scripts/test-pdf-document.mjs",
     "test:filesystem": "node scripts/test-main-filesystem.mjs",
     "test:sidebar-inline-create-ui": "node scripts/test-sidebar-inline-create-ui.mjs",

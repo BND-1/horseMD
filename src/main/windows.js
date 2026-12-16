@@ -76,7 +76,8 @@ const TO_MAIN_ACTIONS = {
   home: 'home',
   toggleSidebar: 'toggleSidebar',
   toggleFiles: 'toggleFiles',
-  toggleOutline: 'toggleOutline'
+  toggleOutline: 'toggleOutline',
+  showReview: 'showReview'
 }
 
 const alive = (win) => !!win && !win.isDestroyed() && !win.webContents.isDestroyed()

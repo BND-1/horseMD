@@ -3,6 +3,7 @@ import SidebarPanes from './components/SidebarPanes.jsx'
 import { syncSummary } from './lib/sync-status.js'
 import Outline from './components/Outline.jsx'
 import GlobalSearchPanel from './components/GlobalSearchPanel.jsx'
+import ReviewPanel from './components/ReviewPanel.jsx'
 import FloatingOutline from './components/FloatingOutline.jsx'
 import StatusBar from './components/StatusBar.jsx'
 import SaveFab from './components/SaveFab.jsx'
@@ -1688,6 +1689,7 @@ export default function App() {
         onFiles={() => handlers.current.toggleFiles()}
         onOutline={() => handlers.current.toggleOutline()}
         onSearch={() => handlers.current.globalSearch()}
+        onReview={() => handlers.current.showReview()}
         onSettings={openSettingsHere}
         onToggleSidebar={() => setSidebarOpen((v) => !v)}
       />}
@@ -1786,6 +1788,23 @@ export default function App() {
                 onJump={jumpToMatch}
                 onAddFolder={openFolder}
                 hasRoots={folderRoots.length > 0}
+              />
+            ) : sidebarMode === 'review' ? (
+              // 批注 (#65): the review items of the document the outline
+              // follows (focused split pane; source / plain / heavy textarea).
+              <ReviewPanel
+                t={t}
+                enabled={!home}
+                docId={home ? null : outlineId}
+                tab={outlineTab}
+                sourceMode={outlineSourceMode}
+                richLoading={richLoading}
+                getSourceTextarea={getOutlineSourceTextarea}
+                editorApis={editorApis}
+                waitForEditorApi={waitForEditorApi}
+                isMobile={isMobile}
+                setSidebarOpen={setSidebarOpen}
+                setHome={setHome}
               />
             ) : (
               <Outline
