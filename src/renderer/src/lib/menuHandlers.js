@@ -29,6 +29,7 @@ const COMMAND_PALETTE_ICONS = {
   'image.uploadAll': 'upload',
   'file.exportPdf': 'file',
   'file.exportHtml': 'globe',
+  'file.exportImage': 'image',
   'file.exportPandocDocx': 'file',
   'file.exportPandocEpub': 'file',
   'file.exportPandocLatex': 'file',
@@ -70,6 +71,7 @@ export const SETTINGS_BACKGROUND_HANDLERS = new Set([
   'uploadLocalImages',
   'exportPdf',
   'exportHtml',
+  'exportImage',
   'exportPandocDocx',
   'exportPandocEpub',
   'exportPandocLatex',
@@ -158,6 +160,7 @@ export function createMenuHandlers({
   review,
   requestPdfExport,
   requestHtmlExport,
+  requestImageExport,
   requestPandocExport,
   openSettings,
   isSecondary = false
@@ -166,12 +169,14 @@ export function createMenuHandlers({
     const id = pickEditableId()
     const source = await (getExportSourceForTab || getPdfSourceForTab)(id)
     if (!source?.html) {
-      window.alert(tRef.current(`error.export${kind === 'html' ? 'Html' : 'Pdf'}Unavailable`))
+      window.alert(tRef.current(`error.export${kind === 'html' ? 'Html' : kind === 'image' ? 'Image' : 'Pdf'}Unavailable`))
       return
     }
     const tab = tabs.find((x) => x.id === id)
     const base = (tab?.title || 'Untitled').replace(/\.(md|markdown|mdx|txt)$/i, '')
     if (kind === 'html') requestHtmlExport({ ...source, title: base }, base + '.html', tab?.path || null)
+    // 导出图片 (#134): the HTML Studio in image mode (same snapshot).
+    else if (kind === 'image') requestImageExport?.({ ...source, title: base }, base + '.png', tab?.path || null)
     else requestPdfExport({ ...source, title: base }, base + '.pdf', tab?.path || null)
   }
   const exportPandoc = (format) => {
@@ -208,6 +213,7 @@ export function createMenuHandlers({
     deletedFiles: () => deletedFiles?.(),
     exportPdf: () => exportRendered('pdf'),
     exportHtml: () => exportRendered('html'),
+    exportImage: () => exportRendered('image'),
     exportPandocDocx: () => exportPandoc('docx'),
     exportPandocEpub: () => exportPandoc('epub'),
     exportPandocLatex: () => exportPandoc('latex'),

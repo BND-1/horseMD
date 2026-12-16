@@ -517,6 +517,10 @@ const standalone = [
     script: 'scripts/test-html-side-toc-ui.mjs'
   },
   {
+    name: 'Image export: one long PNG at 1× / 2× / 3×, long documents cut between blocks (#134)',
+    script: 'scripts/test-image-export-ui.mjs'
+  },
+  {
     name: 'Yuque export: <font> spans, indented-code lists, in-font breaks edit and save in sync',
     script: 'scripts/test-yuque-export-edit-ui.mjs'
   },

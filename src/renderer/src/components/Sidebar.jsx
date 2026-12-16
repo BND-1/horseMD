@@ -23,6 +23,7 @@ export default function Sidebar({
   onOpenRight,
   onExportPdf,
   onExportHtml,
+  onExportImage,
   onExportPandoc,
   // 历史版本… on a file row (undefined where there is no history store).
   onShowHistory,
@@ -640,6 +641,7 @@ export default function Sidebar({
         onDuplicate={doDuplicate}
         onExportPdf={onExportPdf}
         onExportHtml={onExportHtml}
+        onExportImage={onExportImage}
         onExportPandoc={onExportPandoc}
         onShowHistory={onShowHistory}
         onDelete={doDelete}

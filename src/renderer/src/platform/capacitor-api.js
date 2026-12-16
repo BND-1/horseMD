@@ -703,6 +703,8 @@ const capabilities = {
   // Desktop has no pdfOptions: everything is shown there.
   pdfOptions: { headerFooterText: false, outline: false },
   pandocExport: false,
+  // 导出图片 is desktop-only (an offscreen Electron window draws it).
+  imageExport: false,
   imageHostExec: false,
   nativeMenus: false,
   externalShell: true,

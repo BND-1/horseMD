@@ -18,8 +18,9 @@ const MAX_SOURCE_HTML = 50 * 1024 * 1024
 
 // `did-finish-load` (what loadFile waits for) comes after the last picture,
 // however long its server takes. The document itself is there at dom-ready:
-// from then on pictures get RESOURCE_WAIT_MS, the rest is given up.
-async function loadPage(window, file) {
+// from then on pictures get RESOURCE_WAIT_MS, the rest is given up. Also
+// the image export's page (image-export.js).
+export async function loadPage(window, file) {
   let timer = null
   let gaveUp = false
   window.webContents.once('dom-ready', () => {

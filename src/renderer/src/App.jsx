@@ -91,6 +91,10 @@ const HtmlExportStudio = lazy(() => import('./components/html-export/HtmlExportS
 const PandocExportStatus = __MOBILE_BUILD__
   ? null
   : lazy(() => import('./components/pandoc-export/PandocExportStatus.jsx'))
+// 导出图片 (#134) is desktop-only too.
+const ImageExportStatus = __MOBILE_BUILD__
+  ? null
+  : lazy(() => import('./components/image-export/ImageExportStatus.jsx'))
 
 export default function App() {
   // Read once: `useRef(loadSession())` parsed the whole saved session (1 MB
@@ -449,8 +453,11 @@ export default function App() {
   const {
     htmlExportState,
     requestHtmlExport,
+    requestImageExport,
     cancelHtmlExport,
-    saveHtmlExport
+    saveHtmlExport,
+    imageExportResult,
+    dismissImageExportResult
   } = useHtmlExport({ tRef })
   const {
     pandocExportState,
@@ -604,6 +611,7 @@ export default function App() {
     commitMobileSave,
     exportPathToPdf,
     exportPathToHtml,
+    exportPathToImage,
     exportPathWithPandoc,
     openFolder,
     folderRoots,
@@ -639,6 +647,7 @@ export default function App() {
     setSaveNameState,
     requestPdfExport,
     requestHtmlExport,
+    requestImageExport,
     requestPandocExport,
     setSidebarOpen,
     initialFolderRoots: initialFolderRoots,
@@ -1199,6 +1208,7 @@ export default function App() {
     review,
     requestPdfExport,
     requestHtmlExport,
+    requestImageExport,
     requestPandocExport,
     openSettings: openSettingsHere,
     isSecondary
@@ -1721,6 +1731,7 @@ export default function App() {
         onDelete={deleteTabFile}
         onExportPdf={exportPathToPdf}
         onExportHtml={exportPathToHtml}
+        onExportImage={isMobile ? undefined : exportPathToImage}
         onExportPandoc={exportPathWithPandoc}
         onShowHistory={historySupported() ? openFileHistory : undefined}
         onReorder={reorderTabs}
@@ -1769,6 +1780,7 @@ export default function App() {
                 onOpenRight={isMobile ? undefined : openFileRight}
                 onExportPdf={exportPathToPdf}
                 onExportHtml={exportPathToHtml}
+                onExportImage={isMobile ? undefined : exportPathToImage}
                 onExportPandoc={exportPathWithPandoc}
                 onShowHistory={historySupported() ? openFileHistory : undefined}
                 refreshNonce={refreshNonce}
@@ -2162,6 +2174,9 @@ export default function App() {
       {htmlExportState && HtmlExportStudio && (
         <Suspense fallback={<div role="status" style={{ position: 'fixed', inset: 0, zIndex: 1500, display: 'grid', placeItems: 'center', color: 'var(--text)', background: 'var(--bg-elevated)' }}>{t('html.previewWaiting')}</div>}>
           <HtmlExportStudio
+            // One Studio per format: switching remounts it with that
+            // format's remembered choices.
+            key={htmlExportState.format || 'html'}
             t={t}
             request={htmlExportState}
             saving={htmlExportState.status === 'saving'}
@@ -2171,14 +2186,25 @@ export default function App() {
             customCss={settings.htmlExportCustomCss}
             onCustomCssChange={(css) => updateSettings({ htmlExportCustomCss: css })}
             // 样式 › 当前主题 (#198): desktop only, while a custom theme is
-            // active; the choice of style is remembered (not the rest).
-            themeChoice={settings.htmlExportTheme}
-            onThemeChoiceChange={(theme) => updateSettings({ htmlExportTheme: theme })}
+            // active; the choice of style is remembered (not the rest). The
+            // image export (#134) keeps its own style, width and 清晰度.
+            themeChoice={htmlExportState.format === 'png' ? settings.imageExportTheme : settings.htmlExportTheme}
+            onThemeChoiceChange={(theme) => updateSettings(htmlExportState.format === 'png' ? { imageExportTheme: theme } : { htmlExportTheme: theme })}
+            imageWidth={settings.imageExportWidth}
+            onImageWidthChange={(width) => updateSettings({ imageExportWidth: width })}
+            imageScale={settings.imageExportScale}
+            onImageScaleChange={(scale) => updateSettings({ imageExportScale: scale })}
             tocPosition={settings.htmlExportTocPosition}
             onTocPositionChange={(position) => updateSettings({ htmlExportTocPosition: position })}
             currentThemeFile={!isMobile && window.api.capabilities?.customThemes !== false ? effectiveCustomTheme || '' : ''}
             currentThemeName={effectiveCustomTheme ? customThemeName(effectiveCustomTheme, customThemes) : ''}
           />
+        </Suspense>
+      )}
+
+      {imageExportResult && ImageExportStatus && (
+        <Suspense fallback={null}>
+          <ImageExportStatus result={imageExportResult} onDismiss={dismissImageExportResult} t={t} />
         </Suspense>
       )}
 

@@ -5,6 +5,7 @@
 
 import { IMAGE_SAVE_MODES } from './lib/image-folder.js'
 import { HTML_CUSTOM_CSS_MAX, HTML_THEME_CHOICES, HTML_TOC_POSITIONS } from '../../shared/html-options.js'
+import { DEFAULT_IMAGE_SCALE, DEFAULT_IMAGE_WIDTH, IMAGE_SCALES, IMAGE_WIDTHS } from '../../shared/export/image-export-plan.js'
 
 export const SETTINGS_KEY = 'horsemd.settings.v1'
 
@@ -232,6 +233,12 @@ export const DEFAULT_SETTINGS = {
   htmlExportTheme: 'clean',
   // HTML export 目录位置 last chosen (#205): 'side' (Typora) or 'top'.
   htmlExportTocPosition: 'side',
+  // 导出图片 (#134) keeps its own choices: style, image width (compact /
+  // standard / wide) and 清晰度 (1 / 2 / 3 device px per CSS px). The custom
+  // CSS is the HTML export's (one stylesheet of the user's).
+  imageExportTheme: 'clean',
+  imageExportWidth: DEFAULT_IMAGE_WIDTH,
+  imageExportScale: DEFAULT_IMAGE_SCALE,
   // Inline LaTeX deletion mode. "protect" prevents accidental whole-formula
   // deletion by selecting the formula on the first Backspace/Delete and only
   // deleting it on the second press. "fast" keeps the previous one-key delete.
@@ -416,7 +423,10 @@ export function loadSettings() {
         ? raw.htmlExportCustomCss.slice(0, HTML_CUSTOM_CSS_MAX)
         : '',
       htmlExportTheme: HTML_THEME_CHOICES.includes(raw.htmlExportTheme) ? raw.htmlExportTheme : 'clean',
-      htmlExportTocPosition: HTML_TOC_POSITIONS.includes(raw.htmlExportTocPosition) ? raw.htmlExportTocPosition : 'side'
+      htmlExportTocPosition: HTML_TOC_POSITIONS.includes(raw.htmlExportTocPosition) ? raw.htmlExportTocPosition : 'side',
+      imageExportTheme: HTML_THEME_CHOICES.includes(raw.imageExportTheme) ? raw.imageExportTheme : 'clean',
+      imageExportWidth: IMAGE_WIDTHS.includes(raw.imageExportWidth) ? raw.imageExportWidth : DEFAULT_IMAGE_WIDTH,
+      imageExportScale: IMAGE_SCALES.includes(raw.imageExportScale) ? raw.imageExportScale : DEFAULT_IMAGE_SCALE
     }
   } catch {
     return { ...DEFAULT_SETTINGS }

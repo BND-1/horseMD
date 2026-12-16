@@ -9,6 +9,7 @@ import { inlineThemeAssets } from './theme-export-assets.js'
 import { stagePdfImages } from './pdf-images.js'
 import { createLatestTaskRunner } from './latest-task-runner.js'
 import { getSaveDirFor, recordSaveDir } from './export-prefs.js'
+import { normalizeImageHtmlOptions } from '../shared/export/image-export-plan.js'
 
 const MAX_SOURCE_HTML = 50 * 1024 * 1024
 const MAX_EMBEDDED_IMAGE_BYTES = 48 * 1024 * 1024
@@ -97,23 +98,36 @@ export function createHtmlExportService({ getMainWindow, getParentWindow = () =>
 
   const tasks = createLatestTaskRunner(render)
 
-  const createPreview = async (event, { source, options, defaultName, sourcePath } = {}) => {
+  // `purpose: 'image'` (导出图片, image-export.js): the same page, built
+  // with the image's options (a page width, the contents before the
+  // document); the image export draws exactly these bytes.
+  const createPreview = async (event, { source, options, defaultName, sourcePath, purpose } = {}) => {
     trackSender(event.sender)
-    const result = await tasks.run(event.sender.id, { source, options })
+    const image = purpose === 'image'
+    const pageOptions = image ? normalizeImageHtmlOptions(options) : options
+    const result = await tasks.run(event.sender.id, { source, options: pageOptions })
     if (result.stale) return { ok: false, stale: true }
     const token = randomUUID()
     previews.set(event.sender.id, {
       token,
+      purpose: image ? 'image' : 'html',
+      options: normalizeHtmlOptions(pageOptions),
       html: result.value.html,
-      defaultName: String(defaultName || 'Untitled.html'),
+      defaultName: String(defaultName || (image ? 'Untitled.png' : 'Untitled.html')),
       sourcePath: typeof sourcePath === 'string' ? sourcePath : ''
     })
     return { ok: true, token, html: result.value.html, warnings: result.value.warnings }
   }
 
+  // The image export reads the preview it was given the token of.
+  const getPreview = (senderId, token) => {
+    const preview = previews.get(senderId)
+    return preview && token && preview.token === token ? preview : null
+  }
+
   const savePreview = async (event, { token } = {}) => {
     const preview = previews.get(event.sender.id)
-    if (!preview || preview.token !== token) return { ok: false, error: 'HTML preview expired' }
+    if (!preview || preview.token !== token || preview.purpose !== 'html') return { ok: false, error: 'HTML preview expired' }
     const fileName = preview.defaultName || 'Untitled.html'
     // Per-file: default to this document's own folder, or the folder it was
     // last saved to. Other files keep their own defaults.
@@ -136,6 +150,6 @@ export function createHtmlExportService({ getMainWindow, getParentWindow = () =>
     return true
   }
 
-  return { createPreview, savePreview, disposePreview }
+  return { createPreview, savePreview, disposePreview, getPreview }
 }
 

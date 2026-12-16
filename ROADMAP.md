@@ -109,7 +109,7 @@ HorseMD 已具备 Windows、macOS、Android 和 iOS 共用的 Markdown 编辑器
 - 标签式多文件编辑、分屏、文件树、多根工作区、命令面板和会话恢复。
 - Milkdown Crepe 富文本与源码模式、查找替换、大纲、Review/CriticMarkup。
 - Mermaid、LaTeX、表格、代码块、图片持久化、图床、自定义主题与字体。
-- PDF 与 HTML 预览导出、Pandoc 多格式转换、附件插入、外部文件变更监听和大文件快速打开。
+- PDF 与 HTML 预览导出、导出为图片（一张长 PNG，过长时在段落之间分成几张；方案见 [docs/png-export-plan.md](./docs/png-export-plan.md)）、Pandoc 多格式转换、附件插入、外部文件变更监听和大文件快速打开。
 - Windows、macOS、Android、iOS 共用 renderer 与平台能力适配。
 
 变更记录见 [CHANGELOG.md](./CHANGELOG.md)。

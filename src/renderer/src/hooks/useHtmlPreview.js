@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-export function useHtmlPreview({ request, options, delay = 180 }) {
+// `purpose` 'image' (导出图片, #134): main builds the page with the image's
+// options and the image export draws exactly these bytes.
+export function useHtmlPreview({ request, options, delay = 180, purpose = 'html' }) {
   const [state, setState] = useState({ status: 'idle', token: null, html: '', error: null, warnings: null })
   const [retryVersion, setRetryVersion] = useState(0)
   const requestIdRef = useRef(0)
@@ -14,7 +16,7 @@ export function useHtmlPreview({ request, options, delay = 180 }) {
     setState((previous) => ({ ...previous, status: 'previewing', error: null }))
     const timer = setTimeout(async () => {
       try {
-        const result = await window.api.previewHTML(request.source, request.defaultName, options, request.sourcePath)
+        const result = await window.api.previewHTML(request.source, request.defaultName, options, request.sourcePath, purpose)
         if (requestId !== requestIdRef.current) {
           if (result?.token) window.api.disposeHTMLPreview(result.token).catch(() => {})
           return
@@ -44,7 +46,7 @@ export function useHtmlPreview({ request, options, delay = 180 }) {
       clearTimeout(timer)
       if (requestId === requestIdRef.current) requestIdRef.current += 1
     }
-  }, [request, optionsKey, retryVersion, delay])
+  }, [request, optionsKey, retryVersion, delay, purpose])
 
   useEffect(() => () => {
     requestIdRef.current += 1

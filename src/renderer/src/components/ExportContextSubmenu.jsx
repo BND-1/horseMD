@@ -17,6 +17,7 @@ export default function ExportContextSubmenu({
   itemClassName = '',
   onExportPdf,
   onExportHtml,
+  onExportImage,
   onExportPandoc,
   onClose
 }) {
@@ -28,6 +29,8 @@ export default function ExportContextSubmenu({
   const submenuId = useId()
   const pdfEnabled = window.api.capabilities?.pdfExport !== false && !!onExportPdf
   const htmlEnabled = window.api.capabilities?.htmlExport !== false && !!onExportHtml
+  // 导出图片 (#134): desktop only.
+  const imageEnabled = window.api.capabilities?.imageExport !== false && typeof window.api.exportImage === 'function' && !!onExportImage
   const pandocEnabled = window.api.capabilities?.pandocExport !== false && !!onExportPandoc
 
   const cancelClose = () => {
@@ -70,7 +73,7 @@ export default function ExportContextSubmenu({
     return () => window.removeEventListener('resize', place)
   }, [open])
 
-  if (!pdfEnabled && !htmlEnabled && !pandocEnabled) return null
+  if (!pdfEnabled && !htmlEnabled && !imageEnabled && !pandocEnabled) return null
 
   const focusItem = (direction) => {
     const items = [...(submenuRef.current?.querySelectorAll('button:not(:disabled)') || [])]
@@ -115,7 +118,8 @@ export default function ExportContextSubmenu({
     >
       {pdfEnabled && <button type="button" role="menuitem" onClick={run(onExportPdf)}>{t('export.formatPdf')}</button>}
       {htmlEnabled && <button type="button" role="menuitem" onClick={run(onExportHtml)}>{t('export.formatHtml')}</button>}
-      {pandocEnabled && (pdfEnabled || htmlEnabled) && <div className="context-submenu-sep" />}
+      {imageEnabled && <button type="button" role="menuitem" data-export-image onClick={run(onExportImage)}>{t('export.formatImage')}</button>}
+      {pandocEnabled && (pdfEnabled || htmlEnabled || imageEnabled) && <div className="context-submenu-sep" />}
       {pandocEnabled && PANDOC_FORMATS.map(([format, label]) => (
         <button key={format} type="button" role="menuitem" onClick={run(() => onExportPandoc(format))}>
           {t(label)}

@@ -15,3 +15,8 @@
 .hm-html-css-help{margin:7px 0 0;color:var(--faint);font-size:11px;line-height:1.45}
 @media(max-width:860px){.hm-html-preview-stage{padding:14px}}
 
+/* 导出图片 (#134): 清晰度 has three choices; the preview is the page at the
+   image's width, scaled down to fit (the iframe's width is set inline). */
+.hm-pdf-segmented.hm-image-scale{grid-template-columns:repeat(3,minmax(0,1fr))}
+.hm-html-preview-stage.image{place-items:start center}.hm-html-preview-stage.image iframe{max-width:none;transition:none}
+.hm-image-preview-size{color:var(--faint);font-variant-numeric:tabular-nums}

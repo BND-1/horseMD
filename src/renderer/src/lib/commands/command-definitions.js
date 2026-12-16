@@ -35,6 +35,7 @@ export const LEGACY_COMMAND_ALIASES = {
   uploadLocalImages: 'image.uploadAll',
   exportPdf: 'file.exportPdf',
   exportHtml: 'file.exportHtml',
+  exportImage: 'file.exportImage',
   exportPandocDocx: 'file.exportPandocDocx',
   exportPandocEpub: 'file.exportPandocEpub',
   exportPandocLatex: 'file.exportPandocLatex',
@@ -203,6 +204,19 @@ export const COMMAND_DEFINITIONS = [
     defaultKeybindings: [],
     electronAccelerator: true,
     capability: 'htmlExport',
+    palette: true
+  },
+  {
+    // 导出图片 (#134, Typora: File › Export › Image). Desktop only.
+    id: 'file.exportImage',
+    handler: 'exportImage',
+    titleKey: 'cmd.exportImage',
+    category: COMMAND_CATEGORIES.FILE,
+    context: COMMAND_CONTEXTS.DOCUMENT,
+    defaultKeybindings: [],
+    electronAccelerator: true,
+    capability: 'imageExport',
+    requiresApi: 'exportImage',
     palette: true
   },
   ...[

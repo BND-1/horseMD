@@ -27,6 +27,7 @@ export default function Tabs({
   onDelete,
   onExportPdf,
   onExportHtml,
+  onExportImage,
   onExportPandoc,
   onShowHistory,
   onReorder,
@@ -355,6 +356,7 @@ export default function Tabs({
                       onClose={() => setMenu(null)}
                       onExportPdf={onExportPdf ? () => onExportPdf(tab.path) : undefined}
                       onExportHtml={onExportHtml ? () => onExportHtml(tab.path) : undefined}
+                      onExportImage={onExportImage ? () => onExportImage(tab.path) : undefined}
                       onExportPandoc={onExportPandoc ? (format) => onExportPandoc(tab.path, format) : undefined}
                     />
                   )}

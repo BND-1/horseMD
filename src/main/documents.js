@@ -2,6 +2,7 @@ import { BrowserWindow, dialog } from 'electron'
 import { createPdfExportService } from './pdf-export.js'
 import { createPandocExportService } from './pandoc-export.js'
 import { createHtmlExportService } from './html-export.js'
+import { createImageExportService } from './image-export.js'
 
 export function registerDocumentIpc(ipcMain, { getMainWindow, getUserDataPath, getThemesDir, markdownExtensions, isTrustedSender }) {
   // Dialogs belong to the window that asked (main or a secondary window).
@@ -13,6 +14,7 @@ export function registerDocumentIpc(ipcMain, { getMainWindow, getUserDataPath, g
   const pdfExport = createPdfExportService({ getMainWindow, getParentWindow })
   const htmlExport = createHtmlExportService({ getMainWindow, getParentWindow, getThemesDir })
   const pandocExport = createPandocExportService({ getMainWindow, getParentWindow, getUserDataPath })
+  const imageExport = createImageExportService({ getMainWindow, getParentWindow, getHtmlPreview: htmlExport.getPreview })
   const trusted = (event) => !isTrustedSender || isTrustedSender(event)
   ipcMain.handle('dialog:openFiles', async (event) => {
     const res = await dialog.showOpenDialog(getParentWindow(event), {
@@ -64,6 +66,16 @@ export function registerDocumentIpc(ipcMain, { getMainWindow, getUserDataPath, g
   ipcMain.handle('html:disposePreview', (event, token) => trusted(event)
     ? htmlExport.disposePreview(event, token)
     : false)
+  // 导出图片 (#134): draws the HTML preview of the given token.
+  ipcMain.handle('image:export', (event, payload) => trusted(event)
+    ? imageExport.exportImage(event, payload)
+    : { ok: false, error: 'Untrusted renderer.' })
+  ipcMain.handle('image:cancelExport', (event) => trusted(event)
+    ? imageExport.cancelExport(event)
+    : false)
+  ipcMain.handle('image:openResult', (event, kind) => trusted(event)
+    ? imageExport.openResult(kind === 'folder' ? 'folder' : 'file', event)
+    : { ok: false, error: 'Untrusted renderer.' })
   ipcMain.handle('pandoc:detect', (event) => trusted(event)
     ? pandocExport.detect()
     : { available: false, path: null, version: null, error: 'Untrusted renderer.' })

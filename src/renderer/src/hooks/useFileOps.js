@@ -110,6 +110,7 @@ export function useFileOps({
   setSaveNameState,
   requestPdfExport,
   requestHtmlExport,
+  requestImageExport,
   requestPandocExport,
   setSidebarOpen,
   initialFolderRoots,
@@ -875,14 +876,15 @@ export function useFileOps({
     if (!tab) return
     const source = await getPdfSourceForTab(tab.id) || await waitForPdfSourceForTab(tab.id)
     if (!source?.html) {
-      window.alert(tRef.current(kind === 'html' ? 'error.exportHtmlUnavailable' : 'error.exportPdfUnavailable'))
+      window.alert(tRef.current(kind === 'html' ? 'error.exportHtmlUnavailable' : kind === 'image' ? 'error.exportImageUnavailable' : 'error.exportPdfUnavailable'))
       return
     }
     const base = (tab.title || 'Untitled').replace(/\.(md|markdown|mdx|txt)$/i, '')
     const payload = { ...source, title: base }
     if (kind === 'html') requestHtmlExport(payload, base + '.html', tab.path || null)
+    else if (kind === 'image') requestImageExport?.(payload, base + '.png', tab.path || null)
     else requestPdfExport(payload, base + '.pdf', tab.path || null)
-  }, [resolveExportTab, getPdfSourceForTab, waitForPdfSourceForTab, tRef, requestHtmlExport, requestPdfExport])
+  }, [resolveExportTab, getPdfSourceForTab, waitForPdfSourceForTab, tRef, requestHtmlExport, requestImageExport, requestPdfExport])
 
   const exportPathToPdf = useCallback(
     (path) => exportPathAsRendered(path, 'pdf'),
@@ -891,6 +893,12 @@ export function useFileOps({
 
   const exportPathToHtml = useCallback(
     (path) => exportPathAsRendered(path, 'html'),
+    [exportPathAsRendered]
+  )
+
+  // 导出图片 (#134): the HTML Studio in image mode.
+  const exportPathToImage = useCallback(
+    (path) => exportPathAsRendered(path, 'image'),
     [exportPathAsRendered]
   )
 
@@ -991,6 +999,7 @@ export function useFileOps({
     commitMobileSave,
     exportPathToPdf,
     exportPathToHtml,
+    exportPathToImage,
     exportPathWithPandoc,
     ...workspace,
     reloadTabFromDisk

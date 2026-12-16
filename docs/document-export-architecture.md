@@ -94,11 +94,24 @@ Pandoc 不使用该 HTML 快照。它只读取当前 tab 的最新原始 Markdow
 - **不包括**：PDF；设置 › CSS 的用户片段（`hm-user-css`）不进导出，需要就写在「自定义 CSS」里。
 - 测试：`scripts/test-html-document.mjs`（结构、基础 CSS 全在 `:where` 里、顺序、`</style` 转义、退回 clean、内置样式逐字节不变、Typora 形状），`scripts/test-theme-export-assets.mjs`（类型 / mime、`?query`、svg `#hash`、越界 / 缺失 / 超限 / 别的类型、只读一次、符号链接、`https` 保留），`scripts/test-document-export-ui.mjs`（真实 Electron：选项出现、控件隐藏、预览里主题 CSS 带 `data:` 且无 `file://`、字体真的加载、重开记住、主题读不到时的警告、关掉主题后选项消失）。
 
+### 导出图片（#134，2026-12-16）
+
+Typora 的 File › Export › Image：HTML 导出的样子画成一张长 PNG，放不下才在段落之间分成几张。完整方案、决定依据和取舍见 [png-export-plan.md](./png-export-plan.md)。
+
+- 不是第四条管线：界面是 HTML Studio 的图片模式（`useHtmlExport` 的 `requestImageExport` / `format: 'png'`），页面是 HTML 预览（`html:preview` 带 `purpose: 'image'`，`html-export.js` 用 `normalizeImageHtmlOptions` 生成并记下字节和选项，`getPreview` 给图片导出读）。导出画的就是预览的那份字节，不重新生成。
+- `image:export`（token + 清晰度）、`image:cancelExport`、`image:openResult`（`'file'` / `'folder'`，只开主进程刚写的文件）在 `documents.js` 注册，都要可信发送方；服务在 `image-export.js`（`createImageExportService`、`renderImageFiles`），纯逻辑在 `src/shared/export/image-export-plan.js`，PNG 编码在 `png-encoder.js`。
+- 画法：离屏窗口 + `setZoomFactor` + 一屏一屏滚动，帧取自 `paint` 事件（capturePage 做后备），每屏一个红蓝轮换的色块确认帧和倍率、字节顺序；行直接进流式 PNG 编码器。窗口和 PDF 一样防卡：每一步都和停止 / `render-process-gone` / 超时赛跑，`finally` 里销毁窗口、删临时文件夹。
+- 任务：每个窗口同时一个（第二个回 `busy`）；保存框在画之前；先写 `*.horsemd-part`，全部画完才改名；失败或停止删掉这次写的全部文件；多张时文件名避开文件夹里已有的（`<名字> (2)-1.png`）。上限：单张 16384 宽 / 32000 高 / 6400 万像素，一次 200 张、512 MB，超了报 `too-large` 和原因。
+- 平台：桌面三端；`capabilities.imageExport` 在手机为 false，命令还要求 `window.api.exportImage` 存在。
+- 测试：`scripts/test-image-export-plan.mjs`（纯逻辑 + 编码器解码回读）、`scripts/test-image-export-ui.mjs`（真实 Electron 导出的 PNG 逐像素检查，见方案文档）。
+
 ## 4. 任务模型
 
 HTML 复用 PDF 已验证的 latest-request-only 语义：每个 renderer 同时只有一个活动预览；新设置使旧任务变 stale；主进程保存 token 对应的最终字节，保存不重新渲染；renderer 销毁时清理 token 和临时资源。
 
 Pandoc 是用户显式的一次性任务：同一窗口同时只运行一个。导出请求返回结构化结果 `{ ok, canceled, path, error }`，已取消保存和执行失败分开处理。
+
+图片导出同样是一次性任务：同一窗口同时只运行一个，可以停止；结果 `{ ok, files, dir, count, width, height, heights, layoutWidth, scale, warnings }` 或 `{ canceled }` / `{ ok: false, code, error, details }`。
 
 ## 5. 测试层
 
@@ -108,7 +121,7 @@ Pandoc 是用户显式的一次性任务：同一窗口同时只运行一个。�
 
 ## 6. 平台
 
-Pandoc 只在桌面。PDF Studio 和 HTML Studio 在手机上也有（2026-11-16），见 §7。
+Pandoc 和导出图片只在桌面。PDF Studio 和 HTML Studio 在手机上也有（2026-11-16），见 §7。
 
 ## 7. 手机端 PDF / HTML 导出
 

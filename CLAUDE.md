@@ -84,6 +84,8 @@ src/main/pdf-print-styles.js isolated print stylesheet and pagination rules
 src/main/pdf-images.js  stages local/remote images for isolated PDF printing
 src/main/html-export.js   HTML Studio: preview token, image embed, precise save (latest-request-only)
 src/main/html-document.js pure HTML template (themes/widths/CSP/TOC) — no Electron
+src/main/image-export.js  导出图片 (#134): offscreen capture of the HTML preview → PNG files
+src/main/png-encoder.js   streaming PNG encoder (rows in, file out; no image in memory)
 src/main/pandoc-export.js Pandoc detect/select/export + save dialog + error mapping
 src/main/pandoc-core.js   Pandoc format whitelist, version parse, args (pure)
 src/main/subprocess.js    no-shell subprocess: timeout→kill→SIGKILL, 64 KiB stderr cap
@@ -3103,6 +3105,46 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   snippets are not exported; PDF unchanged. Locked by
   `test-html-document.mjs`, `test:theme-export-assets`,
   `test:document-export-ui`.
+- **Export as image** (#134, 2026-12-16; Typora File › Export › Image —
+  ONE long image, not pages: docs/png-export-plan.md replaced its paginated
+  plan): command `file.exportImage` (导出为图片…, no default key, palette,
+  File menu, right-click 导出 › 图片 (.png)…), capability `imageExport`
+  (false on phones). The HTML Studio in image mode (`format: 'png'`,
+  `requestImageExport`): style incl. 当前主题, width 680 / 820 / 1040 (no
+  全宽), font size, line height, title / YAML / contents (top only), custom
+  CSS (shared with HTML), 清晰度 1× / 2× (default) / 3×; remembered apart
+  from HTML (`imageExportTheme` / `imageExportWidth` / `imageExportScale`).
+  The preview is `html:preview` with `purpose: 'image'`
+  (`normalizeImageHtmlOptions`); `image:export` draws THOSE bytes
+  (`html-export.js` `getPreview`), after the save dialog. Main
+  (`image-export.js`): an offscreen, sandboxed window as wide as the page +
+  2 × 32 px (the template's margin; ≥ 744, never the ≤ 720 px phone layout),
+  `setZoomFactor(scale / frame scale)` so 1 CSS px = scale pixels (fonts never
+  shrink), scrolled a screen at a time; frames come from `paint` events
+  (`capturePage` only as a fallback: it answers at the SCREEN's scale), each
+  checked by an 8 px red / blue square (right frame, byte order, scale). A
+  paint right after `invalidate()` resends the frame already drawn (measured
+  2026-12-16: eight tries in a row got the last tile's square), so every
+  paint is looked at (the square only, `image.crop`) until the colour
+  changed, invalidated again every 200 ms. A page shorter than the window is
+  measured by its own box (scrollHeight is the window's height: a blank band
+  under a short document). Rows
+  stream into `png-encoder.js` (RGB, adaptive filters, pHYs 96 × scale dpi).
+  Limits (`shared/export/image-export-plan.js`): 16384 wide, 32000 tall,
+  64 MP per image, 200 images / 512 MB per export (`too-large` with the
+  reason; never smaller text, never a cut-off end). A longer page is cut
+  midway between top-level blocks into even parts (`<name>-1.png …`, a free
+  `<name> (2)-1.png …` when any exists — never overwritten); parts are
+  written as `*.horsemd-part` and renamed at the end; stop / failure / a
+  dead renderer removes all of them; the window is destroyed and the temp
+  folder removed in `finally`; one export per window. Done → a Pandoc-style
+  dialog (打开文件 / 在文件夹中显示 / 关闭; several images: the folder),
+  `image:openResult` opens only what main wrote. Locked by
+  `test:image-export-plan` (in `test:document-export`), `test:image-export-ui`
+  (decoded PNG: width = page × scale, pHYs, the document's red picture still
+  red, text top to bottom, long document cut in a blank gap, stop, sources
+  unchanged). Not verified when written: OSR frame scale / byte order on
+  Windows and Linux (measured at run time, an error if wrong).
 - **Phone PDF / HTML export** (2026-11-16, `platform/mobile-export.js`,
   lazy from `capacitor-api.js`): phones run the same PDF / HTML Studio
   against the desktop preview/save contract. Images are inlined as data:

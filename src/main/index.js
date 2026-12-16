@@ -1469,6 +1469,7 @@ function buildMenu() {
         { label: 'Save As…', accelerator: menuAccelerator('file.saveAs'), click: menuCmd('saveAs') },
         { label: 'Export as PDF…', accelerator: menuAccelerator('file.exportPdf'), click: menuCmd('exportPdf') },
         { label: 'Export as HTML…', accelerator: menuAccelerator('file.exportHtml'), click: menuCmd('exportHtml') },
+        { label: 'Export as Image…', accelerator: menuAccelerator('file.exportImage'), click: menuCmd('exportImage') },
         {
           label: 'Export via Pandoc',
           submenu: [

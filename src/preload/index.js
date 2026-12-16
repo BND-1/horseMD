@@ -38,11 +38,16 @@ const api = {
   savePDFPreview: (token, defaultName) =>
     ipcRenderer.invoke('pdf:savePreview', { token, defaultName }),
   disposePDFPreview: (token) => ipcRenderer.invoke('pdf:disposePreview', token),
-  previewHTML: (source, defaultName, options, sourcePath) =>
-    ipcRenderer.invoke('html:preview', { source, defaultName, options, sourcePath }),
+  previewHTML: (source, defaultName, options, sourcePath, purpose) =>
+    ipcRenderer.invoke('html:preview', { source, defaultName, options, sourcePath, purpose }),
   saveHTMLPreview: (token, defaultName) =>
     ipcRenderer.invoke('html:savePreview', { token, defaultName }),
   disposeHTMLPreview: (token) => ipcRenderer.invoke('html:disposePreview', token),
+  // 导出图片 (#134): the image preview (previewHTML with purpose 'image') of
+  // `token` drawn as PNG; main asks where to save.
+  exportImage: (token, options) => ipcRenderer.invoke('image:export', { token, scale: options?.scale }),
+  cancelImageExport: () => ipcRenderer.invoke('image:cancelExport'),
+  openImageExportResult: (kind) => ipcRenderer.invoke('image:openResult', kind),
   detectPandoc: () => ipcRenderer.invoke('pandoc:detect'),
   selectPandocExecutable: () => ipcRenderer.invoke('pandoc:selectExecutable'),
   exportWithPandoc: (payload) => ipcRenderer.invoke('pandoc:export', payload),
@@ -297,6 +302,7 @@ const api = {
     devtools: true,
     pdfExport: true,
     htmlExport: true,
+    imageExport: true,
     pandocExport: true,
     imageHostExec: true,
     nativeMenus: true,
