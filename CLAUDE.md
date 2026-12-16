@@ -172,7 +172,11 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   (main's `watchers` Map is per-dir → reuses the crash-proof guards);
   `folderRoots.join('\n')` is the stable effect dep so the watcher/files effects
   don't re-run every render. Zero roots → sidebar shows an "add folder" empty
-  state.
+  state. Adding or removing a root leaves the tree as the user left it
+  (`useSidebarTree`; user report 2026-12-15: every folded root opened again
+  and open subfolders closed): only the new root opens and is read, what was
+  under a removed root is forgotten, and the active file is revealed once per
+  file and root (VS Code). Locked by `test:workspace-add-folder-tree-ui`.
 - **Markdown vs plain text.** Supported extensions are centralized:
   `MD_EXTS`/`MD_RE` in `main/index.js` (open dialog + folder scan), and
   `MD_DOC_RE` in `App.jsx`. `.md/.markdown/.mdx` open in the Crepe rich editor;

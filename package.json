@@ -44,6 +44,7 @@
     "test:theme-export-assets": "node scripts/test-theme-export-assets.mjs",
     "test:tree-image-folders": "node scripts/test-tree-image-folders.mjs",
     "test:tree-image-folders-ui": "node scripts/test-tree-image-folders-ui.mjs",
+    "test:workspace-add-folder-tree-ui": "node scripts/test-workspace-add-folder-tree-ui.mjs",
     "test:network-tree-ui": "node scripts/test-network-tree-ui.mjs",
     "test:image-upload-local": "node scripts/test-image-upload-local.mjs",
     "test:image-upload-local-ui": "node scripts/test-image-upload-local-ui.mjs",

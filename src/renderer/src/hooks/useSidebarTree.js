@@ -68,11 +68,28 @@ export function useSidebarTree({ folderRoots, activePath, refreshNonce, onDirRel
     return true
   }, [readListing])
 
+  // Roots added or removed (user report 2026-12-15: adding a folder opened
+  // every folder the user had folded, and closed the subfolders that were
+  // open): a new root opens and is read, the others keep what they show;
+  // only what was under a removed root is forgotten. VS Code keeps the
+  // explorer's state the same way.
+  const shownRootsRef = useRef([])
   useEffect(() => {
-    setChildrenMap({})
     const roots = folderRootsKey ? folderRootsKey.split('\n') : []
-    setExpanded(new Set(roots))
-    roots.forEach((root) => loadDir(root))
+    const before = new Set(shownRootsRef.current)
+    shownRootsRef.current = roots
+    const keys = roots.map(normalizePathKey)
+    const kept = (dir) => inside(dir, keys)
+    setChildrenMap((current) => {
+      const entries = Object.entries(current)
+      return entries.every(([dir]) => kept(dir)) ? current : Object.fromEntries(entries.filter(([dir]) => kept(dir)))
+    })
+    setExpanded((current) => {
+      const next = new Set([...current].filter(kept))
+      roots.forEach((root) => { if (!before.has(root)) next.add(root) })
+      return next
+    })
+    roots.forEach((root) => { if (!before.has(root) || !childrenRef.current[root]) loadDir(root) })
   }, [folderRootsKey, loadDir])
 
   useEffect(() => {
@@ -159,6 +176,9 @@ export function useSidebarTree({ folderRoots, activePath, refreshNonce, onDirRel
   }, [networkKey, active, folderRootsKey, relist])
 
   // Reveal an active file opened by the tree, recents, search, or a link.
+  // Once per file and root: a folder added to the workspace later must not
+  // open again the folders the user has since folded over that file.
+  const revealedRef = useRef('')
   useEffect(() => {
     if (!activePath || !folderRoots.length) return
     const activeKey = normalizePathKey(activePath)
@@ -167,6 +187,8 @@ export function useSidebarTree({ folderRoots, activePath, refreshNonce, onDirRel
       .sort((a, b) => b.length - a.length)
       .find((candidate) => activeKey === candidate || activeKey.startsWith(candidate + '/'))
     if (!root) return
+    const revealKey = `${activeKey}\n${root}`
+    if (revealedRef.current === revealKey) return
 
     let cancelled = false
     ;(async () => {
@@ -185,6 +207,7 @@ export function useSidebarTree({ folderRoots, activePath, refreshNonce, onDirRel
         if (!childrenRef.current[ancestor]) await loadDir(ancestor)
       }
       if (cancelled) return
+      revealedRef.current = revealKey
       setExpanded((current) => {
         const next = new Set(current)
         ancestors.forEach((ancestor) => next.add(ancestor))

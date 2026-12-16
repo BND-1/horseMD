@@ -585,6 +585,10 @@ const standalone = [
     script: 'scripts/test-tree-image-folders-ui.mjs'
   },
   {
+    name: 'Adding a folder to the workspace keeps the folds: only the new folder opens',
+    script: 'scripts/test-workspace-add-folder-tree-ui.mjs'
+  },
+  {
     name: 'File tree on a network share follows changes made by another machine (new / deleted / renamed files, quick open, reopen, focus); a local folder keeps its watcher only',
     script: 'scripts/test-network-tree-ui.mjs'
   },
