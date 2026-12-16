@@ -12,9 +12,11 @@ import '@milkdown/crepe/theme/frame.css'
 import '@milkdown/crepe/theme/common/link-tooltip.css'
 import '@milkdown/crepe/theme/common/latex.css' // includes KaTeX fonts/layout
 import './styles/app.css'
+import { markOpen } from './lib/open-marks.js'
 
 // Desktop resolves immediately (preload already set window.api); mobile awaits
 // the Capacitor plugin chunk. Either way App never renders without window.api.
+markOpen('main')
 installPlatformBridge()
   .catch(() => {
     /* a failed mobile bridge still renders — features degrade, the shell lives */

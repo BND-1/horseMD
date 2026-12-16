@@ -42,7 +42,7 @@ const readSection = () => {
 }
 
 export default function SettingsWindowApp() {
-  const session = useRef(loadSession()).current
+  const [session] = useState(loadSession)
   const prefs = useSharedPrefs({ session, isSecondary: true })
   const { settings, updateSettings, lang, setLang } = prefs
   const t = useCallback((key, vars) => translate(lang, key, vars), [lang])

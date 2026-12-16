@@ -13,7 +13,7 @@
 // main bundle evaluates. The editor mounts inside Suspense — until the chunk
 // arrives a static pane skeleton shows, then the existing loading skeleton and
 // chunked-load flow take over exactly as before.
-import { Suspense, lazy, useCallback, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../icons.jsx'
 import { isPlainTextDoc, shouldUseRichContentVisibility } from '../../paths.js'
 import { attachSourceCaret } from '../editor-source-caret.js'
@@ -90,6 +90,21 @@ export default function EditorArea({
   // Set survives reloads (keyed by tab.id) so an external-edit reload that
   // remounts the editor does not re-apply a stale offset onto new content.
   const restoredDocPosRef = useRef(new Set())
+  // content-visibility or not (paths.js) reads a document's whole text: asked
+  // again only when the text changed, not for every open tab on every render.
+  const contentVisibilityRef = useRef(new Map())
+  const usesContentVisibility = (tab) => {
+    const content = tab.content || ''
+    const known = contentVisibilityRef.current.get(tab.id)
+    if (known && known.content === content) return known.value
+    const value = shouldUseRichContentVisibility(content)
+    contentVisibilityRef.current.set(tab.id, { content, value })
+    return value
+  }
+  useEffect(() => {
+    const open = new Set(tabs.map((tab) => tab.id))
+    for (const id of contentVisibilityRef.current.keys()) if (!open.has(id)) contentVisibilityRef.current.delete(id)
+  }, [tabs])
   // The source / plain-text editor's right-click menu (#200).
   const [textMenu, setTextMenu] = useState(null)
   const closeTextMenu = useCallback(() => setTextMenu(null), [])
@@ -149,7 +164,7 @@ export default function EditorArea({
         // text to be expensive on Windows, but too few blocks for CV to pay for
         // its estimate-to-real height churn; they use layout containment instead.
         const richEligible = !plainText && !heavyAsSource
-        const largeRich = richEligible && shouldUseRichContentVisibility(tab.content || '')
+        const largeRich = richEligible && usesContentVisibility(tab)
         const nodes = []
 
         if (usesTextarea && inView) {

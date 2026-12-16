@@ -63,13 +63,15 @@ const main = async (expression) => {
 }
 const tabs = () => app.evaluate(`[...document.querySelectorAll('.tab')].map((n) => n.querySelector('.tab-title, .tab-name')?.textContent || n.textContent)`)
 const saved = () => app.evaluate(`(() => { const s = JSON.parse(localStorage.getItem('minimd.session.v1') || '{}'); return { files: s.openPaths || [], untitled: (s.untitled || []).map((u) => u.content), active: s.activePath } })()`)
-// Every file is read `ms` late, then the window starts again: a restore that
-// takes as long as one with many files (or a slow disk).
+// A slow disk: `ms` for each file, one after another (the app asks for
+// several at once), then the window starts again: a restore that takes as
+// long as one with many files.
 const restartSlowly = async (ms) => {
   await main(`(() => {
     const { ipcMain, BrowserWindow } = require('electron')
     const read = ipcMain._invokeHandlers.get('fs:readFile')
-    ipcMain._invokeHandlers.set('fs:readFile', async (...args) => { await new Promise((done) => setTimeout(done, ${ms})); return read(...args) })
+    let disk = Promise.resolve()
+    ipcMain._invokeHandlers.set('fs:readFile', async (...args) => { disk = disk.then(() => new Promise((done) => setTimeout(done, ${ms}))); await disk; return read(...args) })
     BrowserWindow.getAllWindows()[0].webContents.reload()
     return true
   })()`)

@@ -44,6 +44,9 @@ import { imageMenuItems, runImageMenuAction } from './editor-image-menu.js'
 import { uploadLocalImages } from './editor-image-upload.js'
 import { IMAGE_RESIZE_PRESETS, setImageRatio } from './editor-image-resize.js'
 import { applyImageText, createConfiguredCrepe } from './editor-crepe-setup.js'
+import { afterNextPaint } from '../lib/after-paint.js'
+import { loadCodeLanguages } from '../lib/code-languages.js'
+import { markOpen, markShown } from '../lib/open-marks.js'
 import { mountEditorDomBindings } from './editor-dom-bindings.js'
 import { mountEditorInputTrace, traceEditorEvent } from './editor-input-trace.js'
 import { mountSyncEventLog } from './editor-sync-event-log.js'
@@ -118,6 +121,11 @@ const localLineEnding = (source, offset) => {
   if (previous >= 0) return text[previous - 1] === '\r' ? '\r\n' : '\n'
   return '\n'
 }
+
+// The document that waits for its code languages (lib/code-languages.js). One
+// opened meanwhile does not overtake it: it is built at once then, without
+// them — editors are built in the order they were opened, as ever.
+let startWaiting = null
 
 /**
  * WYSIWYG editor (Milkdown Crepe) with Typora-style block-level controls.
@@ -315,10 +323,11 @@ export default function Editor({
     const host = hostRef.current
     if (!host) return
     interactionReadyRef.current = false
+    markOpen('mount', initialContent?.length)
     let ready = false
     let destroyed = false
     let hasSyntheticEmptyTitle = false
-    let createRaf = 0
+    let cancelCreate = null
     const cleanups = []
     // Sync diagnostics (lib/sync-diagnostics.js): the last input events, and a
     // snapshot taken when sync fails — the report itself is built only when
@@ -975,21 +984,15 @@ export default function Editor({
 
     crepe = createConfiguredCrepe({
       host,
-      // Decide the code-block mount mode BEFORE Crepe parses: block-heavy
-      // documents (issue #126, 394-fence redis doc) must not eager-mount a
-      // CodeMirror per fence.
-      defaultValue: (() => {
-        // The editor parses the authored bytes as they are. Rewriting them
-        // first (`$$x$$` → three lines, 2026-11-14; review markup
-        // `{== a ==}` → ` {==a==} ` and `{\~\~…` unescaped, 2026-11-16) put a
-        // document in the editor the source did not parse to: after one
-        // click the next sync rewrote untouched lines and the tab turned
-        // dirty with no edit. `$$x$$` is a math block in the parse itself;
-        // escaped substitutions read back the same through micromark +
-        // remarkReconstructSubstitution; edge spaces stay inside the marker.
-        chooseCodeBlockMountMode(firstContent)
-        return firstContent
-      })(),
+      // The editor parses the authored bytes as they are. Rewriting them
+      // first (`$$x$$` → three lines, 2026-11-14; review markup
+      // `{== a ==}` → ` {==a==} ` and `{\~\~…` unescaped, 2026-11-16) put a
+      // document in the editor the source did not parse to: after one
+      // click the next sync rewrote untouched lines and the tab turned
+      // dirty with no edit. `$$x$$` is a math block in the parse itself;
+      // escaped substitutions read back the same through micromark +
+      // remarkReconstructSubstitution; edge spaces stay inside the marker.
+      defaultValue: firstContent,
       getT: (key, vars) => tRef.current(key, vars),
       persistImage,
       notify: fireToast,
@@ -1575,8 +1578,21 @@ export default function Editor({
       cleanups.push(() => cancelDeferredMarkdownSync())
     })
 
-    const runCreate = () =>
-      crepe
+    // While the document is built nothing of it is on screen yet, but a plugin
+    // or a node view that asks the page something (its selection, a style)
+    // made Chromium style and lay out all of it — and setting
+    // `contenteditable` below made every style stale again. Out of the layout
+    // until then, a large document is styled and laid out once, for its first
+    // paint. (A document opened in source mode is created hidden as well.)
+    const showHost = () => { host.style.display = '' }
+    const runCreate = () => {
+      host.style.display = 'none'
+      // Block-heavy documents (issue #126, 394-fence redis doc) must not
+      // eager-mount a CodeMirror per fence. One switch for all editors, read
+      // while the blocks are built: set for this document now, not earlier
+      // (another one may have been opened meanwhile).
+      chooseCodeBlockMountMode(firstContent)
+      return crepe
         .create()
         .then(() => {
           if (destroyed) {
@@ -1718,13 +1734,16 @@ export default function Editor({
           view.dom.contentEditable = 'false'
           view.dom.dataset.horsemdReady = 'false'
         }
+        showHost()
 
         // Content is in the DOM now — remove the loading skeleton SYNCHRONOUSLY
         // (flushSync) so it's gone before the heavy getMarkdown + onChange work
         // below. A plain setState here would be batched and its repaint blocked by
         // that work, leaving the skeleton visibly overlapping the rendered text
         // for hundreds of ms (worse when toggling source↔rich on a big doc).
+        markOpen('created', initialContent?.length)
         flushSync(() => setLoaded(true))
+        markShown(initialContent?.length)
 
         mountEditorDomBindings({
           view,
@@ -2125,6 +2144,7 @@ export default function Editor({
             { owner: 'bootstrap', reason: 'initial-editor-source-pair' }
           )
           ready = true
+          markOpen('ready', initialContent?.length)
           openedSourcePair = { doc: viewRef.current?.state.doc || null, source: lastMarkdownRef.current }
           if (!deliveredDoc) deliveredDoc = viewRef.current?.state.doc || null
           interactionReadyRef.current = true
@@ -2306,30 +2326,51 @@ export default function Editor({
             if (!destroyed) finishInitial(true)
           })
         } else if (isLargeDoc) {
-          requestAnimationFrame(() => requestAnimationFrame(() => finishInitial(true)))
+          afterNextPaint(() => finishInitial(true))
         } else {
           finishInitial(true)
         }
       })
-      .catch((err) => console.error('Crepe init failed', err))
+      .catch((err) => {
+        showHost()
+        console.error('Crepe init failed', err)
+      })
+    }
 
     // For large docs, defer create() past a paint so the loading skeleton is
     // actually shown before create() blocks the main thread parsing/rendering —
     // otherwise switching to (or first opening) a big tab freezes on the
     // previous view with no feedback. Small docs create immediately.
-    if (isLargeDoc) {
-      createRaf = requestAnimationFrame(() => {
-        createRaf = requestAnimationFrame(() => {
-          if (!destroyed) runCreate()
-        })
-      })
-    } else {
+    // A document whose code is in a language not used before waits for its
+    // highlighting (a moment), so that the code is coloured from the start.
+    const languages = loadCodeLanguages(initialContent)
+    let started = false
+    const create = () => {
+      if (startWaiting === create) startWaiting = null
+      if (started || destroyed) return
+      started = true
       runCreate()
     }
+    const begin = () => {
+      if (!languages) return create()
+      startWaiting = create
+      languages.then(create)
+    }
+    const start = () => {
+      if (!startWaiting) return begin()
+      // In a task of its own: the earlier one is built first, not mixed with
+      // this one.
+      startWaiting()
+      const timer = setTimeout(begin, 0)
+      cancelCreate = () => clearTimeout(timer)
+    }
+    cleanups.push(() => { if (startWaiting === create) startWaiting = null })
+    if (isLargeDoc) cancelCreate = afterNextPaint(start)
+    else start()
 
     return () => {
       destroyed = true
-      if (createRaf) cancelAnimationFrame(createRaf)
+      cancelCreate?.()
       if (richDirtyReconcileTimer) clearTimeout(richDirtyReconcileTimer)
       cleanups.forEach((fn) => {
         try {

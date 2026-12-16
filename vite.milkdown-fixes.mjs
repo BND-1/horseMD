@@ -6,7 +6,55 @@
 // Used by electron.vite.config.mjs and vite.mobile.config.mjs, for the
 // production build (Rollup `transform`) and for dev (the esbuild pre-bundle).
 
+// The icon of a list marker / code-block button is sanitized HTML. The same
+// few icons were parsed and sanitized again for every list item and every
+// code block (682 + 230 times in an 80 000-character document): kept by text.
+const iconFix = (name) => ({
+  file: new RegExp(`[\\\\/]@milkdown[\\\\/]components[\\\\/]lib[\\\\/]${name}[\\\\/]index\\.js$`),
+  find: `function Icon({ icon, class: className, onClick }) {
+  return /* @__PURE__ */ h(
+    "span",
+    {
+      class: clsx("milkdown-icon", className),
+      onPointerdown: onClick,
+      innerHTML: icon ? DOMPurify.sanitize(icon.trim()) : void 0
+    }
+  );
+}`,
+  replace: `const hmCleanIcons = new Map();
+function hmCleanIcon(icon) {
+  let clean = hmCleanIcons.get(icon);
+  if (clean === void 0) {
+    clean = DOMPurify.sanitize(icon);
+    if (hmCleanIcons.size >= 500) hmCleanIcons.clear();
+    hmCleanIcons.set(icon, clean);
+  }
+  return clean;
+}
+function Icon({ icon, class: className, onClick }) {
+  return /* @__PURE__ */ h(
+    "span",
+    {
+      class: clsx("milkdown-icon", className),
+      onPointerdown: onClick,
+      innerHTML: icon ? hmCleanIcon(icon.trim()) : void 0
+    }
+  );
+}`
+})
+
 const FIXES = [
+  {
+    // Milkdown's listener plugin serialized the whole document while it was
+    // opened, only to hand the text to `markdownUpdated` listeners as the
+    // previous Markdown. HorseMD registers none (Editor.jsx listens to
+    // `updated`), so every document was serialized twice on opening.
+    file: /[\\/]@milkdown[\\/]plugin-listener[\\/]lib[\\/]index\.js$/,
+    find: `prevMarkdown = serializer(instance.doc);`,
+    replace: `if (listeners.markdownUpdated.length > 0) prevMarkdown = serializer(instance.doc);`
+  },
+  iconFix('list-item-block'),
+  iconFix('code-block'),
   {
     // Crepe's list item node view restores the selection it saw at mount one
     // animation frame later (moving contentDOM into the Vue tree loses the DOM
@@ -72,6 +120,57 @@ function hmTakesWholeTables($from, $to) {
 	};
 	return atEdge($from, false) && atEdge($to, true);
 }`
+  },
+  {
+    // A code block whose language is loaded already is created with its
+    // highlighting, not drawn plain first and drawn again (two microtasks
+    // later, so nobody saw it) — see lib/code-languages.js.
+    file: /[\\/]@milkdown[\\/]components[\\/]lib[\\/]code-block[\\/]index\.js$/,
+    find: `    this.initialized = true;
+    this.cm = new EditorView({
+      doc: this.node.textContent,
+      root: this.view.root,
+      extensions: [
+        this.readOnlyConf.of(EditorState.readOnly.of(!this.view.editable)),
+        drawSelection(),
+        keymap.of(this.codeMirrorKeymap()),
+        this.languageConf.of([]),`,
+    replace: `    this.initialized = true;
+    const hmName = this.node.attrs.language || "";
+    const hmLanguage = this.loader.map[hmName.toLowerCase()]?.support;
+    if (hmLanguage) this.languageName = this.node.attrs.language;
+    this.cm = new EditorView({
+      doc: this.node.textContent,
+      root: this.view.root,
+      extensions: [
+        this.readOnlyConf.of(EditorState.readOnly.of(!this.view.editable)),
+        drawSelection(),
+        keymap.of(this.codeMirrorKeymap()),
+        this.languageConf.of(hmLanguage || []),`
+  },
+  {
+    // A code block gets its highlighting as soon as its language is loaded:
+    // one CodeMirror update per block, and each read the page's selection
+    // right after changing the DOM. Chromium lays out the whole document to
+    // answer that — once per code block while a document opens (29 blocks:
+    // 160 ms of 750). An editor without focus does nothing with the answer
+    // (DocView.updateSelection returns), so it is not asked; CodeMirror reads
+    // the selection itself on the next selection change, focus or measure.
+    file: /[\\/]@milkdown[\\/]components[\\/]lib[\\/]code-block[\\/]index\.js$/,
+    find: `      if (lang) {
+        this.cm.dispatch({
+          effects: this.languageConf.reconfigure(lang)
+        });`,
+    replace: `      if (lang) {
+        const unread = this.cm.hasFocus ? null : this.cm.observer;
+        if (unread) unread.readSelectionRange = () => false;
+        try {
+          this.cm.dispatch({
+            effects: this.languageConf.reconfigure(lang)
+          });
+        } finally {
+          if (unread) delete unread.readSelectionRange;
+        }`
   }
 ]
 
@@ -115,7 +214,7 @@ export function milkdownFixes() {
             plugins: [{
               name: 'horsemd-milkdown-fixes',
               setup(build) {
-                build.onLoad({ filter: /(list-item-block|prosemirror-tables[\\/]dist)[\\/]index\.js$/ }, async (args) => {
+                build.onLoad({ filter: /(list-item-block|code-block|plugin-listener[\\/]lib|prosemirror-tables[\\/]dist)[\\/]index\.js$/ }, async (args) => {
                   if (!FIXES.some((fix) => fix.file.test(args.path))) return undefined
                   const { readFile } = await import('node:fs/promises')
                   return { contents: apply(args.path, await readFile(args.path, 'utf8')), loader: 'js' }

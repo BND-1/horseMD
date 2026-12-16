@@ -90,10 +90,12 @@ const PandocExportStatus = __MOBILE_BUILD__
   : lazy(() => import('./components/pandoc-export/PandocExportStatus.jsx'))
 
 export default function App() {
-  const session = useRef(loadSession()).current
+  // Read once: `useRef(loadSession())` parsed the whole saved session (1 MB
+  // with many unsaved documents) again on EVERY render, also while typing.
+  const [session] = useState(loadSession)
   // Migrate + sanitize the session's workspace folder roots once (stable session).
   // Legacy single-folder and short-lived multi-workspace sessions are flattened.
-  const initialFolderRoots = useRef(loadFolderRootsFromSession(session)).current
+  const [initialFolderRoots] = useState(() => loadFolderRootsFromSession(session))
   // Mobile (Capacitor) builds run the same renderer; a few affordances differ
   // (drawer sidebar, no split/image-host buttons). Desktop is unaffected.
   const isMobile = window.api.platform === 'ios' || window.api.platform === 'android'

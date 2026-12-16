@@ -198,6 +198,28 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   needs a tab's editor API (`editorApis[id]`) must activate the tab first — see
   `exportPathToPdf`, which opens/activates then waits for the per-tab editor API
   readiness signal before reading `getPdfSource()`.
+- **Opening a document** (2026-12-14; docs/performance-large-doc.md, first
+  entry): the time goes to Chromium styling / laying out the WHOLE page, each
+  time some code asks it something (`getSelection().anchorNode`,
+  `scrollWidth`, a rect) after a change. 80 000 characters = 21 000 elements:
+  157 layouts, 580 of 780 ms. So: the editor host is `display: none` while
+  the document is built (`runCreate` → `showHost`); a code block that gets its
+  language does not read the selection when unfocused, icons are sanitized
+  once per icon, Milkdown's listener does not serialize the new document for
+  nobody (all three in `vite.milkdown-fixes.mjs`); the code languages of the
+  document are loaded before its editor is built (`lib/code-languages.js`, at
+  most 150 ms) and a code block is created with its highlighting — it was
+  grey first, coloured up to 0.5 s later; formula widths are read all
+  at once, before the frame is drawn; a chunked document paints its first part
+  before the next is parsed (`lib/after-paint.js`); a session's files are read
+  16 ahead, added in order. App state that comes from localStorage is
+  `useState(load)`, never `useRef(load()).current` (the 1 MB session was
+  parsed on every render). The outline measures its heading offsets again
+  when the content's height changed (a document scrolled within 2 s of opening
+  kept a wrong heading marked). Nothing on the way from `create()` to the first
+  paint may read layout. Locked by `test:open-work-ui` (counts layouts);
+  measure with `scripts/perf/bench-open.mjs` (old and new build in turns,
+  `VITE_HM_OPEN_MARKS=1` builds).
 - **Raw HTML rendering**: Milkdown's `html` node shows markup as escaped text;
   we add a ProseMirror node view (`renderHtmlNodeView` in `Editor.jsx`) that
   renders recognized block HTML (e.g. `<table>`) as real, sanitized DOM.

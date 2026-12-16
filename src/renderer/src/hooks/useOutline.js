@@ -213,12 +213,33 @@ export function useOutline({ getEditorHost, getSourceTextarea, home, sidebarOpen
     let lastIdx = -1
     let tries = 0
 
+    // The text above a heading changed its height (code blocks and diagrams
+    // take their real one a moment after opening, off-screen blocks when they
+    // are scrolled in): the offsets are measured again once it has settled.
+    // Before, a document scrolled within 2 s of opening kept a wrong heading
+    // marked until the next scroll. Watched from the first build on: when
+    // this effect starts, the editor may not be there yet.
+    let settle = 0
+    let watched = null
+    const heights = new ResizeObserver(() => {
+      clearTimeout(settle)
+      settle = setTimeout(invalidate, 120)
+    })
+    const watchHeight = (heading) => {
+      const content = heading.closest('.ProseMirror')
+      if (!content || content === watched) return
+      heights.disconnect()
+      watched = content
+      heights.observe(content)
+    }
+
     const build = () => {
       const els = getHeadings(scroller)
       if (!els.length) {
         tops = null
         return
       }
+      watchHeight(els[0])
       // Read every rect in one synchronous block = ONE reflow, not N. Convert
       // each to a content-offset (Y = rect.top − scroller.top + scrollTop); Y is
       // invariant under scrolling, so the cache stays valid while scrolling.
@@ -267,15 +288,17 @@ export function useOutline({ getEditorHost, getSourceTextarea, home, sidebarOpen
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(compute) // coalesce to ≤ once per frame
     }
-    compute()
-    scroller.addEventListener('scroll', schedule, { passive: true })
     // Resize (and the layout-settings popover) reflow heading offsets → rebuild.
     const invalidate = () => {
       tops = null
       schedule()
     }
+    compute()
+    scroller.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', invalidate, { passive: true })
     return () => {
+      heights.disconnect()
+      clearTimeout(settle)
       if (raf) cancelAnimationFrame(raf)
       scroller.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', invalidate)

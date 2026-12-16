@@ -60,6 +60,8 @@ export function forgetRecentPath(setRecents, fp) {
 // Cmd/Ctrl+S under auto-save: say twice that it is not needed, then stay quiet.
 const AUTO_SAVE_HINT_KEY = 'horsemd.autosaveHint.v1'
 const AUTO_SAVE_HINT_TIMES = 2
+// Files read at the same time when several are opened.
+const READ_AHEAD = 16
 function takeAutoSaveHint() {
   try {
     const shown = Number(localStorage.getItem(AUTO_SAVE_HINT_KEY)) || 0
@@ -124,7 +126,19 @@ export function useFileOps({
     let lastId = null
     const seen = new Set()
     const remember = (fp) => rememberRecentPath(setRecents, fp)
-    for (const path of paths) {
+    // Several files (a restored session): the next ones are read while this
+    // one is added. One after another, each file waited for a round trip to
+    // the main process and a render of the window. The order stays.
+    const reads = new Map()
+    const readAhead = (from) => {
+      for (const next of paths.slice(from, from + READ_AHEAD)) {
+        if (reads.has(next) || tabsRef.current.some((t) => t.path === next)) continue
+        const read = window.api.readFile(next)
+        read.catch(() => { /* reported where it is awaited */ })
+        reads.set(next, read)
+      }
+    }
+    for (const [index, path] of paths.entries()) {
       const norm = path.replace(/\\/g, '/')
       if (seen.has(norm)) continue // dedupe within this call
       seen.add(norm)
@@ -136,7 +150,8 @@ export function useFileOps({
         continue
       }
       try {
-        const { content, mtimeMs } = await window.api.readFile(path)
+        if (paths.length > 1) readAhead(index)
+        const { content, mtimeMs } = await (reads.get(path) || window.api.readFile(path))
         // Re-check after the await in case a concurrent open added this path.
         const concurrent = tabsRef.current.find((t) => (t.path || '').replace(/\\/g, '/') === norm)
         if (concurrent) {

@@ -721,6 +721,10 @@ const standalone = [
     script: 'scripts/test-cv-caret-ui.mjs'
   },
   {
+    name: 'Opening a document: few layouts however many code blocks and formulas, files in order',
+    script: 'scripts/test-open-work-ui.mjs'
+  },
+  {
     name: 'Quit flow traced: clean quit steps, unsaved edit shows the confirm',
     script: 'scripts/test-quit-trace-ui.mjs'
   },

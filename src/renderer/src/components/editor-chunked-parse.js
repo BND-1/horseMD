@@ -12,6 +12,7 @@
 // `appending` (the onChange-suppression flag) is NOT managed here — the caller
 // owns it, so it can be read by the editor's markdownUpdated handler.
 
+import { afterNextPaint } from '../lib/after-paint.js'
 import { latexDelimitersEnabled, LATEX_BLOCK_CLOSE_LINE, LATEX_BLOCK_OPEN_LINE } from '../lib/latex-delimiters.js'
 
 export const CHUNK_THRESHOLD = 120000 // above this, parse incrementally
@@ -78,6 +79,9 @@ export async function appendChunks({ rest, view, getParser, isDestroyed, getEdit
   setEditable(false)
   const parser = getParser()
   try {
+    // The first part goes on screen before the next one is parsed (it used to
+    // wait for it).
+    await new Promise((resolve) => afterNextPaint(resolve, { timeoutMs: 100 }))
     for (const chunkText of rest) {
       if (isDestroyed()) break
       let parsed = null

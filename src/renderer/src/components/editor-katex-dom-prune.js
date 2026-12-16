@@ -9,10 +9,14 @@ function pruneKatexMathml(root) {
 
 function syncDisplayMathOverflow(root) {
   if (!root?.querySelectorAll) return
-  root.querySelectorAll('.milkdown-code-block .preview > .katex-display').forEach((display) => {
-    // Windows can show scrollbar buttons for an `overflow: auto` box even when
-    // the formula fits. Turn scrolling on only after measuring real overflow.
-    display.dataset.hmMathOverflow = display.scrollWidth > display.clientWidth + 1 ? 'true' : 'false'
+  // Windows can show scrollbar buttons for an `overflow: auto` box even when
+  // the formula fits. Turn scrolling on only after measuring real overflow.
+  // All measuring first, then the changes: writing after each measurement made
+  // the next one lay out the whole document again (once per formula).
+  const displays = [...root.querySelectorAll('.milkdown-code-block .preview > .katex-display')]
+  const overflow = displays.map((display) => (display.scrollWidth > display.clientWidth + 1 ? 'true' : 'false'))
+  displays.forEach((display, index) => {
+    if (display.dataset.hmMathOverflow !== overflow[index]) display.dataset.hmMathOverflow = overflow[index]
   })
 }
 
@@ -63,8 +67,10 @@ export function createKatexDomPrunePlugin({ t } = {}) {
       }
       const observer = new MutationObserver(schedule)
       if (window.api?.platform === 'win32') pruneKatexMathml(root)
-      syncDisplayMathOverflow(root)
       labelMathErrors(root, t)
+      // The widths are measured in the next frame, before it is painted:
+      // measuring here laid out the whole new document once more.
+      schedule()
       observer.observe(root, { childList: true, subtree: true })
       const resizeObserver = new ResizeObserver(schedule)
       resizeObserver.observe(root)
