@@ -14,7 +14,7 @@
 // 4) the same inside a list item and a quote, above the first block, under
 //    front matter, beside a folded section; 5) an IME; 6) the hint line;
 // 7) Enter at the very start of a table moves the table down, elsewhere in it
-//    and with Shift it breaks the line; 8) right-click › 插入空行; 9) Enter on
+//    and with Shift it breaks the line; 8) right-click › 插入 › 空行; 9) Enter on
 //    a selected image, divider or HTML block (which it used to delete),
 //    Mod+Enter in code; 10) reading mode changes nothing.
 import assert from 'node:assert/strict'
@@ -41,6 +41,9 @@ const BLOCKS = {
   listCode: '- item\n\n  ```\n  c\n  ```',
   para: 'para text',
   heading: '## head',
+  // 段落对齐 (2026-12-15): text blocks written as HTML.
+  alignedPara: '<p align="center">centred text</p>',
+  alignedHeading: '<h2 align="right">right head</h2>',
   quote: '> quote',
   quoteTwo: '> one\n>\n> two',
   quoteList: '> - item',
@@ -48,14 +51,14 @@ const BLOCKS = {
   ordered: '1. item',
   task: '- [ ] item'
 }
-const OPEN_TEXT = ['para', 'heading']
+const OPEN_TEXT = ['para', 'heading', 'alignedPara', 'alignedHeading']
 const BULLETS = ['list', 'task', 'listCode']
 // Two lists of one kind in a row are one list in Markdown.
 const oneList = (a, b) => (BULLETS.includes(a) && BULLETS.includes(b)) || (a === 'ordered' && b === 'ordered')
 const KINDS = Object.keys(BLOCKS).filter((kind) => !OPEN_TEXT.includes(kind))
 const EVERY = KINDS.flatMap((a) => KINDS.map((b) => [a, b])).filter(([a, b]) => !oneList(a, b) && (!process.env.PAIRS || process.env.PAIRS.split(',').includes(`${a}-${b}`)))
 const SOME = ['code-table', 'table-code', 'code-code', 'table-table', 'image-image', 'image-table', 'code-image', 'math-table', 'math-math', 'mermaid-table', 'mermaid-mermaid', 'svg-code', 'html-table', 'code-html', 'hr-table', 'table-hr', 'image-hr', 'quoteCode-table', 'listCode-table', 'code-quote', 'quote-code', 'table-quoteTwo', 'quote-quote', 'quote-list', 'list-quote', 'code-list', 'ordered-code', 'task-image', 'hr-quote', 'quoteList-table', 'list-ordered'].map((pair) => pair.split('-'))
-const TEXT = [['para', 'table', -1], ['table', 'para', 1], ['heading', 'code', -1], ['image', 'heading', 1], ['code', 'heading', 1]]
+const TEXT = [['para', 'table', -1], ['table', 'para', 1], ['heading', 'code', -1], ['image', 'heading', 1], ['code', 'heading', 1], ['alignedPara', 'code', -1], ['table', 'alignedHeading', 1]]
 const doc = (pairs) => pairs.map(([a, b], i) => `start ${i}\n\n${BLOCKS[a]}\n\n${BLOCKS[b]}\n\nend ${i}`).join('\n\n') + '\n'
 const editor = "[...document.querySelectorAll('.ProseMirror')].find((node) => node.offsetParent)"
 // Every mounted tab has its own layer: the one of the editor on screen.
@@ -178,7 +181,7 @@ async function undoAndText() {
       const before = await ui.count()
       await ui.click(await ui.gap(await ui.indexOf(`start ${i}`) + 1))
       const caret = await ui.caret()
-      const text = { para: 'para text', heading: 'head' }[side < 0 ? a : b]
+      const text = { para: 'para text', heading: 'head', alignedPara: 'centred text', alignedHeading: 'right head' }[side < 0 ? a : b]
       assert.equal(await ui.count(), before, `${a} | ${b}: no line next to text`)
       assert.ok(!caret.cell && caret.text === text, `${a} | ${b}: the caret goes to the text ${JSON.stringify(caret)}`)
       // From there Enter makes the line: at the end of the text above, or at
@@ -188,7 +191,9 @@ async function undoAndText() {
       if (side > 0) await pressKey(ui.send, { key: 'ArrowUp', code: 'ArrowUp' })
       await sleep(80)
       await ui.type(`room ${i}`)
-      assert.ok((await ui.markdown()).replace(/\| - \| - \|/g, '| --- | --- |').includes(`${BLOCKS[a]}\n\nroom ${i}\n\n${BLOCKS[b]}`), `${a} | ${b}: Enter makes a line between them`)
+      // Enter at the end of an aligned paragraph: the new line is aligned too.
+      const room = side < 0 && a === 'alignedPara' ? `<p align="center">room ${i}</p>` : `room ${i}`
+      assert.ok((await ui.markdown()).replace(/\| - \| - \|/g, '| --- | --- |').includes(`${BLOCKS[a]}\n\n${room}\n\n${BLOCKS[b]}`), `${a} | ${b}: Enter makes a line between them`)
     }
     // Down from the gap between a code block and a quote: the quote's text,
     // nothing is inserted.
@@ -349,14 +354,14 @@ async function hintAndMenus() {
     await ui.undo()
     assert.equal((await ui.markdown()).replace('above\n\n', ''), start)
 
-    // Right-click › 插入空行.
+    // Right-click › 插入 › 空行（上方）/（下方）.
     const menu = async (find, side, { selectFirst = false } = {}) => {
       const at = await evaluate(`(() => { const n = ${find}; n.scrollIntoView({ block: 'center' }); const r = n.getBoundingClientRect(); return { x: r.left + Math.min(40, r.width / 2), y: r.top + r.height / 2 } })()`)
       if (selectFirst) await ui.click(at)
       await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at })
       await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...at, button: 'right', clickCount: 1 })
       await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...at, button: 'right', clickCount: 1 })
-      await ui.until(() => evaluate(`Boolean(document.querySelector('[data-insert-line=${side}]'))`), `no 插入空行 in the menu (${find})`).catch(async (error) => {
+      await ui.until(() => evaluate(`Boolean(document.querySelector('[data-insert-line=${side}]'))`), `no 插入 › 空行 in the menu (${find})`).catch(async (error) => {
         const detail = await evaluate(`(() => { const p = ${JSON.stringify(at)}; const r = (${find}).getBoundingClientRect(); const hit = document.elementFromPoint(p.x, p.y); return { p, rect: [r.left, r.top, r.width, r.height], hit: hit?.outerHTML.slice(0, 160), menu: document.querySelector('.block-ctxmenu')?.innerText?.slice(0, 200) || null, size: [innerWidth, innerHeight] } })()`)
         if (process.env.SHOTS) await writeFile(join(process.env.SHOTS, 'gap-menu-fail.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'))
         throw new Error(`${error.message} ${JSON.stringify(detail)}`)

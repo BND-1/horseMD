@@ -247,7 +247,11 @@ assert.match(html, /<article id="write" class="doc markdown-body"><h1 id="h1">�
   }
   const rules = THEMED_BASE_CSS.split('\n').filter(Boolean)
   assert.ok(rules.length > 20)
-  for (const rule of rules) {
+  // The one exception: an alignment the user set (段落对齐, 2026-12-15)
+  // beats a theme's `#write p { text-align: justify }`.
+  const alignRules = rules.filter((rule) => /^#write :is\(p,h1,h2,h3,h4,h5,h6\)\[align="(?:left|center|right)"\]\{text-align:(?:left|center|right)\}$/.test(rule))
+  assert.equal(alignRules.length, 3, 'aligned paragraphs: three rules')
+  for (const rule of rules.filter((one) => !alignRules.includes(one))) {
     assert.ok(!rule.startsWith('@'), `no at-rule in the base: ${rule}`)
     for (const selector of splitList(rule.slice(0, rule.indexOf('{')))) {
       assert.ok(selector.trim().startsWith(':where('), `selector inside :where: ${selector}`)

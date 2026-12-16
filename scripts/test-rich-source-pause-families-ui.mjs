@@ -299,6 +299,9 @@ const normalize = (json) => {
       delete node.attrs.spread
       delete node.attrs.colwidth
       if (node.type === 'list_item') delete node.attrs.label
+      // No alignment = the default; padded cells below are bare paragraphs.
+      if (node.attrs.align === '') delete node.attrs.align
+      if (!Object.keys(node.attrs).length) delete node.attrs
     }
     if (Array.isArray(node.content)) {
       const cell = node.type === 'table_cell' || node.type === 'table_header'
@@ -482,7 +485,7 @@ for (const [index, testCase] of cases.entries()) {
     console.log(`ok   ${testCase.name}`)
   } catch (error) {
     failures += 1
-    console.log(`FAIL ${testCase.name}: ${String(error?.message || error).slice(0, 400)}`)
+    console.log(`FAIL ${testCase.name}: ${String(error?.message || error).slice(0, process.env.HM_FULL_ERROR ? 100000 : 400)}`)
   } finally {
     if (app) await stopBuiltElectron(app, { removeProfile: true })
     if (reopen) await stopBuiltElectron(reopen, { removeProfile: true })

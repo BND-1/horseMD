@@ -73,6 +73,8 @@
 
 - Ctrl/Cmd+1..6 / 0 切换块类型。
 - 右键块菜单：一级菜单使用悬停/焦点子菜单组织“转换为”；关闭 selection toolbar 后还组织“文字格式”和“审阅标记”，并在窗口右侧反向展开。
+- 右键“插入”子菜单（`editor-insert-block.js`，2026-12-15，对齐 Typora 的“插入”）：图片、表格、代码块、公式块、分隔线、脚注、YAML 属性，以及原来的“插入空行”（空行（上方）/（下方））。插入位置照 Typora：空行直接占用、行首在上、行尾在下、行中把这一行拆开；选中的文字成为代码块 / 公式块内容；单元格、代码块里插在其后。每次插入一个撤销步，立即发布源码重印。
+- 右键“段落对齐”子菜单（`editor-block-align.js` + 纯逻辑 `lib/aligned-block.js`，2026-12-15，用户要求“选中段落文字可以居中”）：段落 / 标题左对齐、居中、右对齐，写成 `<p align="center">…</p>` / `<h2 align="right">…</h2>`，内容里的格式写成 HTML 标签；左对齐还原普通 Markdown。`align` 属性改在 Milkdown 自己的 paragraph / heading schema 槽位里（`extendSchema` 会把节点挪到 schema 末尾，回车就变成代码块）；remark 读取放在最后注册。公式、脚注、HTML 块进到对齐段落里会取消对齐并提示；表格单元格、待办第一行、带公式的段落不可用。回车延续对齐；重印整块输出；复制带 `text-align`；粘贴 HorseMD 自己的对齐 Markdown 时走 Markdown。测试 `test:aligned-block`、`test:block-align-ui`。
 - selection toolbar 注入标题、高亮、review 按钮；关闭时不卸载 Crepe，只由右键回退入口承接选区操作。
 - 状态栏通过 `setBlock` 改块类型。
 - slash menu 本地化。

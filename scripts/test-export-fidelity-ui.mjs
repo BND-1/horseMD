@@ -24,6 +24,8 @@ await fs.writeFile(doc, [
   '# 导出', '',
   '![图片说明文字](img/pic.svg)', '',
   '<p align="right"><img src="img/pic.svg" alt="靠右"></p>', '',
+  '<p align="center">居中段落 <strong>粗</strong></p>', '',
+  '<h2 align="right">靠右标题</h2>', '',
   '```javascript', '// 注释', 'function sum(items) {', '  return items.length', '}', '```', '',
   '$$', 'x^2', '$$', ''
 ].join('\n'))
@@ -60,6 +62,9 @@ const checkSnapshot = (html, where) => {
   assert.match(html, /<figure><img [^>]*><figcaption>图片说明文字<\/figcaption><\/figure>/, `${where}: image + caption as figure`)
   // A right-aligned image (2026-12-04) keeps its side.
   assert.match(html, /<figure data-hm-pdf-align="right"><img [^>]*><figcaption>靠右<\/figcaption><\/figure>/, `${where}: aligned image`)
+  // An aligned paragraph / heading (段落对齐, 2026-12-15) keeps `align`.
+  assert.match(html, /<p align="center"[^>]*>居中段落 <strong>粗<\/strong><\/p>/, `${where}: centred paragraph`)
+  assert.match(html, /<h2 [^>]*align="right"[^>]*>靠右标题<\/h2>/, `${where}: right-aligned heading`)
   const rows = html.match(/class="hm-code-line"/g) || []
   assert.equal(rows.length, 4, `${where}: one row per code line`)
   assert.match(html, /<span style="color:#c678dd">function<\/span>/, `${where}: keyword coloured like the editor`)
@@ -89,6 +94,7 @@ try {
   checkSnapshot(html, 'HTML')
   assert.match(html, /\.hm-code-line\{display:block/, 'HTML template lays code out one row per line')
   assert.match(html, /figcaption\{/, 'HTML template styles captions')
+  assert.match(html, /\[align="center"\]\{text-align:center/, 'HTML template centres an aligned paragraph')
   assert.match(html, /math\[display="block"\]\{display:block;display:block math;text-align:center/, 'HTML block math is centred')
   assert.match(html, /<math[^>]*display="block"/, 'block math exported as MathML')
 

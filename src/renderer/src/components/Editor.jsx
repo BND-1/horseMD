@@ -29,8 +29,10 @@ import { caretBelowImage, imageInsertion } from './editor-image-insert.js'
 import { runHeadingFold } from './editor-heading-fold.js'
 import { runTableMenuAction } from './editor-table-insert.js'
 import { insertEmptyLine } from './editor-block-gaps.js'
+import { insertAtSelection } from './editor-insert-block.js'
 import { runListIndent } from './editor-list-indent.js'
 import { alignTargetOf, setImageAlign, targetAlign } from './editor-image-align.js'
+import { setBlockAlign } from './editor-block-align.js'
 import { removeHtmlSpanAtSelection } from './editor-html-span-commands.js'
 import { settleHtmlBlocks } from './editor-html-block.js'
 import { splitMarkdown, CHUNK_THRESHOLD, CHUNK_SIZE, appendChunks } from './editor-chunked-parse.js'
@@ -2000,12 +2002,34 @@ export default function Editor({
           if (done) v.focus()
           return done
         }
-        // 插入空行 › 在上方 / 在下方 ('above' | 'below').
+        // 插入 › 空行（上方）/ 空行（下方）('above' | 'below').
         api.insertEmptyLine = (side) => {
           const v = viewRef.current
           if (!v || !v.editable) return false
           markUserEdit()
           return insertEmptyLine(v, side)
+        }
+        // 插入 › 图片 / 表格 / 代码块 / 公式块 / 分隔线 / 脚注 / YAML 属性
+        // (editor-insert-block.js). A command: its reprint is published now.
+        api.insertBlock = (kind) => {
+          const v = viewRef.current
+          if (!v || !v.editable) return false
+          markUserEdit()
+          const done = insertAtSelection(v, kind)
+          if (done) publishReprintNow(v.state.doc)
+          return done
+        }
+        // 段落对齐 › 左对齐 / 居中 / 右对齐 (editor-block-align.js).
+        api.setBlockAlign = (align) => {
+          const v = viewRef.current
+          if (!v || !v.editable) return false
+          markUserEdit()
+          const done = setBlockAlign(v, align)
+          if (done) {
+            publishReprintNow(v.state.doc)
+            v.focus()
+          }
+          return done
         }
         // 缩进 › 增加缩进 / 减少缩进 ('in' | 'out'): the same as Mod+] / Mod+[.
         api.listIndent = (direction) => {
@@ -2830,30 +2854,91 @@ export default function Editor({
                 <div className="block-menu-divider" />
               </>
             )}
-            {ctxMenu.emptyLine && (ctxMenu.emptyLine.above != null || ctxMenu.emptyLine.below != null) && (
+            {(Object.values(ctxMenu.insert || {}).some(Boolean) || (ctxMenu.emptyLine && (ctxMenu.emptyLine.above != null || ctxMenu.emptyLine.below != null))) && (
               <div className="block-menu-submenu-parent">
-                <button className="block-menu-item block-menu-submenu-trigger" data-context-submenu-trigger="empty-line" aria-haspopup="menu">
-                  <span className="block-menu-short">↵</span>
-                  <span className="block-menu-name">{t('block.insertLine')}</span>
+                <button className="block-menu-item block-menu-submenu-trigger" data-context-submenu-trigger="insert" aria-haspopup="menu">
+                  <span className="block-menu-short">+</span>
+                  <span className="block-menu-name">{t('block.insert')}</span>
                   <span className="block-menu-arrow" aria-hidden="true">›</span>
                 </button>
-                <div className="block-menu-submenu" data-context-submenu="empty-line" role="menu">
-                  {[['above', '↑'], ['below', '↓']].map(([side, icon]) => (
+                <div className="block-menu-submenu" data-context-submenu="insert" role="menu">
+                  {[['image', '▨'], ['table', '▦'], ['code', '{ }'], ['math', '∑'], ['divider', '—'], ['footnote', '¹'], ['frontmatter', '≡']].map(([kind, icon]) => (
                     <button
-                      key={side}
+                      key={kind}
                       className="block-menu-item"
-                      data-insert-line={side}
-                      disabled={ctxMenu.emptyLine[side] == null}
+                      data-insert-block={kind}
+                      disabled={!ctxMenu.insert?.[kind]}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => {
                         setCtxMenu(null)
-                        apiRef.current?.insertEmptyLine?.(side)
+                        apiRef.current?.insertBlock?.(kind)
                       }}
                     >
-                      <span className="block-menu-short">{icon}</span>
-                      <span className="block-menu-name">{t('block.insertLine.' + side)}</span>
+                      <span className="block-menu-short" aria-hidden="true">{icon}</span>
+                      <span className="block-menu-name">{t('insert.' + kind)}</span>
                     </button>
                   ))}
+                  {ctxMenu.emptyLine && (ctxMenu.emptyLine.above != null || ctxMenu.emptyLine.below != null) && (
+                    <>
+                      <div className="block-menu-divider" />
+                      {[['above', '↑'], ['below', '↓']].map(([side, icon]) => (
+                        <button
+                          key={side}
+                          className="block-menu-item"
+                          data-insert-line={side}
+                          disabled={ctxMenu.emptyLine[side] == null}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            setCtxMenu(null)
+                            apiRef.current?.insertEmptyLine?.(side)
+                          }}
+                        >
+                          <span className="block-menu-short">{icon}</span>
+                          <span className="block-menu-name">{t('insert.line.' + side)}</span>
+                        </button>
+                      ))}
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+            {ctxMenu.blockAlign && (
+              <div className="block-menu-submenu-parent">
+                <button className="block-menu-item block-menu-submenu-trigger" data-context-submenu-trigger="block-align" aria-haspopup="menu">
+                  <span className="block-menu-short" aria-hidden="true">≡</span>
+                  <span className="block-menu-name">{t('block.align')}</span>
+                  <span className="block-menu-arrow" aria-hidden="true">›</span>
+                </button>
+                <div
+                  className="block-menu-submenu"
+                  data-context-submenu="block-align"
+                  role="menu"
+                  title={ctxMenu.blockAlign.enabled ? undefined : t('block.align.blocked.' + ctxMenu.blockAlign.blocker)}
+                >
+                  {['left', 'center', 'right'].map((align) => {
+                    const current = ctxMenu.blockAlign.enabled && ctxMenu.blockAlign.current === align
+                    return (
+                      <button
+                        key={align}
+                        className="block-menu-item"
+                        role="menuitemradio"
+                        aria-checked={current}
+                        data-block-align={align}
+                        disabled={!ctxMenu.blockAlign.enabled}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          setCtxMenu(null)
+                          apiRef.current?.setBlockAlign?.(align)
+                        }}
+                      >
+                        <span className="block-menu-short" aria-hidden="true">{current ? '✓' : ''}</span>
+                        <span className="block-menu-name">{t('block.align.' + align)}</span>
+                      </button>
+                    )
+                  })}
+                  {!ctxMenu.blockAlign.enabled && (
+                    <div className="block-menu-note" data-block-align-note>{t('block.align.blocked.' + ctxMenu.blockAlign.blocker)}</div>
+                  )}
                 </div>
               </div>
             )}

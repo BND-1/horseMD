@@ -3887,6 +3887,14 @@ body.dark .hm-hl-swatch.hm-hl-blue { background: #4a78b8; }
   font-size: 11px;
   color: var(--panel-faint);
 }
+/* Why a submenu's items are disabled (段落对齐 in a formula paragraph). */
+.block-menu-note {
+  max-width: 220px;
+  padding: 4px 8px 2px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--panel-muted);
+}
 .block-menu-submenu-parent {
   position: relative;
 }

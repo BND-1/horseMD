@@ -38,6 +38,7 @@ import {
 import { mathPreviewPlugin } from './editor-math-preview.js'
 import { inlineMathStringifyHandler, remarkTableMathPipes } from '../lib/remark-table-math-pipes.js'
 import { oneLineBlocksPlugin } from './editor-one-line-blocks.js'
+import { alignedBlockJoin, blockAlignPlugin, blockAlignRemark, blockAlignSchemas } from './editor-block-align.js'
 import { listItemLeadPlugin } from './editor-list-item-lead.js'
 import { listJoinPlugin } from './editor-list-join.js'
 import { tableHeaderCellsPlugin } from './editor-table-header-cells.js'
@@ -313,6 +314,13 @@ export function createConfiguredCrepe({
       oneLineBlocksPlugin(),
       // A raw HTML block is alone in its paragraph (Markdown cannot say more).
       htmlBlockPlugin({ getRemark: () => ctx.get(remarkCtx), isProgrammaticChange }),
+      // Centred / right-aligned paragraphs and headings (`<p align>`): Enter
+      // carries the alignment, a block HTML cannot write loses it.
+      blockAlignPlugin({
+        parse: (markdown) => { const parser = ctx.get(parserCtx); return (parser.unmemoized || parser)(markdown) },
+        notify: (reason) => notify(getT(`blockAlign.dropped.${reason}`)),
+        isProgrammaticChange
+      }),
       // A footnote reference without its definition is the text `[^1]`.
       footnoteDanglingPlugin(),
       // A list item never starts with an empty paragraph + a paragraph.
@@ -394,7 +402,7 @@ export function createConfiguredCrepe({
       // is already escaped by GFM strikethrough's own unsafe pattern); a
       // literal `==` that could open a highlight is always escaped.
       unsafe: subSup.attachUnsafe([...(opts?.unsafe || []), highlightUnsafe]),
-      join: [...(opts?.join || []), listInterruptJoin],
+      join: [...(opts?.join || []), listInterruptJoin, alignedBlockJoin],
       // The document's own list markers, read on every compile (getters:
       // remark-stringify spreads these options per call).
       get bullet() { return serializerStyleStringifyOptions.bullet },
@@ -497,6 +505,10 @@ export function createConfiguredCrepe({
   crepe.editor.use(htmlSpanFeatures)
   crepe.editor.use(subSup.features)
   crepe.editor.use(frontmatterSchema)
+  // Last: the text of an aligned paragraph is HTML, no other parse step may
+  // read it (editor-block-align.js).
+  crepe.editor.use(blockAlignSchemas)
+  crepe.editor.use(blockAlignRemark)
 
   crepe.hmSyncSubSupUnsafe = subSup.syncUnsafe
   return crepe

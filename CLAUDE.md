@@ -1050,6 +1050,52 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   blank line, and typing into it left an extra blank line in the file. Next
   to text, on a list item's first line or in a table cell it stays inline.
   Locked by `test:image-paste-empty-line-ui`, `test:image-align-ui` §9.
+- **Paragraph alignment** (`editor-block-align.js` + pure `lib/aligned-block.js`;
+  user request 2026-12-15: select a paragraph, centre it): right-click ›
+  段落对齐 › 左对齐 / 居中 / 右对齐 for every paragraph / heading the
+  selection touches (one undo step; no default shortcut). Markdown has no
+  alignment, so it is written as HTML like aligned images (GitHub keeps
+  `align`): `<p align="center">…</p>`, `<h2 align="right">…</h2>`; 左对齐 =
+  plain Markdown again. The content is written as HTML tags (bold
+  `<strong>`, italic `<em>`, `<del>`, `<code>`, `<a href title>`, `<img>`,
+  `<br>`, highlight `<mark class="hm-hl-…">`, sub / sup, inline HTML spans
+  as written; `&<>` escaped; a soft break = a line break inside the block,
+  `&#10;` after another break — a blank line would end the HTML block). The
+  read (`parseAlignedBlockHtml`, a remark transform registered LAST so
+  `==x==` inside stays literal, as Markdown says) takes ONLY that shape:
+  `<p` / `<h1-6` with nothing but `align`, tags paired strictly, text that
+  is not only blanks — anything else stays raw HTML as before. Node attr
+  `align` on paragraph / heading, put into Milkdown's OWN schema slots
+  (`ctx.update(paragraphSchema.key, …)`): `extendSchema` registers the node
+  again at the end of the schema, and the schema's first text block is
+  what Enter makes — every Enter made a code block. Shown by `align` +
+  `text-align`. Content HTML cannot spell (a formula, a footnote
+  reference, a raw HTML block) takes the alignment away with a toast
+  (appendTransaction, `blockAlignPlugin`, never while an IME composes);
+  the same text read back with another structure (`<strong>` typed as an
+  inline span) is replaced by what reading the written block gives. Not
+  offered in a table cell, on a task item's first line, in a paragraph
+  with a formula / footnote (the submenu says why). Enter at the end of an
+  aligned block aligns the new line (Word / Google Docs). The reprint
+  prints an aligned block whole (no character patches: a Markdown escape
+  inside HTML is literal). Tight list item before a sublist: a blank line
+  is written after the block (`alignedBlockJoin`). A rich copy writes
+  `align` + `text-align` (公众号 keeps the style); a paste of HorseMD's own
+  `<p align>` Markdown takes the Markdown, a web page's centring is not
+  taken. Export: PDF / HTML templates centre `[align]` (themed HTML too,
+  beating a theme's `#write p`); Pandoc gets plain Markdown (Word drops raw
+  HTML; the alignment is lost). Text stats read through it. Not handled:
+  turning an aligned block into another type drops the alignment; an
+  EMPTY aligned line is not written (an empty line has no Markdown, as
+  any other). Every paragraph / heading now carries `align` (default
+  `''`): test normalizers that build bare `{ type: 'paragraph' }` (padded
+  table cells, emptied items) drop `align: ''` and empty attrs
+  (pause-families, fuzzer). Locked
+  by `test:aligned-block` (shapes, ~2900 random round trips),
+  `test:block-align-ui` (real right-clicks, typing, IME, Enter, undo,
+  formula, list / quote / footnote, source mode, copy / paste, a
+  hand-written file, LF + CRLF), `test:block-gaps-ui`,
+  `test:export-fidelity-ui`.
 - **Status bar counts** (#186; `hooks/useTextStats.js` inside StatusBar, so a
   drag never renders App; Typora / Word): characters = the visible text, not
   the Markdown length (that is 源码字符数 in the popover); 字数 = one per
@@ -1325,10 +1371,10 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   not jump). Never above front matter, beside a folded section, while
   composing or read-only. It is a capture-phase `mousedown` with
   `preventDefault` only: ProseMirror skips a prevented event, open menus
-  still close. Also right-click › 插入空行 › 在上方 / 在下方 (Typora: Insert Paragraph
-  Before / After). The menu keeps a selected block selected (Windows selects
+  still close. Also right-click › 插入 › 空行（上方）/ 空行（下方）(Typora: Insert
+  Paragraph Before / After; `data-insert-line`). The menu keeps a selected block selected (Windows selects
   an image before its menu opens; a click does on macOS): read back as a
-  text range between two blocks, it lost 插入空行 and offered 文本格式. Enter at the
+  text range between two blocks, it lost 插入 › 空行 and offered 文本格式. Enter at the
   very start of a table (caret before the first character of its first cell)
   opens a line above it (Word / Google Docs; user feedback), elsewhere in a
   cell it is the `<br>` as before and Shift+Enter always is. Enter on a
@@ -1339,6 +1385,28 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `test:block-gaps-ui` (EVERY ordered pair of the 16 block kinds, not a
   hand-picked list; a new block kind goes into its `BLOCKS`),
   `test:source-reprint-ui`.
+- **Right-click › 插入** (`editor-insert-block.js`; user feedback 2026-12-15,
+  Typora's Insert menu, rules read from its main.js `insertBlock`): 图片 ·
+  表格 · 代码块 · 公式块 · 分隔线 · 脚注 · YAML 属性, then the two empty
+  lines. The caret in a paragraph / heading: an empty line is replaced, at
+  its start the block goes above, at its end below, in the middle the line
+  is split and the block goes between the halves; text selected in one line
+  is taken out and becomes a code / math block's content; elsewhere (a cell,
+  a code block, a selected picture) after the innermost block whose parent
+  takes it. The caret goes into the new block: the first header cell (table
+  3 × 3, no dialog — the slash menu's size), the code, the picture's link
+  box (`input.link-input-area`, Enter sets it), the YAML card's text box; a
+  divider on the last line gets a line below. 脚注 follows Obsidian's
+  "Insert footnote": the next number after the highest numeric label at the
+  caret, its definition with an empty paragraph at the end of the document
+  (before trailing empty paragraphs: one after them was written a blank line
+  apart) and the caret in it. YAML is off when the document has front
+  matter. Typora's 链接引用 and 内容目录 are left out (definitions are read as
+  inline links; no [TOC]). One undo step each (`closeHistory`); a command,
+  so its reprint is published at once (`api.insertBlock`). The menu asks
+  `insertTargets(state)` which kinds fit (disabled otherwise). Locked by
+  `test:context-insert-ui` (real right-clicks, every kind, saved bytes,
+  cold reopen, LF + CRLF, split, selection, cell, undo, footnote numbers).
 - **Footnotes** (2026-12-14, found while measuring the opening speed;
   0.14.15 and earlier): any document with a definition `[^1]: …` could not
   be saved after ANY rich-mode edit, anywhere in it (「原文件未被覆盖」 /

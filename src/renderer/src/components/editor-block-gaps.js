@@ -18,7 +18,7 @@
 // (editor-drag-select.js). The empty line has no Markdown, so the click alone
 // never dirties the document.
 //
-// Also here: 插入空行 › 在上方 / 在下方 in the right-click menu (Typora:
+// Also here: 插入 › 空行（上方）/ 空行（下方）in the right-click menu (Typora:
 // Insert Paragraph Before / After), Enter at the very start of a table, which
 // moves the table down a line (Word, Google Docs), and Enter on a selected raw
 // HTML block.

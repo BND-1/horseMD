@@ -108,6 +108,10 @@ const BASE_PDF_CSS = `
   .doc figure[data-hm-pdf-align="right"] { text-align: right; }
   .doc figure[data-hm-pdf-align="left"] > img { margin-left: 0; }
   .doc figure[data-hm-pdf-align="right"] > img { margin-right: 0; }
+  /* Aligned paragraphs / headings (<p align="center">, editor-block-align.js). */
+  .doc :is(p, h1, h2, h3, h4, h5, h6)[align="left"] { text-align: left; }
+  .doc :is(p, h1, h2, h3, h4, h5, h6)[align="center"] { text-align: center; }
+  .doc :is(p, h1, h2, h3, h4, h5, h6)[align="right"] { text-align: right; }
   .doc figcaption { margin-top: -0.4em; color: #6b6458; font-size: 0.88em; line-height: 1.5; }
   .doc .hm-pdf-diagram svg {
     width: auto; height: auto; max-width: 100%; max-height: 85vh; margin: 0 auto;

@@ -13,7 +13,9 @@ import { captureEditorContextCopy } from './editor-context-copy.js'
 import { headingFoldContext } from './editor-heading-fold.js'
 import { tableMenuContext } from './editor-table-insert.js'
 import { emptyLineTargets } from './editor-block-gaps.js'
+import { insertTargets } from './editor-insert-block.js'
 import { canListIndent } from './editor-list-indent.js'
+import { alignTargets } from './editor-block-align.js'
 import { htmlSpanMenuContext } from './editor-html-span-commands.js'
 import { readMermaidCodeSource, refreshMermaidPreviewFromCodeBlock } from './editor-mermaid.js'
 import { imageMenuContext } from './editor-image-menu.js'
@@ -304,7 +306,7 @@ export function mountEditorInteractionBindings({
             // A selected block (an image, a divider: clicked before, or by this
             // very right-click on Windows, whose menu opens on the release)
             // stays that block. As a text range between two blocks it was no
-            // valid selection: the menu lost 插入空行 and offered 文本格式.
+            // valid selection: the menu lost 插入 › 空行 and offered 文本格式.
             if (!(selected instanceof NodeSelection &&
               Math.min(anchor, head) === selected.from && Math.max(anchor, head) === selected.to)) {
               currentView.dispatch(currentView.state.tr.setSelection(
@@ -333,6 +335,11 @@ export function mountEditorInteractionBindings({
           headingFold: headingFoldContext(currentView.state, at.pos),
           table: keepSelection ? null : tableMenuContext(currentView.state),
           emptyLine: emptyLineTargets(currentView.state),
+          insert: insertTargets(currentView.state),
+          blockAlign: (() => {
+            const targets = alignTargets(currentView.state)
+            return targets && { enabled: targets.enabled, current: targets.current, blocker: targets.blocker }
+          })(),
           listIndent: canListIndent(currentView.state),
           htmlSpan: htmlSpanMenuContext(currentView.state),
           listConversion,

@@ -11,6 +11,7 @@ import remarkCjkFriendly from 'remark-cjk-friendly'
 import remarkCjkFriendlyGfmStrikethrough from './remark-cjk-strikethrough.js'
 import { remarkSpacedLinkDestinations } from './remark-spaced-link-destination.js'
 import { highlightParseTransform } from './remark-highlight-parse.js'
+import { convertAlignedBlocks } from './aligned-block.js'
 import { remarkLatexDelimiters } from './latex-delimiters.js'
 import { remarkMathFlow } from './math-flow.js'
 import { addCounts, countText, EMPTY_COUNTS, htmlVisibleText, isPictureLanguage } from './text-stats.js'
@@ -69,6 +70,8 @@ function parseCounts(markdown, { first, syntax, definitions }) {
   const kinds = subSupKinds(syntax)
   if (kinds.length && subSup) tree = subSup(tree, { value: source }, kinds) || tree
   tree = highlightParseTransform(tree, { value: source }) || tree
+  // `<p align="center">…</p>`: a paragraph, as in the editor (last there too).
+  convertAlignedBlocks(tree)
   return treeCounts(tree)
 }
 

@@ -14,6 +14,9 @@ import { remarkMathFlow } from './math-flow.js'
 import { svgCodeImage } from '../components/editor-html.js'
 import { renderMermaidForExport } from '../components/editor-mermaid.js'
 import { plainAlignedImages } from './aligned-image.js'
+import { plainAlignedBlocks } from './aligned-block.js'
+import { toMarkdown } from 'mdast-util-to-markdown'
+import { gfmStrikethroughToMarkdown } from 'mdast-util-gfm-strikethrough'
 
 // Formats whose files embed images (LaTeX: main writes them beside the .tex).
 export const PANDOC_FIGURE_FORMATS = new Set(['docx', 'odt', 'epub', 'rtf', 'latex'])
@@ -68,14 +71,29 @@ function resolveLocalPath(url, sourcePath) {
 // written `$$\begin{…}` … `\end{…}$$` is found.
 const parse = (source) => unified().use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkMathFlow).parse(source)
 
-// The Markdown Pandoc gets: an aligned image as a plain one (its HTML would
-// be dropped, and the picture with it).
+// An aligned paragraph's content as Markdown (a highlight has no Markdown
+// Pandoc reads: its text).
+const blockMarkdown = (node) => toMarkdown(node, {
+  extensions: [gfmStrikethroughToMarkdown()],
+  handlers: { highlight: (item, _parent, state, info) => state.containerPhrasing(item, info) }
+})
+
+// The Markdown Pandoc gets: an aligned image as a plain one, an aligned
+// paragraph / heading as a plain one (their HTML would be dropped by the
+// Word / ODT / RTF / LaTeX writers, and the picture or text with it).
 export function pandocMarkdown(markdown) {
+  let out = markdown
   try {
-    return plainAlignedImages(markdown, parse)
+    out = plainAlignedImages(out, parse)
   } catch {
-    return markdown
+    // keep it as it is
   }
+  try {
+    out = plainAlignedBlocks(out, parse, blockMarkdown)
+  } catch {
+    // keep it as it is
+  }
+  return out
 }
 
 /**

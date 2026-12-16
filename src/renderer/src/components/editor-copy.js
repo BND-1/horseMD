@@ -318,6 +318,13 @@ export function inlineRichStyles(root, { selectionOrderedLists = false } = {}) {
     }
     const style = COPY_STYLES[tag]
     if (style) el.setAttribute('style', style)
+    // An aligned paragraph / heading (段落对齐) keeps its side as CSS too:
+    // 公众号 and mail keep `text-align`, some drop the `align` attribute.
+    const align = /^(?:P|H[1-6])$/.test(tag) && el.getAttribute('data-hm-align')
+    if (align === 'center' || align === 'right' || align === 'left') {
+      el.setAttribute('style', `${style || ''}text-align:${align};`)
+      el.removeAttribute('data-hm-align')
+    }
     if (tag === 'LI' && el.hasAttribute('data-hm-task')) {
       el.setAttribute('style', `${style || ''}list-style-type:none;`)
       el.removeAttribute('data-hm-task')

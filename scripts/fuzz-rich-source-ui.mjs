@@ -280,7 +280,11 @@ function normalizeDoc(json) {
       if (node.type === 'table' || node.type === 'table_cell' || node.type === 'table_header') {
         delete attrs.colwidth
       }
-      node.attrs = attrs
+      // No alignment = the default; padded cells / filled items are written
+      // as bare `{ type: 'paragraph' }` below.
+      if (attrs.align === '') delete attrs.align
+      if (Object.keys(attrs).length) node.attrs = attrs
+      else delete node.attrs
     }
     if (Array.isArray(node.content)) {
       const cell = node.type === 'table_cell' || node.type === 'table_header'

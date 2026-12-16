@@ -137,6 +137,18 @@ const standalone = [
     script: 'scripts/test-block-gaps-ui.mjs'
   },
   {
+    name: 'Right-click › 插入: image, table, code, math, divider, footnote, YAML where Typora puts them',
+    script: 'scripts/test-context-insert-ui.mjs'
+  },
+  {
+    name: 'Aligned paragraphs (pure): <p align> / <h2 align> read and written, formatting tags, whitespace, random round trips, Pandoc',
+    script: 'scripts/test-aligned-block.mjs'
+  },
+  {
+    name: 'Right-click › 段落对齐: centre / right / left, typing, IME, Enter, undo, formula, containers, source mode, copy / paste, LF + CRLF',
+    script: 'scripts/test-block-align-ui.mjs'
+  },
+  {
     name: 'Backspace at the start of a quote: its first block leaves the quote, the block above stays',
     script: 'scripts/test-quote-backspace-ui.mjs'
   },

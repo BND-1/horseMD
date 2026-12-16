@@ -9,6 +9,8 @@ description: 使用中文、英文、拼音和语言名称快速插入 Markdown 
 
 在富文本正文中输入 `/`，会打开快捷菜单。继续输入内容即可筛选，按上下方向键选择，按 Enter 执行，按 Escape 关闭。
 
+习惯用鼠标的话，也可以在正文里点右键 → “插入”，插入表格、代码块、公式块、图片、分隔线、脚注或 YAML 属性（见[右键插入](./formatting.md#右键插入)）。
+
 ![使用拼音首字母匹配标题命令](/images/v0.12.10/slash-command.png)
 <span class="image-caption">输入 `/bt` 后匹配“标题”，菜单始终保持在窗口可视区域内。</span>
 

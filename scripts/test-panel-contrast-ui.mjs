@@ -353,6 +353,22 @@ const PANELS = {
     await sleep(250)
     return `[document.querySelector('.block-ctxmenu')]`
   },
+  'context menu › insert': async () => {
+    await press(await pointOf(inEditor('p')), 'right')
+    await until(`Boolean(document.querySelector('[data-context-submenu-trigger=insert]'))`, 'no 插入 in the context menu')
+    await move(await evaluate(`(() => { const r = document.querySelector('[data-context-submenu-trigger=insert]').getBoundingClientRect(); return { x: r.left + 40, y: r.top + r.height / 2 } })()`))
+    await sleep(250)
+    return `[document.querySelector('[data-context-submenu=insert]')]`
+  },
+  // In a table cell: the three items are disabled and a note says why.
+  'context menu › paragraph alignment': async () => {
+    await press(await pointOf(inEditor('td')), 'right')
+    await until(`Boolean(document.querySelector('[data-context-submenu-trigger=block-align]'))`, 'no 段落对齐 in the context menu')
+    await move(await evaluate(`(() => { const r = document.querySelector('[data-context-submenu-trigger=block-align]').getBoundingClientRect(); return { x: r.left + 40, y: r.top + r.height / 2 } })()`))
+    await sleep(250)
+    await until(`Boolean(document.querySelector('[data-block-align-note]'))`, 'no note under 段落对齐')
+    return `[document.querySelector('[data-context-submenu=block-align]')]`
+  },
   'context menu on an image': async () => {
     await press(await pointOf(inEditor('.milkdown-image-block img')), 'right')
     await until(`Boolean(document.querySelector('.block-ctxmenu'))`, 'no context menu')

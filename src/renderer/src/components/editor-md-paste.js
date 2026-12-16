@@ -250,7 +250,12 @@ export function attachMdPasteHandler(view, parse, prepareRawMarkdownPaste, markU
     }
 
     const structuredHtml = hasStructuredWebHtml(html)
-    const shouldHandleRawMarkdown = text && looksLikeMarkdown(text) &&
+    // HorseMD's own copy of an aligned paragraph / heading (段落对齐) is
+    // `<p align="center">…</p>`, which does not look like Markdown; its HTML
+    // flavour does not carry the alignment back in (a web page's centring is
+    // not taken), so the Markdown it wrote is what is pasted.
+    const ownAlignedBlock = Boolean(markdownText) && /^[ \t>*+\-\d.)]*<(?:p|h[1-6])\s+align\s*=/im.test(markdownText)
+    const shouldHandleRawMarkdown = text && (looksLikeMarkdown(text) || ownAlignedBlock) &&
       (markdownText || !structuredHtml || rawMarkdownCoversStructuredHtml(text, html))
 
     // A Markdown-aware app often puts both a rendered HTML fragment and its
