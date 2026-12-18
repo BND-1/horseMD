@@ -55,6 +55,7 @@ import {
   getBlockHandlePosition
 } from './editor-block-handle-guard.js'
 import { createHeadingFoldPlugin } from './editor-heading-fold.js'
+import { createHeadingLevelPlugin } from './editor-heading-level.js'
 import { createImageAlignPlugin } from './editor-image-align.js'
 import { createKatexDomPrunePlugin } from './editor-katex-dom-prune.js'
 import { createInlineCodeEditingPlugin } from './editor-inline-code.js'
@@ -302,6 +303,7 @@ export function createConfiguredCrepe({
       ...plugins,
       // View-only heading folds (decorations; never written to Markdown).
       createHeadingFoldPlugin(getT),
+      createHeadingLevelPlugin(),
       createImageAlignPlugin({ getT, onEdit: markUserEdit }),
       tableBreakKeymap(),
       // Mod+] / Mod+[, Tab / Shift+Tab: Typora's list indentation.

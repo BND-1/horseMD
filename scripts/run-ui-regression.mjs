@@ -377,6 +377,10 @@ const standalone = [
     script: 'scripts/test-fold-toggle-empty-ui.mjs'
   },
   {
+    name: 'Heading level hint (#140): H1–H6 beside the caret heading in 9 themes, nested headings, scroll, font size, fold, block handle, setting',
+    script: 'scripts/test-heading-level-ui.mjs'
+  },
+  {
     name: 'Multi-window: move / drag a tab into a new window or another window, OS open routing, close and quit confirms, restore',
     script: 'scripts/test-multi-window-ui.mjs'
   },

@@ -303,7 +303,10 @@ export const DEFAULT_SETTINGS = {
   tableAutoWrap: false,
   // Long code lines wrap inside the code block (Typora's 代码块自动换行, on by
   // default; user report 2026-12-15). View only (lib/code-wrap.js).
-  codeBlockWrap: true
+  codeBlockWrap: true,
+  // 「H1」…「H6」 beside the heading the caret is in (#140, Bear). View only
+  // (editor-heading-level.js).
+  headingLevelHint: true,
 }
 
 function normalizeWidth(w) {
@@ -416,6 +419,7 @@ export function loadSettings() {
       readingMode: raw.readingMode === true,
       tableAutoWrap: raw.tableAutoWrap === true,
       codeBlockWrap: raw.codeBlockWrap !== false,
+      headingLevelHint: raw.headingLevelHint !== false,
       lastPdfDensityPreset: ['comfort', 'standard', 'compact'].includes(raw.lastPdfDensityPreset)
         ? raw.lastPdfDensityPreset
         : 'standard',

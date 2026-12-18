@@ -28,6 +28,7 @@ import { useSystemColorScheme } from './useSystemColorScheme.js'
 import { LS } from '../paths.js'
 import { setLatexDelimitersEnabled } from '../lib/latex-delimiters.js'
 import { setCodeBlockWrap } from '../lib/code-wrap.js'
+import { setHeadingLevelHint } from '../components/editor-heading-level.js'
 import { setImageSavePrefs } from '../lib/image-folder.js'
 import { setTreeShowsImageFolders } from '../lib/tree-image-folders.js'
 
@@ -83,6 +84,9 @@ export function useSharedPrefs({ session, isSecondary }) {
   useEffect(() => {
     setCodeBlockWrap(settings.codeBlockWrap !== false)
   }, [settings.codeBlockWrap])
+  useEffect(() => {
+    setHeadingLevelHint(settings.headingLevelHint !== false)
+  }, [settings.headingLevelHint])
   useEffect(() => {
     applySoftBreakDisplay(settings.preserveSoftBreaks)
   }, [settings.preserveSoftBreaks])

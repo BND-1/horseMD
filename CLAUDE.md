@@ -2664,6 +2664,28 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   renderer-only capture listeners (reading mode moves focus off the editor);
   the context menu offers fold / fold every H<n> / unfold all, also when
   read-only. Locked by `test:heading-fold-ui`.
+- **Heading level hint** (#140, `editor-heading-level.js`; Bear / MarkText):
+  while the caret is in a heading (any depth; the whole selection inside
+  it), 「H1」…「H6」 sits in the leading gutter beside its FIRST line, its
+  right edge 8 px left of the top-level block that holds it (the heading, or
+  the list / quote around it: never over a bullet or quote bar; not the
+  editor's box — a Typora theme pads `#write`). Setting
+  `settings.headingLevelHint` (default on, Settings › 编辑器), read live
+  (`setHeadingLevelHint` from useSharedPrefs). The first version (0.1.4 –
+  0.6.4, removed in 0.6.5) was a `position: fixed` tag placed from React
+  state every 200 ms: it trailed scrolling, covered the block handle,
+  labelled every paragraph 「正文」 and forced layouts while typing. Now an
+  overlay after the editor DOM like the fold toggles (scrolls with the text;
+  outside `#write`, so a theme's heading `::before` / `span` rules never
+  reach it), measured in one frame only when the caret's heading, the
+  document or a size changes (ResizeObserver on the editor and the heading),
+  nothing before the first focus (no layout on the way to the first paint),
+  hidden while the block handle is shown on its line (`data-covered`), on
+  blur, read-only, phones and print. Locked by `test:heading-level-ui`
+  (10 heading kinds × 9 themes by real clicks: centred on the first
+  character's line, beside its block, contrast ≥ 3; scroll in the same
+  frame, font size, fold above, block handle, typing, setting, empty title;
+  Windows too).
 - **Reopen closed tab** (#197; VS Code / Chrome / Obsidian): command
   `tab.reopenClosed` (`Mod+Shift+T`, File › Reopen Closed Tab after Close
   Tab, palette, tab menu after 关闭其他 — disabled when there is nothing).

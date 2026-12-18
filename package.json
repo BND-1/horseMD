@@ -431,6 +431,7 @@
     "test:aligned-image": "node scripts/test-aligned-image.mjs",
     "test:image-align-ui": "node scripts/test-image-align-ui.mjs",
     "test:fold-toggle-empty-ui": "node scripts/test-fold-toggle-empty-ui.mjs",
+    "test:heading-level-ui": "node scripts/test-heading-level-ui.mjs",
     "test:window-state": "node scripts/test-window-state.mjs",
     "test:token-edit-ui": "node scripts/test-token-edit-ui.mjs",
     "test:table-add-ui": "node scripts/test-table-add-ui.mjs",

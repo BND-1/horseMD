@@ -142,6 +142,17 @@ export default function EditorSettings({
             ))}
           </div>
         </div>
+        <div className="settings-row" data-settings-row="heading-level-hint">
+          <div className="settings-row-text">
+            <div className="settings-row-label">{t('settings.headingLevelHint')}</div>
+            <div className="settings-row-desc">{t('settings.headingLevelHintDesc')}</div>
+          </div>
+          <Toggle
+            checked={settings.headingLevelHint !== false}
+            onChange={(headingLevelHint) => onUpdateSettings({ headingLevelHint })}
+            label={t('settings.headingLevelHint')}
+          />
+        </div>
       </section>
     </>
   )

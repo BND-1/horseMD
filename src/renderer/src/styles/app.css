@@ -9132,6 +9132,50 @@ body.dark .milkdown .ProseMirror .hm-review-card-text {
   .hm-fold-layer { display: none; }
 }
 
+/* Heading level hint (#140, editor-heading-level.js): 「H1」…「H6」 in the
+   leading gutter beside the first line of the heading the caret is in. An
+   overlay after the editor DOM (outside #write, so a theme's heading
+   ::before / span rules never reach it); `left` is its RIGHT edge, `top` the
+   line's middle. Steps aside while the block handle is shown on its line. */
+.hm-level-layer {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  z-index: 4;
+  pointer-events: none;
+}
+.hm-level-layer .hm-level-badge {
+  position: absolute;
+  transform: translate(-100%, -50%);
+  box-sizing: border-box;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid color-mix(in srgb, var(--page-muted) 40%, transparent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--page-muted);
+  font: 600 10.5px/16px var(--font-ui);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  white-space: nowrap;
+  user-select: none;
+  opacity: 1;
+  transition: opacity 0.12s ease;
+  animation: hm-level-in 0.12s ease;
+}
+.hm-level-layer .hm-level-badge[hidden] { display: none; }
+.hm-level-layer .hm-level-badge[data-covered="true"] { opacity: 0; }
+@keyframes hm-level-in {
+  from { opacity: 0; }
+}
+.app.is-mobile .hm-level-layer,
+.app.is-ios .hm-level-layer,
+.app.is-android .hm-level-layer { display: none; }
+@media print {
+  .hm-level-layer { display: none; }
+}
+
 /* ---- Sync error details (查看详情, lib/sync-diagnostics.js) ----
    Quiet cards in the update prompt's family: one accent button per
    surface, everything else neutral. */
