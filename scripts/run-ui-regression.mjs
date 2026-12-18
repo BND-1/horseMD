@@ -393,6 +393,10 @@ const standalone = [
     script: 'scripts/test-always-on-top-ui.mjs'
   },
   {
+    name: '界面缩放: one size for every window (Settings list, View menu), traffic lights, image copy point, smallest window at 200 %, exports unchanged, kept after a restart, an older zoom kept',
+    script: 'scripts/test-ui-zoom-ui.mjs'
+  },
+  {
     name: 'Mermaid colours follow the theme (pure): contrast, readable ink, light / dark look, sections / charts, Typora --mermaid-theme, own-theme diagrams',
     script: 'scripts/test-mermaid-palette.mjs'
   },

@@ -7,7 +7,7 @@
 // `isSecondary`: any window other than the main one (a tab window or the
 // settings window) — it announces its appearance changes and follows the
 // main window's session.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { THEMES, DEFAULT_THEME, applyTheme } from '../themes.js'
 import { DEFAULT_LANG } from '../i18n.jsx'
 import {
@@ -21,11 +21,13 @@ import {
   applyParagraphSpacing,
   applyHeadingSpacing,
   applyTableAutoWrap,
-  applySoftBreakDisplay
+  applySoftBreakDisplay,
+  applyUiZoom
 } from '../settings.js'
 import { applyCustomTheme, applyUserCss } from '../customThemes.js'
 import { useSystemColorScheme } from './useSystemColorScheme.js'
 import { LS } from '../paths.js'
+import { stepUiZoom } from '../../../shared/ui-zoom.js'
 import { setLatexDelimitersEnabled } from '../lib/latex-delimiters.js'
 import { setCodeBlockWrap } from '../lib/code-wrap.js'
 import { setHeadingLevelHint } from '../components/editor-heading-level.js'
@@ -90,6 +92,13 @@ export function useSharedPrefs({ session, isSecondary }) {
   useEffect(() => {
     applySoftBreakDisplay(settings.preserveSoftBreaks)
   }, [settings.preserveSoftBreaks])
+  useLayoutEffect(() => {
+    applyUiZoom(settings.uiZoom)
+  }, [settings.uiZoom])
+  // ⌘ / Ctrl + plus / minus / 0 (View menu), in the window they are pressed in.
+  useEffect(() => window.api?.onUiZoomStep?.((direction) => {
+    setSettings((prev) => ({ ...prev, uiZoom: stepUiZoom(prev.uiZoom, direction) }))
+  }), [])
   const markdownSyntax = useMemo(() => {
     // Read live by the micromark syntax (lib/latex-delimiters.js): set here,
     // during render, so it is in place before any editor below parses.

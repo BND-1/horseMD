@@ -27,7 +27,21 @@ const windowRole = ({ secondary: 'secondary', settings: 'settings' })[windowQuer
 const windowId = windowRole === 'secondary' ? (Number.parseInt(windowQuery.get('wid') || '', 10) || 0) : 0
 const settingsWindowSection = windowRole === 'settings' ? (windowQuery.get('section') || null) : null
 
+// 界面缩放 (main/ui-zoom.js): set here, before the page draws anything. An
+// install that never chose one gets the zoom its window already has (made with
+// the View menu before the setting existed), which settings.js then keeps.
+const uiZoomAtStart = (() => {
+  let saved
+  try {
+    saved = JSON.parse(globalThis.localStorage.getItem('horsemd.settings.v1') || '{}').uiZoom
+  } catch { /* nothing saved */ }
+  return ipcRenderer.sendSync('window:uiZoom', saved)
+})()
+
 const api = {
+  uiZoomAtStart,
+  setUiZoom: (percent) => ipcRenderer.sendSync('window:uiZoom', percent),
+  onUiZoomStep: on('window:uiZoomStep'),
   // dialogs
   openFiles: () => ipcRenderer.invoke('dialog:openFiles'),
   openAttachments: () => ipcRenderer.invoke('dialog:openAttachments'),
@@ -315,7 +329,9 @@ const api = {
     // Tabs can be torn off into secondary windows and moved between them.
     multiWindow: true,
     // 窗口置顶: each document window can be kept above other windows.
-    alwaysOnTop: true
+    alwaysOnTop: true,
+    // 界面缩放: the whole interface bigger or smaller (phones: no).
+    uiZoom: true
   }
 }
 

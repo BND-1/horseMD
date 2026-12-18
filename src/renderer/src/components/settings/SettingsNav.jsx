@@ -34,6 +34,7 @@ export default function SettingsNav({ active, onChange, t, cloudSync = false }) 
           key={section.id}
           type="button"
           className={`settings-nav-item${section.id === active ? ' active' : ''}`}
+          title={t(section.labelKey)}
           onClick={() => onChange(section.id)}
         >
           <Icon name={section.icon} size={15} />

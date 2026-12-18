@@ -730,7 +730,9 @@ const capabilities = {
   cloudSync: Capacitor.isPluginAvailable('HorseHttp') && Capacitor.isPluginAvailable('HorseSecureStore'),
   nativeDropOpen: false,
   // No windows to keep on top (窗口置顶 is desktop-only).
-  alwaysOnTop: false
+  alwaysOnTop: false,
+  // The system's own text size / display zoom (界面缩放 is desktop-only).
+  uiZoom: false
 }
 
 // Android's back button / gesture. With no listener Capacitor finishes the

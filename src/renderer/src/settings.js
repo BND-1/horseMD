@@ -5,6 +5,7 @@
 
 import { IMAGE_SAVE_MODES } from './lib/image-folder.js'
 import { HTML_CUSTOM_CSS_MAX, HTML_THEME_CHOICES, HTML_TOC_POSITIONS } from '../../shared/html-options.js'
+import { DEFAULT_UI_ZOOM, normalizeUiZoom } from '../../shared/ui-zoom.js'
 import { DEFAULT_IMAGE_SCALE, DEFAULT_IMAGE_WIDTH, IMAGE_SCALES, IMAGE_WIDTHS } from '../../shared/export/image-export-plan.js'
 
 export const SETTINGS_KEY = 'horsemd.settings.v1'
@@ -307,6 +308,9 @@ export const DEFAULT_SETTINGS = {
   // 「H1」…「H6」 beside the heading the caret is in (#140, Bear). View only
   // (editor-heading-level.js).
   headingLevelHint: true,
+  // 界面缩放, percent (desktop): menus, sidebar, Settings and documents in
+  // every window (main/ui-zoom.js). The document font size is apart.
+  uiZoom: DEFAULT_UI_ZOOM
 }
 
 function normalizeWidth(w) {
@@ -420,6 +424,7 @@ export function loadSettings() {
       tableAutoWrap: raw.tableAutoWrap === true,
       codeBlockWrap: raw.codeBlockWrap !== false,
       headingLevelHint: raw.headingLevelHint !== false,
+      uiZoom: normalizeUiZoom(raw.uiZoom, normalizeUiZoom(globalThis.window?.api?.uiZoomAtStart)),
       lastPdfDensityPreset: ['comfort', 'standard', 'compact'].includes(raw.lastPdfDensityPreset)
         ? raw.lastPdfDensityPreset
         : 'standard',
@@ -450,6 +455,14 @@ export function saveSettings(s) {
   if (typeof window === 'undefined' || !window.api?.flushStorage) return
   clearTimeout(flushTimer)
   flushTimer = setTimeout(() => { try { window.api.flushStorage() } catch { /* ignore */ } }, 400)
+}
+
+// 界面缩放 of this window. `--hm-ui-zoom` is for the one thing in the page that
+// does not scale: the room for macOS's traffic lights.
+export function applyUiZoom(percent) {
+  if (!window.api?.capabilities?.uiZoom) return
+  document.documentElement.style.setProperty('--hm-ui-zoom', String(percent / 100))
+  window.api.setUiZoom(percent)
 }
 
 // Apply the page width to the document. The width is a CSS variable read by the

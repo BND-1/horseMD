@@ -553,7 +553,7 @@ button:focus-visible,
   -webkit-app-region: drag;
   user-select: none;
 }
-.app.is-mac .hm-settings-window-bar { padding-left: 80px; }
+.app.is-mac .hm-settings-window-bar { padding-left: calc(80px / var(--hm-ui-zoom, 1)); }
 .hm-settings-window-title {
   flex: 1 1 auto;
   min-width: 0;
@@ -726,7 +726,8 @@ button:focus-visible,
    columns and the activity bar drops to start *below* it — so the lights rest on
    one continuous background instead of crossing two regions. padding-left
    reserves a clear band for the lights (matches trafficLightPosition in main). */
-.app.is-mac .topbar { grid-column: 1 / -1; padding-left: 80px; }
+/* The lights keep their size under 界面缩放, so the gap does too. */
+.app.is-mac .topbar { grid-column: 1 / -1; padding-left: calc(80px / var(--hm-ui-zoom, 1)); }
 .app.is-mac .activity-bar { grid-row: 2 / -1; }
 /* The whole top bar drags the window; only the actual interactive controls
    opt out. Crucially the tab STRIP background stays draggable — only the tab
@@ -4628,6 +4629,15 @@ body.hm-full-width .source-editor {
   margin: 0 auto;
   padding: 40px 48px 96px;
 }
+/* A small Settings window under a big 界面缩放 (no window is this narrow at
+   100 %): the sections are their icons, the zoom list stands under its text. */
+@media (max-width: 480px) {
+  .app:not(.is-mobile) .settings-nav { flex-basis: 52px; padding: 16px 7px; }
+  .app:not(.is-mobile) .settings-nav-item > span { display: none; }
+  .app:not(.is-mobile) .settings-nav-item { justify-content: center; padding: 8px 0; }
+  .app:not(.is-mobile) .settings-sections { padding-left: 18px; padding-right: 18px; }
+  .app:not(.is-mobile) [data-settings-group="ui-zoom"] .settings-row { flex-wrap: wrap; }
+}
 .settings-block {
   margin-bottom: 36px;
 }
@@ -4752,6 +4762,7 @@ body.hm-full-width .source-editor {
   font-size: 13px;
   cursor: pointer;
 }
+.settings-select.settings-ui-zoom { flex: 0 0 auto; width: 130px; }
 .settings-select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;

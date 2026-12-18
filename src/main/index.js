@@ -20,6 +20,7 @@ import { watchHostModulePath } from './workspace-watcher.js'
 import { registerGlobalSearchIpc } from './globalsearch.js'
 import { registerImageActionIpc } from './image-actions.js'
 import { registerEditCommandIpc } from './edit-commands.js'
+import { createUiZoom } from './ui-zoom.js'
 import { defaultMenuAcceleratorFor, menuAcceleratorFor, normalizeMenuKeybindingPayload } from './menu-keybindings.js'
 import { loadThemeCss, resolveThemeFile } from './theme-css.js'
 import { userCommandEnv, userCommandPath } from './shell-path.js'
@@ -779,6 +780,7 @@ registerGlobalSearchIpc(ipcMain, { markdownPattern: MD_RE })
 // The editor's image context menu (copy / path / reveal / save as).
 registerImageActionIpc(ipcMain, { isTrustedSender: isAppSender, getMainWindow: () => mainWindow })
 registerEditCommandIpc(ipcMain, { isTrustedSender: isAppSender })
+const uiZoom = createUiZoom({ ipcMain, isTrustedSender: isAppSender, getMainWindow: () => mainWindow })
 
 const syncService = new SyncService({
     getUserDataPath: () => app.getPath('userData'),
@@ -1533,9 +1535,16 @@ function buildMenu() {
         { type: 'separator' },
         { label: 'Toggle Theme', accelerator: menuAccelerator('view.cycleTheme'), click: menuCmd('toggleTheme') },
         { type: 'separator' },
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
+        // 界面缩放: the labels and keys of Electron's zoom roles, but they
+        // change the setting every window follows (ui-zoom.js).
+        { id: 'view.zoomReset', label: 'Actual Size', accelerator: 'CommandOrControl+0', click: (_item, win) => uiZoom.step(win, 0) },
+        { id: 'view.zoomIn', label: 'Zoom In', accelerator: 'CommandOrControl+Plus', click: (_item, win) => uiZoom.step(win, 1) },
+        // The same key without Shift (Plus means Shift + =) and the number
+        // pad, as in browsers.
+        { label: 'Zoom In', accelerator: 'CommandOrControl+=', visible: false, acceleratorWorksWhenHidden: true, click: (_item, win) => uiZoom.step(win, 1) },
+        { label: 'Zoom In', accelerator: 'CommandOrControl+numadd', visible: false, acceleratorWorksWhenHidden: true, click: (_item, win) => uiZoom.step(win, 1) },
+        { id: 'view.zoomOut', label: 'Zoom Out', accelerator: 'CommandOrControl+-', click: (_item, win) => uiZoom.step(win, -1) },
+        { label: 'Zoom Out', accelerator: 'CommandOrControl+numsub', visible: false, acceleratorWorksWhenHidden: true, click: (_item, win) => uiZoom.step(win, -1) },
         { type: 'separator' },
         { role: 'togglefullscreen' },
         { role: 'toggleDevTools' }

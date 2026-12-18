@@ -1,6 +1,7 @@
 import { THEMES } from '../../themes.js'
 import Toggle from '../ui/Toggle.jsx'
 import DocumentAppearanceSettings from './DocumentAppearanceSettings.jsx'
+import { DEFAULT_UI_ZOOM, UI_ZOOM_STEPS } from '../../../../shared/ui-zoom.js'
 
 export default function AppearanceSettings({
   settings,
@@ -20,9 +21,35 @@ export default function AppearanceSettings({
   t
 }) {
   const themeLabel = (item) => (lang === 'zh' ? item.zh : item.en)
+  // A zoom from before the setting may lie between two steps: listed too.
+  const zooms = [...new Set([...UI_ZOOM_STEPS, settings.uiZoom])].sort((a, b) => a - b)
 
   return (
     <>
+      {window.api?.capabilities?.uiZoom && (
+        <section className="settings-block" data-settings-group="ui-zoom">
+          <div className="settings-row">
+            <div className="settings-row-text">
+              <div className="settings-row-label">{t('settings.uiZoom')}</div>
+              <div className="settings-row-desc">
+                {t('settings.uiZoomDesc', { keys: window.api.platform === 'darwin' ? '⌘ + / ⌘ −' : 'Ctrl + / Ctrl −' })}
+              </div>
+            </div>
+            <select
+              className="settings-select settings-ui-zoom"
+              aria-label={t('settings.uiZoom')}
+              value={settings.uiZoom}
+              onChange={(event) => onUpdateSettings({ uiZoom: Number(event.target.value) })}
+            >
+              {zooms.map((percent) => (
+                <option key={percent} value={percent}>
+                  {percent === DEFAULT_UI_ZOOM ? t('settings.uiZoomDefault') : `${percent}%`}
+                </option>
+              ))}
+            </select>
+          </div>
+        </section>
+      )}
       <section className="settings-block" data-settings-group="themes">
         <h2 className="settings-block-title">{t('settings.appearance')}</h2>
         <div className="settings-row">

@@ -450,6 +450,23 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   is pinned, so it never opens behind one; it cannot pin itself. Traced
   (kind `window`, step `always-on-top`). Linux Wayland: Electron cannot.
   Locked by `test:always-on-top-ui`, `test:keybindings` (palette count).
+- **Interface zoom (界面缩放, 2026-12-18; user on a 32-inch 4K screen:
+  menus, sidebar and Settings too small; VS Code / Obsidian zoom level)**:
+  `settings.uiZoom` (percent, 80–200, default 100; steps in
+  `shared/ui-zoom.js`), Settings › 外观, desktop only (`capabilities.uiZoom`).
+  The page zoom of every app window (`main/ui-zoom.js`, sync IPC
+  `window:uiZoom`): the preload sets it before the first paint, each window's
+  `useSharedPrefs` on every change. View › Zoom In / Out / Actual Size (were
+  Electron roles: one window, unknown to Settings) step that setting
+  (`window:uiZoomStep`). The document font size stays its own. An install
+  without the setting keeps the zoom its window had (Chromium stores one per
+  page URL). `event.returnValue` is assigned ONCE: the assignment sends the
+  reply. Not scaled by the zoom: macOS's traffic lights (moved to the bar's
+  middle; their gap divides by `--hm-ui-zoom`) and points sent to main, which
+  are CSS px (`image:copyAt` multiplies; `tabStripScreenRect` reads the zoom
+  itself) — a new one must convert. Export windows have their own URL, so
+  their own zoom. Settings narrower than 480 CSS px show the sections as
+  icons. Locked by `test:ui-zoom-ui`.
 - **Window position memory** (`main/window-state.js`, pure
   `window-state-core.js`; Windows 10 report 2026-11-22 — the main window was
   never remembered, on any OS: every start was 1280×820 centred): the main

@@ -102,8 +102,10 @@ export function registerImageActionIpc(ipcMain, { isTrustedSender, getMainWindow
 
   ipcMain.handle('image:copyAt', (event, x, y) => {
     if (!trusted(event)) return false
-    const px = Math.round(Number(x))
-    const py = Math.round(Number(y))
+    // CSS px of the page → window px: they differ by 界面缩放 (ui-zoom.js).
+    const zoom = event.sender.getZoomFactor() || 1
+    const px = Math.round(Number(x) * zoom)
+    const py = Math.round(Number(y) * zoom)
     if (!Number.isFinite(px) || !Number.isFinite(py)) return false
     event.sender.copyImageAt(px, py)
     return true
