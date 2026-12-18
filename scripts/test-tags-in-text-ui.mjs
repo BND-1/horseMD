@@ -2,6 +2,10 @@
 // HTML: an empty heading across the page, an empty entry in the outline, and
 // `<b>` was not there at all. Its source is shown now. Closed tags, players
 // and a tag that is an HTML block by itself are drawn as before.
+// #207: a closed block element in a sentence (`（如<h3>实体关系图谱</h3>）`)
+// was drawn: a heading in the middle of a list item's sentence. Its source
+// shows (Typora), void block tags (`<hr>`) too; HTML that is a block by itself
+// (also a cell holding only a list) is still drawn.
 // #204: a line through text (or under it) goes through its inline code too.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -18,6 +22,7 @@ const doc = `# 标题里的 <h2> 标签
 | --- | --- |
 | <h1> | 标题 |
 | <b> | 加粗 |
+| <ul><li>甲</li><li>乙</li></ul> | 列表 |
 
 <div align="center">
 
@@ -26,6 +31,12 @@ const doc = `# 标题里的 <h2> 标签
 </div>
 
 句中 <div>闭合</div> 的，<hr> 不用闭合
+
+1. 输出显式的结构化标注标题（如<h3>实体关系图谱</h3>）、或以元标注形式出现
+
+<center>独立一段</center>
+
+再打字
 
 ~~\`旧码\` 后 **粗 \`码二\`**~~ 与 \`~~没划~~\`
 
@@ -49,7 +60,13 @@ try {
   assert.ok(!inline.text.includes('<a id') && !inline.text.includes('<a href') && !inline.text.includes('<font'), `kept as they were: ${inline.text}`)
   assert.match(block('说明').text, /<h1>\s+标题[\s\S]*<b>\s+加粗/)
   assert.ok(!list.some((b) => b.text.includes('<div align')), 'a <div> line above Markdown is still not written out')
-  assert.ok(block('句中').drawn === 2 && !block('句中').text.includes('<'), `closed and void tags are drawn ${JSON.stringify(block('句中'))}`)
+  assert.deepEqual(block('句中'), { text: '句中 <div>闭合</div> 的，<hr> 不用闭合', height: line, drawn: 0 }, 'closed and void block tags in a sentence show their source')
+  const item = block('结构化标注')
+  assert.ok(item.text.includes('（如<h3>实体关系图谱</h3>）、或以') && item.drawn === 0 && item.height <= line + 4, `#207 ${JSON.stringify(item)}`)
+  const kept = await s.app.evaluate(`(() => { const ed = ${editor}; return { center: [...ed.querySelectorAll('.hm-html-block center')].map((n) => n.textContent), cellList: [...ed.querySelectorAll('td .hm-html-block ul li, th .hm-html-block ul li')].map((n) => n.textContent) } })()`)
+  assert.deepEqual(kept, { center: ['独立一段'], cellList: ['甲', '乙'] }, 'HTML that is a block by itself is drawn')
+  const tagColor = await s.app.evaluate(`(() => { const ed = ${editor}; const tag = [...ed.querySelectorAll('.hm-html-source-tag')].find((n) => n.textContent === '<h3>'); const p = tag.closest('p'); return { tag: getComputedStyle(tag).color, text: getComputedStyle(p).color, count: ed.querySelectorAll('.hm-html-source-tag').length } })()`)
+  assert.ok(tagColor.tag !== tagColor.text && tagColor.count >= 6, `source tags are lighter than the text ${JSON.stringify(tagColor)}`)
   const outline = await s.app.evaluate(`(() => { const heads = [...(${editor}).querySelectorAll('h1, h2, h3')]; return heads.map((h) => h.textContent.trim()) })()`)
   assert.deepEqual(outline, ['标题里的 <h2> 标签'], 'no empty headings')
 
@@ -65,6 +82,11 @@ try {
   assert.deepEqual(block('打字处'), { text: '打字处用 <h1> 标签和 <b> 标签', height: line, drawn: 0 })
   await s.clickText('没有闭合')
   await s.type('好')
+  await s.clickText('再打字')
+  await s.type('（如<h3>图谱</h3>）')
+  await sleep(700)
+  list = await blocks()
+  assert.deepEqual(block('再打字'), { text: '再打字（如<h3>图谱</h3>）', height: line, drawn: 0 }, 'a typed block element in a sentence shows its source')
   await s.clickText('尾段')
   await s.type(' ~~`新码`~~')
   await sleep(900)
@@ -72,7 +94,7 @@ try {
   assert.deepEqual(await s.toasts(), [])
   await s.app.evaluate(`document.querySelector('.hm-save-fab')?.click()`)
   // (A typed `<b>` waits for its closing tag as text, editor-html-input.js.)
-  const expected = doc.replace('打字处', '打字处用 <h1> 标签和 \\<b> 标签').replace('没有闭合', '没有闭合好').replace('尾段', '尾段 ~~`新码`~~')
+  const expected = doc.replace('打字处', '打字处用 <h1> 标签和 \\<b> 标签').replace('没有闭合', '没有闭合好').replace('再打字', '再打字（如<h3>图谱</h3>）').replace('尾段', '尾段 ~~`新码`~~')
   let saved = ''
   for (let i = 0; i < 60 && saved !== expected; i += 1) { await sleep(60); saved = await readFile(s.file, 'utf8') }
   assert.equal(saved, expected)
@@ -85,7 +107,8 @@ try {
   await chooseContextExportFormat(s.app.evaluate, 'PDF')
   for (let i = 0; i < 150 && !(await s.app.evaluate('window.__horsemdLastPdfPreview?.result?.ok === true')); i += 1) await sleep(200)
   const html = await s.app.evaluate('window.__horsemdLastPdfPreview.source.html')
-  assert.match(html, /标题标签 (<span[^>]*>)?&lt;h1&gt;(<\/span>)? 没有闭合/)
+  assert.match(html, /标题标签 (<span[^>]*>)*&lt;h1&gt;(<\/span>)* 没有闭合/)
+  assert.match(html, /（如(<span[^>]*>)*&lt;h3&gt;(<\/span>)*实体关系图谱(<span[^>]*>)*&lt;\/h3&gt;/)
   assert.ok(!/<h1[^>]*>\s*<\/h1>|<h3/.test(html), 'no empty heading in an export')
-  console.log('PASS tags in text: unclosed <h1>/<b> in a sentence, heading or cell show their source (typed too), closed / void / block ones drawn as before; strikethrough and underline go through inline code; saved bytes; export')
+  console.log('PASS tags in text: unclosed <h1>/<b> in a sentence, heading or cell show their source (typed too), closed and void block tags in a sentence too (#207), HTML blocks drawn; strikethrough and underline go through inline code; saved bytes; export')
 } finally { await s.close() }

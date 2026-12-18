@@ -2131,9 +2131,15 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   shows its source (Typora): drawn, it was an empty heading across the page
   and in the outline, and `<b>` was invisible. `isTagWrittenAsText`: a lone
   block tag beside other content or in a heading / table cell; a lone inline
-  tag without attributes and no closing tag later in the block. As before: a
-  block tag that is an HTML block by itself (`<div align="center">` above
-  Markdown), void tags, players, inline tags with attributes. Inline code is
+  tag without attributes and no closing tag later in the block. A CLOSED or
+  void block element beside other content or in a heading shows its source
+  too (#207: `（如<h3>实体关系图谱</h3>）` in a list item was a heading that
+  broke the sentence; `<hr>` mid-line a rule): Typora pairs only inline tags
+  inside a line (its `INLINE_TYPE` list) and shows block tags there as
+  source. Source tags are drawn lighter (`.hm-html-source-tag`,
+  `--page-muted`). As before: HTML that is a block by itself
+  (`<div align="center">` above Markdown, a table cell holding only
+  `<ul><li>…</li></ul>`), players, inline tags with attributes. Inline code is
   an inline-block (Crepe), which a line-through / underline around it does not
   go through (#204): app.css draws it on the code. Locked by
   `test:tags-in-text-ui`.

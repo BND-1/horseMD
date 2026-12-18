@@ -162,16 +162,22 @@ const MEDIA_TARGET = 'video, audio, iframe'
 // (`标题标签 <h1> 没有闭合`, #202): nothing closes it, so there is nothing to
 // render. Drawn as HTML it was an empty heading across the page (and an empty
 // entry in the outline), and `<b>` simply vanished; its source is shown
-// instead (Typora), as a closing tag on its own always was. Kept as before:
-// a block tag that is an HTML block by itself (`<div align="center">` above
-// Markdown, GitHub READMEs), tags that need no closing, players, and an
-// inline tag with attributes or with its closing tag later in the line.
+// instead (Typora), as a closing tag on its own always was.
+// A block element in a sentence or a heading shows its source too, closed or
+// void (`（如<h3>实体关系图谱</h3>）`, #207): drawn, it broke the sentence in
+// two around a heading. Typora pairs only inline tags inside a line (its
+// INLINE_TYPE list) and shows every block tag there as source. Kept as
+// before: HTML that is a block by itself (`<div align="center">` above
+// Markdown, GitHub READMEs, a cell holding only `<ul><li>…</li></ul>`),
+// players, and an inline tag with attributes or with its closing tag later
+// in the line.
 const LONE_OPENING_TAG_RE = /^\s*<([a-zA-Z][\w-]*)(\s[^>]*)?\/?>\s*$/
 const PLAYER_TAGS = new Set(['video', 'audio', 'iframe'])
 function isTagWrittenAsText(value, isBlock, view, getPos) {
   const match = LONE_OPENING_TAG_RE.exec(value)
-  const tag = match?.[1].toLowerCase()
-  if (!tag || VOID_TAGS.has(tag) || PLAYER_TAGS.has(tag)) return false
+  const tag = (match?.[1] || (isBlock ? BLOCK_RE.exec(value)?.[1] : '') || '').toLowerCase()
+  if (!tag || PLAYER_TAGS.has(tag)) return false
+  if (!isBlock && (!match || VOID_TAGS.has(tag))) return false
   let $pos = null
   try {
     const pos = typeof getPos === 'function' ? getPos() : null
@@ -179,8 +185,10 @@ function isTagWrittenAsText(value, isBlock, view, getPos) {
   } catch { /* view not ready: rendered as before */ }
   if (!$pos?.parent.isTextblock) return false
   if (isBlock) {
+    const inSentence = $pos.parent.childCount > 1 || $pos.parent.type.name !== 'paragraph'
+    if (!match || VOID_TAGS.has(tag)) return inSentence
     const inCell = $pos.depth > 1 && /^table_(cell|header)$/.test($pos.node(-1).type.name)
-    return $pos.parent.childCount > 1 || $pos.parent.type.name !== 'paragraph' || inCell
+    return inSentence || inCell
   }
   if (match[2]?.trim()) return false
   let closed = false
@@ -189,6 +197,23 @@ function isTagWrittenAsText(value, isBlock, view, getPos) {
     if (offset > $pos.parentOffset && child.type.name === 'html' && closing.test(child.attrs.value)) closed = true
   })
   return !closed
+}
+
+// HTML shown as its source: the tags (and comments) in a lighter colour, the
+// text between them as it is (Typora). The span's text stays the value, byte
+// for byte.
+const SOURCE_TAG_RE = /<!--[\s\S]*?-->|<\/?[a-zA-Z][^<>]*>/g
+function appendHtmlSource(span, value) {
+  let cursor = 0
+  for (const m of value.matchAll(SOURCE_TAG_RE)) {
+    if (m.index > cursor) span.appendChild(document.createTextNode(value.slice(cursor, m.index)))
+    const tag = document.createElement('span')
+    tag.className = 'hm-html-source-tag'
+    tag.textContent = m[0]
+    span.appendChild(tag)
+    cursor = m.index + m[0].length
+  }
+  if (cursor < value.length) span.appendChild(document.createTextNode(value.slice(cursor)))
 }
 
 // ProseMirror node view for Milkdown's `html` node. Renders recognized HTML as
@@ -210,7 +235,7 @@ export function renderHtmlNodeView(node, view, getPos) {
     // ProseMirror re-reads this DOM (IME, a selection typed over): without
     // it the node came back as an empty html node, which has no Markdown.
     span.setAttribute('data-value', value)
-    span.textContent = value
+    appendHtmlSource(span, value)
     return { dom: span, ignoreMutation: () => true }
   }
   const dom = document.createElement(isBlock ? 'div' : 'span')

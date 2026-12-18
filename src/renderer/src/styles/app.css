@@ -8046,6 +8046,11 @@ body.dark .milkdown .ProseMirror .hm-review-card-text {
 .hm-html-inline {
   display: inline;
 }
+/* HTML shown as its source (a tag written in a sentence, #202 / #207): the
+   tags lighter than the text between them, as Typora greys them. */
+.milkdown .ProseMirror .hm-html-source-tag {
+  color: var(--page-muted);
+}
 
 /* Task lists */
 .milkdown .ProseMirror .task-list-item {
