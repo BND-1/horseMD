@@ -153,6 +153,23 @@ function rawMarkdownCoversStructuredHtml(text, html) {
   return true
 }
 
+// A `---` block is YAML front matter only at the very start of a document.
+// Read alone, pasted text that starts with one always gives a front matter
+// node; anywhere else (a second one, the middle of the document, inside a
+// list) that node has no Markdown, so every save after the paste paused.
+// There the text is read as it reads in the file: a divider and the lines
+// under it (Typora). The bytes pasted into the source are the same.
+export function frontmatterInContext(state, parse, text) {
+  const doc = parse(text)
+  if (doc?.content?.firstChild?.type.name !== 'frontmatter') return doc
+  const first = state.doc.firstChild
+  const atStart = state.selection.from <= 1 && first?.type.name !== 'frontmatter'
+  if (atStart) return doc
+  const read = parse(`x\n\n${text}`)
+  if (!read?.content?.firstChild || read.content.firstChild.type.name !== 'paragraph') return doc
+  return read.type.create(read.attrs, read.content.cut(read.content.firstChild.nodeSize))
+}
+
 // Attach a capture-phase paste listener on the editor DOM. Returns a cleanup fn.
 export function attachMdPasteHandler(view, parse, prepareRawMarkdownPaste, markUserEdit, { getDocPath, getImageFolder, isDestroyed } = {}) {
   const onPaste = (event) => {
@@ -301,7 +318,7 @@ export function attachMdPasteHandler(view, parse, prepareRawMarkdownPaste, markU
         handled = insert(view, pasted.fragment, { open: true })
       }
     } else if (shouldHandleRawMarkdown) {
-      const doc = parse(normalizeDisplayMath(text))
+      const doc = frontmatterInContext(view.state, parse, normalizeDisplayMath(text))
       // In a table cell, a pasted table fills the cells and other blocks join
       // the cell (#152); inserting them would split the table.
       if (doc && doc.content && doc.content.size > 0 && pasteIntoTableCell(view, new Slice(doc.content, 0, 0))) {

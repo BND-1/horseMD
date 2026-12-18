@@ -126,6 +126,7 @@ function buildCard(value, { editing = false, labels = defaultLabels, onToggle } 
     const input = document.createElement('textarea')
     input.className = 'hm-frontmatter-input'
     input.value = value || ''
+    fitRows(input)
     input.spellcheck = false
     input.setAttribute('aria-label', labels.input)
     card.appendChild(input)
@@ -137,12 +138,18 @@ function buildCard(value, { editing = false, labels = defaultLabels, onToggle } 
   return card
 }
 
+// A div, not a <pre>: the code style of `pre` (ours, Crepe's, a custom
+// theme's) drew a second box inside the card.
 const rawBlock = (value) => {
-  const pre = document.createElement('pre')
-  pre.className = 'hm-frontmatter-raw'
-  pre.textContent = value || ''
-  return pre
+  const raw = document.createElement('div')
+  raw.className = 'hm-frontmatter-raw'
+  raw.textContent = value || ''
+  return raw
 }
+
+// The edit box is as high as its text (`field-sizing: content`). Web views
+// without it (iOS, older Android) count the lines.
+const fitRows = (input) => { input.rows = input.value.split('\n').length }
 
 // Update the atom attribute rather than attempting to make an atom node's DOM
 // editable. This preserves the Markdown serializer contract while allowing the
@@ -187,6 +194,7 @@ export function renderFrontmatterNodeView(node, view, getPos, {
     input.readOnly = !canEdit()
     input.addEventListener('input', () => {
       if (!canEdit()) return
+      fitRows(input)
       // markdownUpdated runs synchronously with the ProseMirror transaction,
       // before this DOM input event reaches the editor-root capture listener.
       // Mark intent first so the normal editor change pipeline commits the

@@ -509,6 +509,14 @@ const standalone = [
     script: 'scripts/test-crlf-html-paste-ui.mjs'
   },
   {
+    name: 'YAML front matter pasted at the top / middle / a list, LF + CRLF: saved, no warning, reopened the same',
+    script: 'scripts/test-frontmatter-paste-ui.mjs'
+  },
+  {
+    name: 'YAML card follows the document font size (table = text, source / edit box = code)',
+    script: 'scripts/test-frontmatter-font-size-ui.mjs'
+  },
+  {
     name: 'Tags written in a sentence show their source (#202); strikethrough goes through inline code (#204)',
     script: 'scripts/test-tags-in-text-ui.mjs'
   },

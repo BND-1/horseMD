@@ -3321,14 +3321,17 @@ body.hm-has-custom-theme .milkdown .ProseMirror { padding: 0; }
 .milkdown .ProseMirror .hm-html-svg-block.hm-html-svg-fluid img {
   width: 100%;
 }
-/* YAML front matter card (--- block at the top of a doc). */
+/* YAML front matter card (--- block at the top of a doc). Sizes are em of the
+   document's font size (user feedback 2026-12-18: the YAML was too small and
+   its source stayed 12.5px at any size): the table reads like the text, the
+   source and the edit box like a code block (0.92em). */
 .hm-frontmatter-wrap { margin: 0 0 1.25em; }
 .hm-frontmatter {
   border: 1px solid var(--border-soft);
   border-radius: 6px;
   background: var(--bg-elevated);
   overflow: hidden;
-  font-size: 0.9em;
+  font-size: 1em;
 }
 .hm-frontmatter-head {
   display: flex;
@@ -3336,7 +3339,7 @@ body.hm-has-custom-theme .milkdown .ProseMirror { padding: 0; }
   justify-content: space-between;
   min-height: 30px;
   padding: 0 10px 0 13px;
-  font-size: 11px;
+  font-size: 0.75em;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -3353,7 +3356,6 @@ body.hm-has-custom-theme .milkdown .ProseMirror { padding: 0; }
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: none;
@@ -3371,6 +3373,7 @@ body.hm-has-custom-theme .milkdown .ProseMirror { padding: 0; }
   gap: 0;
   margin: 0;
   padding: 8px 14px;
+  line-height: 1.6;
 }
 .hm-frontmatter-grid dt {
   grid-column: 1;
@@ -3401,7 +3404,11 @@ body.hm-has-custom-theme .milkdown .ProseMirror { padding: 0; }
   margin: 0;
   padding: 10px 14px;
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-feature-settings: normal;
+  font-variant-ligatures: none;
+  font-variant-east-asian: normal;
+  font-size: 0.92em;
+  line-height: 1.6;
   color: var(--text);
   white-space: pre-wrap;
   word-break: break-word;
@@ -3410,7 +3417,9 @@ body.hm-has-custom-theme .milkdown .ProseMirror { padding: 0; }
   display: block;
   box-sizing: border-box;
   width: 100%;
-  min-height: 88px;
+  /* As high as the text: a fixed height scrolled the first line away. */
+  field-sizing: content;
+  min-height: 7em;
   margin: 0;
   padding: 10px 13px;
   border: 0;
@@ -3420,7 +3429,7 @@ body.hm-has-custom-theme .milkdown .ProseMirror { padding: 0; }
   background: transparent;
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 0.92em;
   line-height: 1.55;
 }
 .hm-frontmatter-input:focus {

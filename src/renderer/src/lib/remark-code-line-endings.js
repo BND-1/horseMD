@@ -17,7 +17,11 @@
 // Raw HTML is literal text as well: a comment or a `<div>` of several lines
 // held `\r\n` from a CRLF file but `\n` when it came from the clipboard, so
 // pasting one into a CRLF file paused the save (#203).
-const BLOCK_LITERAL = new Set(['code', 'math', 'html'])
+//
+// YAML front matter too (Windows report 2026-12-18): front matter pasted at
+// the top of a CRLF file held `\n` in the editor and `\r\n` read back, so
+// every save after it paused (rich-edit-not-mapped).
+const BLOCK_LITERAL = new Set(['code', 'math', 'html', 'yaml'])
 
 function walk(node, crlf) {
   if (crlf && BLOCK_LITERAL.has(node?.type) && typeof node.value === 'string' && node.value.includes('\r')) {

@@ -1340,7 +1340,18 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   re-parsed `x\r\n`). The transform normalizes those values to `\n`; owners
   spell line breaks with the file's EOL on write. `html` values too (#203,
   Windows: a comment of several lines pasted into a CRLF file paused every
-  save). Locked by `test:crlf-code-block-enter-ui`, `test:crlf-html-paste-ui`.
+  save), and `yaml` (Windows 2026-12-18: front matter pasted at the top of a
+  CRLF file, every save paused, rich-edit-not-mapped). Pasted text that
+  starts with a `---` block is front matter only where a document can have
+  it (`frontmatterInContext` in `editor-md-paste.js`: the caret at the very
+  start, no front matter yet); anywhere else it is read as the file reads it
+  there (a divider and the lines under it, Typora) — a front matter card in
+  the middle has no Markdown. Locked by `test:crlf-code-block-enter-ui`,
+  `test:crlf-html-paste-ui`, `test:frontmatter-paste-ui`. The YAML card's sizes are
+  `em` of the document font (table = paragraph, source / edit box = code
+  block; they were 0.9em and a fixed 12.5px), its source is a `div` (a `pre`
+  drew a second box), the edit box is as high as its text (`field-sizing`,
+  `rows` where missing): `test:frontmatter-font-size-ui`.
 - **Theme surfaces** (user report 2026-11-23): Crepe paints a code block's
   wrapper (language row, toolbar, padding) and its floating panels with
   `--crepe-color-surface(-low)`, which were one fixed warm white / brown —

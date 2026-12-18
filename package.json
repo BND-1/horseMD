@@ -54,6 +54,8 @@
     "test:spaced-image-path-ui": "node scripts/test-spaced-image-path-ui.mjs",
     "test:tags-in-text-ui": "node scripts/test-tags-in-text-ui.mjs",
     "test:crlf-html-paste-ui": "node scripts/test-crlf-html-paste-ui.mjs",
+    "test:frontmatter-paste-ui": "node scripts/test-frontmatter-paste-ui.mjs",
+    "test:frontmatter-font-size-ui": "node scripts/test-frontmatter-font-size-ui.mjs",
     "test:crlf-code-block-enter-ui": "node scripts/test-crlf-code-block-enter-ui.mjs",
     "test:yuque-export-edit-ui": "node scripts/test-yuque-export-edit-ui.mjs",
     "test:codeblock-fold-ui": "node scripts/test-codeblock-fold-ui.mjs",
