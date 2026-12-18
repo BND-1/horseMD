@@ -31,6 +31,7 @@ import { stepUiZoom } from '../../../shared/ui-zoom.js'
 import { setLatexDelimitersEnabled } from '../lib/latex-delimiters.js'
 import { setCodeBlockWrap } from '../lib/code-wrap.js'
 import { setHeadingLevelHint } from '../components/editor-heading-level.js'
+import { setDiagramEngine } from '../components/editor-mermaid.js'
 import { setImageSavePrefs } from '../lib/image-folder.js'
 import { setTreeShowsImageFolders } from '../lib/tree-image-folders.js'
 
@@ -89,6 +90,9 @@ export function useSharedPrefs({ session, isSecondary }) {
   useEffect(() => {
     setHeadingLevelHint(settings.headingLevelHint !== false)
   }, [settings.headingLevelHint])
+  useEffect(() => {
+    setDiagramEngine(settings.diagramEngine)
+  }, [settings.diagramEngine])
   useEffect(() => {
     applySoftBreakDisplay(settings.preserveSoftBreaks)
   }, [settings.preserveSoftBreaks])

@@ -1,4 +1,5 @@
 import Toggle from '../ui/Toggle.jsx'
+import { DIAGRAM_ENGINES, normalizeDiagramEngine } from '../../lib/pele-look.js'
 import { DEFAULT_OUTLINE_LEVEL, OUTLINE_DEFAULT_LEVELS } from '../../settings.js'
 
 export default function EditorSettings({
@@ -152,6 +153,24 @@ export default function EditorSettings({
             onChange={(headingLevelHint) => onUpdateSettings({ headingLevelHint })}
             label={t('settings.headingLevelHint')}
           />
+        </div>
+        <div className="settings-row" data-settings-row="diagram-engine">
+          <div className="settings-row-text">
+            <div className="settings-row-label">{t('settings.diagramEngine')}</div>
+            <div className="settings-row-desc">{t('settings.diagramEngineDesc')}</div>
+          </div>
+          <div className="settings-segmented" data-setting="diagram-engine">
+            {DIAGRAM_ENGINES.map((engine) => (
+              <button
+                key={engine}
+                type="button"
+                className={`settings-segmented-option${normalizeDiagramEngine(settings.diagramEngine) === engine ? ' active' : ''}`}
+                onClick={() => onUpdateSettings({ diagramEngine: engine })}
+              >
+                {t(`settings.diagramEngine.${engine}`)}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
     </>

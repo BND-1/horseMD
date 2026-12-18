@@ -35,6 +35,9 @@ export function parseColor(value) {
     if (m[4] && m[4].endsWith('%')) a /= 100
     return { r: +m[1], g: +m[2], b: +m[3], a: Math.max(0, Math.min(1, a)) }
   }
+  // Computed `color-mix()` values.
+  m = /^color\(srgb\s+([\d.e+-]+)\s+([\d.e+-]+)\s+([\d.e+-]+)(?:\s*\/\s*([\d.]+))?\s*\)$/.exec(s)
+  if (m) return { r: +m[1] * 255, g: +m[2] * 255, b: +m[3] * 255, a: m[4] == null ? 1 : Math.max(0, Math.min(1, +m[4])) }
   if (s === 'white') return { r: 255, g: 255, b: 255, a: 1 }
   if (s === 'black') return { r: 0, g: 0, b: 0, a: 1 }
   return null

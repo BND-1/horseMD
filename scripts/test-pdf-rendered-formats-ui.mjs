@@ -164,7 +164,7 @@ try {
     return {
       diagrams: diagrams.length,
       svgs: svgs.length,
-      styledSvgs: svgs.filter((svg) => svg.querySelector('style') && svg.querySelector('[class]')).length,
+      styledSvgs: svgs.filter((svg) => (svg.querySelector('style') || svg.style.getPropertyValue('--pele-fg')) && svg.querySelector('[class]')).length,
       dimensionedSvgs: svgs.filter((svg) =>
         Number(svg.getAttribute('width')) > 0 &&
         Number(svg.getAttribute('height')) > 0 &&

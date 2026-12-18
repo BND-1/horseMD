@@ -3,7 +3,12 @@
 // block's preview, shown by default with the source hidden; the code block's own
 // toolbar gets a Hide/Edit toggle (next to Copy). No custom widget decoration.
 //
-// Mermaid is loaded lazily (dynamic import) only when a diagram is present.
+// Two renderers (#208): Pele (lib/pele-render.js, Obsidian's; the default)
+// draws in under a millisecond and lays out for the width there is; Mermaid
+// draws what Pele cannot — a diagram with its own theme, HTML labels, anything
+// Pele rejects (lib/pele-look.js `needsMermaid`, `peleFailed` below) — and
+// everything when Settings › 编辑器 › 图表渲染 says so. Both are loaded lazily
+// (dynamic import) only when a diagram is present.
 // Colours follow the document's theme (lib/mermaid-palette.js: Mermaid's
 // `base` theme with variables from the colours on screen; a Typora theme's
 // `--mermaid-theme` is kept), every label / connector is then made readable
@@ -12,6 +17,8 @@
 // cached by look::code, so switching back and forth is instant.
 import { mermaidLook, parseColor, sourceChoosesTheme } from '../lib/mermaid-palette.js'
 import { fixMermaidContrast } from './editor-mermaid-contrast.js'
+import { needsMermaid, normalizeDiagramEngine, PELE_VARIABLES, peleVariables } from '../lib/pele-look.js'
+import { loadPele, peleReady, renderPele } from '../lib/pele-render.js'
 
 const cache = new Map()
 // Renders in flight, keyed by theme::code → array of waiting onDone callbacks.
@@ -37,6 +44,26 @@ let mermaidMod = null
 let mermaidInitKey = null // the config mermaid was last initialize()d with
 let idSeq = 0 // monotonic render id (guaranteed unique, unlike Math.random)
 
+// Sources Pele rejected → its error. Depends on the source only, not the look.
+const peleFailed = new Map()
+const MAX_CACHED = 600
+const remember = (map, key, value) => {
+  map.delete(key)
+  map.set(key, value)
+  if (map.size > MAX_CACHED) map.delete(map.keys().next().value)
+}
+
+let engineSetting = normalizeDiagramEngine()
+export function setDiagramEngine(value) {
+  const next = normalizeDiagramEngine(value)
+  if (next === engineSetting) return
+  engineSetting = next
+  refreshAllMermaidPreviews({ force: true })
+}
+const engineFor = (code) => (
+  engineSetting === 'mermaid' || needsMermaid(code) || peleFailed.has(code) ? 'mermaid' : 'pele'
+)
+
 async function getMermaid() {
   if (mermaidMod) return mermaidMod
   const m = await import('mermaid')
@@ -45,6 +72,8 @@ async function getMermaid() {
 }
 
 const keyFor = (look, code) => look + '::' + code
+// Pele's drawing depends on the width too; Mermaid's does not.
+const lookKey = (look, engine) => (engine === 'pele' ? look.peleKey : look.key)
 
 // ---- The look: colours on screen → Mermaid config ----
 // Exports print on white paper with Mermaid's default theme (as before).
@@ -53,6 +82,59 @@ const EXPORT_LOOK = {
   init: { theme: 'default' },
   page: { background: '#ffffff', text: '#333333', dark: false },
   line: '#333333'
+}
+const EXPORT_WIDTH = 720 // a page's text width
+
+// A diagram for paper / the white lightbox: the theme's accent on white.
+function exportLook() {
+  return withPele(EXPORT_LOOK, {
+    background: EXPORT_LOOK.page.background,
+    text: EXPORT_LOOK.page.text,
+    accent: resolveColorVar('--accent')
+  }, { width: EXPORT_WIDTH })
+}
+
+function withPele(look, colors, { width = 0, own = {}, fontFamily = '' } = {}) {
+  const variables = { ...peleVariables(colors), ...own }
+  return {
+    ...look,
+    colorKey: look.key + JSON.stringify(variables), // without the width
+    pele: { variables, width, fontFamily },
+    peleKey: `pele:${look.key === 'export' ? 'export:' : ''}${width}:${fontFamily}:${JSON.stringify(variables)}`
+  }
+}
+
+// ---- The width there is for a diagram ----
+// Reported by a ResizeObserver, so reading it never forces a layout. In steps
+// of 20 px: dragging a divider does not redraw on every pixel.
+let contentWidth = 0
+let widthTimer = null
+const watchedContents = new WeakSet()
+const widthStep = (px) => Math.max(200, Math.floor(px / 20) * 20)
+const widthObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entries) => {
+  let changed = false
+  for (const { target, contentRect } of entries) {
+    if (!target.isConnected) {
+      widthObserver.unobserve(target) // a closed tab
+      watchedContents.delete(target)
+      continue
+    }
+    if (!(contentRect.width > 0)) continue // a tab in the background
+    const width = widthStep(contentRect.width)
+    if (width !== contentWidth) changed = true
+    contentWidth = width
+  }
+  if (!changed) return
+  clearTimeout(widthTimer)
+  widthTimer = setTimeout(() => refreshAllMermaidPreviews({ visibleOnly: true }), 120)
+})
+function watchWidth(content) {
+  if (!widthObserver || !content?.offsetParent || watchedContents.has(content)) return
+  watchedContents.add(content)
+  const style = getComputedStyle(content)
+  const width = content.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  if (width > 0) contentWidth = widthStep(width)
+  widthObserver.observe(content)
 }
 
 function opaqueBackgroundBehind(el) {
@@ -77,27 +159,38 @@ function resolveColorVar(name) {
 // The editor content's page background (built-in themes: the editor surface;
 // a Typora theme: #write / body), its text colour and the accent. A custom
 // theme may name a Mermaid theme / font (Typora's variables).
+const visibleContent = () => [...document.querySelectorAll('.milkdown .ProseMirror')].find((el) => el.offsetParent)
 function readLook() {
-  const content = [...document.querySelectorAll('.milkdown .ProseMirror')].find((el) => el.offsetParent) ||
-    document.querySelector('.milkdown .ProseMirror')
+  const content = visibleContent() || document.querySelector('.milkdown .ProseMirror')
   if (!content) return null
   return lookFor(content)
 }
 
 function lookFor(content) {
+  const contentStyle = getComputedStyle(content)
+  const own = {}
+  for (const name of PELE_VARIABLES) {
+    const value = contentStyle.getPropertyValue(name).trim()
+    if (value) own[name] = value
+  }
   const custom = document.body.classList.contains('hm-has-custom-theme')
   const themeVar = (name) => (
     getComputedStyle(document.documentElement).getPropertyValue(name) ||
     getComputedStyle(document.body).getPropertyValue(name)
   ).trim()
-  return mermaidLook({
+  const colors = {
     background: opaqueBackgroundBehind(content),
-    text: getComputedStyle(content).color,
-    accent: resolveColorVar('--accent'),
-    typoraTheme: custom ? themeVar('--mermaid-theme') : '',
-    fontFamily: custom ? themeVar('--mermaid-font-family') : ''
-  })
+    text: contentStyle.color,
+    accent: resolveColorVar('--accent')
+  }
+  const fontFamily = custom ? themeVar('--mermaid-font-family') : ''
+  const typoraTheme = custom ? themeVar('--mermaid-theme') : ''
+  const look = mermaidLook({ ...colors, typoraTheme, fontFamily })
+  return withPele(look, colors, { width: contentWidth, own, fontFamily })
 }
+
+// A theme that names Mermaid's theme (Typora) wants Mermaid's drawing.
+const engineInLook = (look, code) => (look.key.startsWith('typora:') ? 'mermaid' : engineFor(code))
 
 // Read once per burst of renders (a document opening asks for every diagram
 // at once); the appearance observer drops it at once.
@@ -109,6 +202,7 @@ let lookAt = 0
 let lastShownLook = null
 function currentLook() {
   const now = performance.now()
+  if (lookCache && lookCache.pele.width !== contentWidth) lookCache = null
   if (!lookCache || now - lookAt > 250) {
     const look = readLook()
     if (!look) return lookFor(document.body)
@@ -127,11 +221,11 @@ const lookId = (key) => {
 
 let staleTimer = null
 function noteLook(look) {
-  if (lastShownLook !== null && lastShownLook !== look.key) {
+  if (lastShownLook !== null && lastShownLook !== look.colorKey) {
     clearTimeout(staleTimer)
     staleTimer = setTimeout(refreshAllMermaidPreviews, 60)
   }
-  lastShownLook = look.key
+  lastShownLook = look.colorKey
 }
 
 // Theme switches (body classes), custom theme / snippet CSS (<head>) and a
@@ -146,8 +240,8 @@ function watchAppearance() {
     appearanceTimer = setTimeout(() => {
       lookCache = null
       const look = currentLook()
-      if (lastShownLook === null || look.key === lastShownLook) return
-      lastShownLook = look.key
+      if (lastShownLook === null || look.colorKey === lastShownLook) return
+      lastShownLook = look.colorKey
       refreshAllMermaidPreviews()
     }, 60)
   })
@@ -156,12 +250,16 @@ function watchAppearance() {
 }
 
 // Draws again every diagram shown for another look (or not drawn yet).
-export function refreshAllMermaidPreviews() {
+// `visibleOnly`: the width changed — tabs in the background are measured when
+// they are shown. `force`: the renderer changed.
+export function refreshAllMermaidPreviews({ visibleOnly = false, force = false } = {}) {
   lookCache = null
-  const id = lookId(currentLook().key)
+  const look = currentLook()
+  const current = new Set([lookId(look.key), lookId(look.peleKey)])
   document.querySelectorAll('.milkdown-code-block').forEach((block) => {
+    if (visibleOnly && !block.offsetParent) return
     const svg = block.querySelector('.preview > svg[data-hm-mermaid-look]')
-    if (svg && svg.getAttribute('data-hm-mermaid-look') === id) return
+    if (!force && svg && current.has(svg.getAttribute('data-hm-mermaid-look'))) return
     const source = latestPreviewSource.get(block) ?? blockSource(block)
     if (source) refreshMermaidPreviewFromCodeBlock(block, source, 0)
   })
@@ -170,7 +268,7 @@ export function refreshAllMermaidPreviews() {
 // The contrast pass needs the SVG in the document (computed styles,
 // geometry): an invisible host off screen (opacity, not visibility — the
 // pass skips hidden elements).
-function finishSvg(svgText, look) {
+function finishSvg(svgText, look, { engine = 'mermaid', id = '' } = {}) {
   const host = document.createElement('div')
   host.setAttribute('aria-hidden', 'true')
   host.style.cssText = 'position:fixed;left:-100000px;top:0;width:1600px;opacity:0;pointer-events:none;contain:layout style'
@@ -179,6 +277,14 @@ function finishSvg(svgText, look) {
   try {
     const svg = host.querySelector('svg')
     if (!svg) return svgText
+    if (engine === 'pele') {
+      // The same id as Mermaid's SVGs: what the lightbox, the preview's CSS
+      // and the tests go by. The colours travel with the SVG, so a copy in an
+      // exported file or an image keeps them.
+      svg.id = id
+      for (const [name, value] of Object.entries(look.pele.variables)) svg.style.setProperty(name, value)
+    }
+    svg.setAttribute('data-hm-diagram-engine', engine)
     fixMermaidContrast(svg, { page: look.page.background, text: look.page.text, line: look.line })
     // Milkdown's preview panel sanitizes with DOMPurify, whose list lacks
     // `dominant-baseline` (the only attribute of Mermaid 11's output it
@@ -190,7 +296,7 @@ function finishSvg(svgText, look) {
       if (value) el.style.setProperty('dominant-baseline', value)
     })
     svg.setAttribute('data-hm-mermaid-bg', look.page.background)
-    svg.setAttribute('data-hm-mermaid-look', lookId(look.key))
+    svg.setAttribute('data-hm-mermaid-look', lookId(lookKey(look, engine)))
     return host.innerHTML
   } catch (error) {
     globalThis.__hmLastMermaidFixError = String(error?.stack || error)
@@ -219,12 +325,46 @@ const removeRenderTarget = (id) => {
   document.getElementById('d' + id)?.remove()
 }
 
+// Pele's drawing, cached. null: Pele rejected it (kept in peleFailed).
+function drawWithPele(look, code) {
+  const key = keyFor(look.peleKey, code)
+  const hit = cache.get(key)
+  if (hit) return hit
+  try {
+    const svg = renderPele(code, look.pele)
+    const result = { svg: finishSvg(svg, look, { engine: 'pele', id: 'hm-mermaid-' + ++idSeq }) }
+    remember(cache, key, result)
+    return result
+  } catch (error) {
+    remember(peleFailed, code, { code: error?.code || '', message: error?.message || String(error) })
+    return null
+  }
+}
+
 // Render `code` to an SVG (async, cached), then call every onDone waiting on it.
 // Mermaid is initialize()d at most once per theme (re-initializing on every
 // render is a known way to break subsequent diagrams). The first render after
 // the lazy import can race with Mermaid's init, so retry the same queued job once
 // before caching an error. Importantly, the retry keeps *all* existing waiters.
 async function ensureRender(look, code, onDone, { live = false } = {}) {
+  if (engineInLook(look, code) === 'pele') {
+    if (cache.has(keyFor(look.peleKey, code))) {
+      onDone?.()
+      return
+    }
+    try {
+      await loadPele(code)
+      if (live) watchWidth(visibleContent())
+      drawWithPele(live ? currentLook() : look, code)
+    } catch (error) {
+      remember(peleFailed, code, { code: 'load', message: String(error?.message || error) })
+    }
+    // Drawn, or Mermaid's turn: the waiter asks again and finds either.
+    if (engineInLook(look, code) === 'pele') {
+      onDone?.()
+      return
+    }
+  }
   const k = keyFor(look.key, code)
   if (cache.has(k)) {
     onDone?.()
@@ -268,13 +408,43 @@ async function ensureRender(look, code, onDone, { live = false } = {}) {
       await new Promise((resolve) => setTimeout(resolve, 300))
       result = await renderOnce()
     }
+    if (result.error) result = await lastResort(drawLook, code, result)
     // Stored for the look it was drawn for; the waiters ask again with the
     // current look and find it.
-    cache.set(keyFor(drawLook.key, code), result)
+    remember(cache, keyFor(drawLook.key, code), result)
     const cbs = pending.get(k) || []
     pending.delete(k)
     cbs.forEach((cb) => cb?.())
   })
+}
+
+// Mermaid failed too. Pele knows newer diagram types than our Mermaid, so a
+// diagram that never went there gets its try; otherwise the clearer message:
+// Pele's, unless it did not even know the diagram type.
+async function lastResort(look, code, result) {
+  if (!peleFailed.has(code)) {
+    try {
+      await loadPele(code)
+      const drawn = drawWithPele(look, code)
+      if (drawn) return drawn
+    } catch {
+      return result
+    }
+  }
+  const failure = peleFailed.get(code)
+  return failure && !['unsupported-diagram', 'load'].includes(failure.code) ? { error: failure.message } : result
+}
+
+// A diagram shown at another size (lightbox, PDF): its own size goes, the rest
+// stays — Mermaid's root style is only a size, Pele's also holds its colours
+// and font (without them every shape is black).
+export function clearDiagramSize(svg) {
+  if (svg.getAttribute('data-hm-diagram-engine') !== 'pele') {
+    svg.removeAttribute('style')
+    return
+  }
+  svg.style.removeProperty('max-width')
+  svg.style.removeProperty('height')
 }
 
 // PDF export must not depend on whether the live preview happened to be
@@ -283,26 +453,30 @@ async function ensureRender(look, code, onDone, { live = false } = {}) {
 export async function renderMermaidForExport(code) {
   const trimmed = canonicalMermaidSource(code)
   if (!trimmed) return null
-  const key = keyFor(EXPORT_LOOK.key, trimmed)
-  if (!cache.has(key)) {
-    await new Promise((resolve) => ensureRender(EXPORT_LOOK, trimmed, resolve))
-  }
-  const result = cache.get(key)
-  return result?.svg || null
+  const look = exportLook()
+  const cached = () => cache.get(keyFor(lookKey(look, engineInLook(look, trimmed)), trimmed))
+  if (!cached()) await new Promise((resolve) => ensureRender(look, trimmed, resolve))
+  return cached()?.svg || null
 }
 
 // The HTML string to show as the block's preview for a given mermaid source.
 // Kicks off (or reuses) a render; `onUpdate` fires when an async render lands.
-function previewHtml(code, t, onUpdate) {
+// `now`: draw at once when that is possible (typing, a theme or width change:
+// no「rendering…」in between). Not while a document opens: drawing measures,
+// and the page being built would be laid out each time.
+// `keep`: a picture is shown already; undefined instead of the hint, so it
+// stays until the new one (or an error) is there.
+function previewHtml(code, t, onUpdate, { now = false, keep = false } = {}) {
   const trimmed = canonicalMermaidSource(code)
   if (!trimmed) return ''
   const look = currentLook()
   noteLook(look)
-  const c = cache.get(keyFor(look.key, trimmed))
+  if (now && engineInLook(look, trimmed) === 'pele' && peleReady(trimmed)) drawWithPele(look, trimmed)
+  const c = cache.get(keyFor(lookKey(look, engineInLook(look, trimmed)), trimmed))
   if (c && c.svg) return c.svg
   if (c && c.error) return `<div class="hm-mermaid-error">${t('mermaid.error')} ${escapeHtml(c.error)}</div>`
   ensureRender(look, trimmed, onUpdate, { live: true })
-  return `<div class="hm-mermaid-hint">${t('mermaid.rendering')}</div>`
+  return keep ? undefined : `<div class="hm-mermaid-hint">${t('mermaid.rendering')}</div>`
 }
 
 const escapeHtml = (s) =>
@@ -332,8 +506,10 @@ export function createMermaidPreviewRenderer(getT) {
       const next = previewHtml(source, t, refresh)
       if (isCurrentPreview(setPreview, source)) setPreview(next)
     }
-    const html = previewHtml(source, t, refresh)
-    return html // a string return sets the preview immediately (sync path)
+    // Typing in a code block, as opposed to a document being opened.
+    const typedIn = document.activeElement?.closest?.('.cm-editor')?.closest('.milkdown-code-block')
+    // A string sets the preview immediately; undefined leaves it as it is.
+    return previewHtml(source, t, refresh, { now: Boolean(typedIn), keep: Boolean(typedIn?.querySelector('.preview > svg')) })
   }
 }
 
@@ -452,7 +628,8 @@ export function refreshMermaidPreviewFromCodeBlock(block, source, delay = 120) {
     if (!panel) return
     const update = () => {
       if (!block.isConnected || latestPreviewSource.get(block) !== normalized) return
-      panel.innerHTML = previewHtml(normalized, translate, update)
+      const html = previewHtml(normalized, translate, update, { now: true, keep: Boolean(panel.querySelector(':scope > svg')) })
+      if (html !== undefined) panel.innerHTML = html
     }
     update()
   }, delay)
@@ -468,7 +645,7 @@ import { rememberTranslator, translate } from '../lib/live-translator.js'
 const DIRECTIONS = '(?:TB|TD|BT|RL|LR)'
 const DIAGRAM_HEADER_SOURCE =
   '(?:(?:flowchart|graph)\\s+' + DIRECTIONS + '\\b' +
-  '|(?:sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline|quadrantChart|requirementDiagram|C4Context|sankey-beta|block-beta|architecture-beta|packet-beta)(?=\\s|$))'
+  '|(?:sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline|quadrantChart|requirementDiagram|C4(?:Context|Container|Component|Dynamic|Deployment)|xychart(?:-beta)?|eventmodeling|(?:sankey|block|architecture|packet|agentflow|cynefin|ishikawa|radar|railroad(?:-(?:ebnf|abnf|peg))?|swimlane|treemap|treeView|usecase|venn|wardley)-beta)(?=\\s|$))'
 const DIAGRAM_START = new RegExp(
   '^' + DIAGRAM_HEADER_SOURCE,
   'i'

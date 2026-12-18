@@ -1,6 +1,6 @@
 import { loadKatex } from '../lib/katex-lazy.js'
 import { highlightCodeLines } from '../lib/export-code-highlight.js'
-import { renderMermaidForExport } from './editor-mermaid.js'
+import { clearDiagramSize, renderMermaidForExport } from './editor-mermaid.js'
 import { svgCodeImage } from './editor-html.js'
 import { isSvgCodeLanguage } from './editor-svg-codeblock.js'
 import { materializeCopiedSoftBreaks } from './editor-copy.js'
@@ -128,7 +128,7 @@ const sanitizeGeneratedSvg = (svg) => {
     svg.setAttribute('width', String(viewBox[2]))
     svg.setAttribute('height', String(viewBox[3]))
   }
-  svg.removeAttribute('style')
+  clearDiagramSize(svg)
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet')
   return svg
 }

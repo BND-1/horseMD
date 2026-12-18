@@ -588,6 +588,32 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   label element's computed metrics = a copy of the SVG in <body>, no label
   overflowing its box more than there; default settings, font 24 / line
   height 2.4 / spacing 2, a Typora-style theme; `REPORT=<file>`).
+- **Pele draws the Mermaid diagrams** (#208, 2026-12-18; Obsidian's renderer,
+  npm `pele`, MIT, no dependencies, pinned exactly): `settings.diagramEngine`
+  `'pele'` (default) | `'mermaid'`, Settings › 编辑器 › 图表渲染. Pure choices in
+  `lib/pele-look.js`, the call in `lib/pele-render.js` (lazy chunk, 1 MB), all
+  in front of the Mermaid path in `editor-mermaid.js`, which stays. Measured
+  on 568 diagrams (Mermaid's docs): both draw 431, only Pele 6, only
+  Mermaid 11.15 none; median 0.4 ms vs 5.5 ms (≈ 10×). Mermaid draws what
+  Pele would leave out WITHOUT an error (`needsMermaid`: own theme /
+  themeVariables / themeCSS / handDrawn, HTML labels with style, `<font>`,
+  `<img>`, lists), what Pele rejects (`peleFailed`, per source), and
+  everything when a custom theme names `--mermaid-theme`; a diagram both
+  reject shows Pele's message (line + what was expected). Mermaid 13's
+  names without `-beta` are retried with it. Pele is synchronous, no DOM:
+  typing / theme / width redraw in the same task (`now`), but NOT while a
+  document opens (the contrast pass measures; `test:open-work-ui`); a picture
+  stays until the next one is there (`keep`). Same id (`hm-mermaid-N`) and
+  `data-hm-mermaid-*` as Mermaid's, plus `data-hm-diagram-engine`; colours
+  are `--pele-*` set inline on the root (exports and images carry them), so
+  never clear a diagram's `style` — `clearDiagramSize` (lightbox, PDF) takes
+  only the size. A theme's / snippet's own `--pele-*` win. The width (20 px
+  steps, one ResizeObserver) is part of the Pele look only; a long
+  left-to-right chart stands upright below 480 px (Pele's own 640 would turn
+  charts in an ordinary window). `$$…$$` labels: KaTeX MathML without its
+  `<annotation>` (the sanitizer drops the tag, not the TeX in it). A click on
+  a link in a diagram opens only the link. Locked by `test:pele-look`,
+  `test:pele-diagrams-ui`, `test:mermaid-theme-contrast-ui`.
 - **Code-block eager mount** (`editor-codeblock-eager.js`, #25 root-fix): Milkdown's
   `CodeMirrorBlock` node view lazy-mounts its CodeMirror editor via an
   IntersectionObserver(200px) + 5s teardown — a plain placeholder while off-screen,

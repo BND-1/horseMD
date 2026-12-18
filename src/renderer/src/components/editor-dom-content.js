@@ -23,7 +23,7 @@ import { hasStructuredWebHtml } from './editor-web-paste.js'
 import { foldedSelectionRange } from './editor-heading-fold.js'
 import { blockRange, deleteBlockRange } from './editor-block-range.js'
 import { mountLinkCard } from './editor-link-card.js'
-import { readMermaidCodeSource, renderMermaidForExport } from './editor-mermaid.js'
+import { clearDiagramSize, readMermaidCodeSource, renderMermaidForExport } from './editor-mermaid.js'
 
 const decodeLinkText = (value) => {
   try { return decodeURI(value) } catch { return value }
@@ -347,7 +347,7 @@ export function mountEditorContentBindings({
     const { width, height } = size
     clone.removeAttribute('width')
     clone.removeAttribute('height')
-    clone.style.cssText = ''
+    clearDiagramSize(clone)
     if (width > 0) clone.setAttribute('width', String(width))
     if (height > 0) clone.setAttribute('height', String(height))
     return { type: 'svg', html: clone.outerHTML, width, height }
@@ -360,7 +360,7 @@ export function mountEditorContentBindings({
       height: viewBox?.height || svg.height?.baseVal?.value || rendered.height
     })
   }
-  // The lightbox is a white box: a Mermaid diagram opens in Mermaid's own
+  // The lightbox is a white box: a Mermaid diagram opens in the
   // colours drawn for white (the export rendering), not the copy drawn for
   // the page — a diagram drawn for a dark theme had light text on the white
   // box (user report 2026-12-01). The source is the code_block node
@@ -369,6 +369,7 @@ export function mountEditorContentBindings({
   const onMermaidClick = (event) => {
     const svg = event.target.closest?.('.milkdown-code-block .preview svg')
     if (!svg || !view.dom.contains(svg)) return
+    if (event.defaultPrevented) return // a link in the diagram (onLinkClick)
     const diagram = svg.closest('svg[id^="hm-mermaid-"]')
     const source = diagram ? readMermaidCodeSource(diagram, view) : ''
     const seq = ++mermaidZoomSeq

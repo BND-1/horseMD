@@ -3,6 +3,7 @@
 // the image-host upload command. Kept small and self-contained so the Settings
 // modal and App can share one source of truth.
 
+import { DEFAULT_DIAGRAM_ENGINE, normalizeDiagramEngine } from './lib/pele-look.js'
 import { IMAGE_SAVE_MODES } from './lib/image-folder.js'
 import { HTML_CUSTOM_CSS_MAX, HTML_THEME_CHOICES, HTML_TOC_POSITIONS } from '../../shared/html-options.js'
 import { DEFAULT_UI_ZOOM, normalizeUiZoom } from '../../shared/ui-zoom.js'
@@ -308,6 +309,9 @@ export const DEFAULT_SETTINGS = {
   // 「H1」…「H6」 beside the heading the caret is in (#140, Bear). View only
   // (editor-heading-level.js).
   headingLevelHint: true,
+  // What draws ```mermaid blocks (#208): 'pele' (Mermaid where Pele cannot) or
+  // 'mermaid' for everything (lib/pele-look.js, editor-mermaid.js).
+  diagramEngine: DEFAULT_DIAGRAM_ENGINE,
   // 界面缩放, percent (desktop): menus, sidebar, Settings and documents in
   // every window (main/ui-zoom.js). The document font size is apart.
   uiZoom: DEFAULT_UI_ZOOM
@@ -424,6 +428,7 @@ export function loadSettings() {
       tableAutoWrap: raw.tableAutoWrap === true,
       codeBlockWrap: raw.codeBlockWrap !== false,
       headingLevelHint: raw.headingLevelHint !== false,
+      diagramEngine: normalizeDiagramEngine(raw.diagramEngine),
       uiZoom: normalizeUiZoom(raw.uiZoom, normalizeUiZoom(globalThis.window?.api?.uiZoomAtStart)),
       lastPdfDensityPreset: ['comfort', 'standard', 'compact'].includes(raw.lastPdfDensityPreset)
         ? raw.lastPdfDensityPreset

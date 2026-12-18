@@ -409,6 +409,14 @@ const standalone = [
     script: 'scripts/test-mermaid-font-size-ui.mjs'
   },
   {
+    name: 'Pele look (pure): which diagrams it draws, names without -beta, readable page colours',
+    script: 'scripts/test-pele-look.mjs'
+  },
+  {
+    name: 'Pele diagrams (#208): default renderer with Mermaid as fallback, formulas, links, width, typing, --pele-*, setting, lightbox, HTML export',
+    script: 'scripts/test-pele-diagrams-ui.mjs'
+  },
+  {
     name: 'Window position / size memory rules (missing monitor, oversized, minimized, full screen)',
     script: 'scripts/test-window-state.mjs'
   },
