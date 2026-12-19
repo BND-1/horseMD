@@ -11,6 +11,7 @@ import { stagePdfImages } from './pdf-images.js'
 import { printableResourcesScript } from '../shared/export/pdf-resources-script.js'
 import { createLatestTaskRunner } from './latest-task-runner.js'
 import { getSaveDirFor, recordSaveDir } from './export-prefs.js'
+import { printPage } from './print-page.js'
 
 const RESOURCE_WAIT_MS = 12000
 const FONT_WAIT_MS = 1500
@@ -39,6 +40,8 @@ export async function loadPage(window, file) {
   }
 }
 
+const removeDir = (dir) => fs.rm(dir, { recursive: true, force: true }).catch(() => {})
+
 function validateSource(source) {
   const html = typeof source === 'string' ? source : source?.html
   if (typeof html !== 'string' || !html.trim()) throw new Error('PDF source is empty')
@@ -49,17 +52,25 @@ export function createPdfExportService({ getMainWindow, getParentWindow = () => 
   const previews = new Map()
   const trackedSenders = new WeakSet()
 
+  // A print preview keeps its document (a temp folder) until it is printed.
+  const forget = (senderId) => {
+    const preview = previews.get(senderId)
+    if (!preview) return
+    previews.delete(senderId)
+    if (preview.page) removeDir(preview.page.dir)
+  }
+
   const trackSender = (sender) => {
     if (trackedSenders.has(sender)) return
     trackedSenders.add(sender)
     const senderId = sender.id
     sender.once('destroyed', () => {
-      previews.delete(senderId)
+      forget(senderId)
       previewTasks.cancel(senderId)
     })
   }
 
-  const render = async ({ source, options }, signal) => {
+  const render = async ({ source, options, print }, signal) => {
     validateSource(source)
     const page = resolvePdfPage(options)
     const tempDir = join(app.getPath('temp'), `horsemd-pdf-preview-${randomUUID()}`)
@@ -67,6 +78,7 @@ export function createPdfExportService({ getMainWindow, getParentWindow = () => 
     await fs.mkdir(tempDir, { recursive: true })
     let window = null
     let printing = false
+    let kept = false
     // webContents.executeJavaScript never settles once its window is destroyed
     // or its renderer has died (loadFile does reject). The next preview waits
     // for this one to end, so one option changed in that moment left every
@@ -94,7 +106,8 @@ export function createPdfExportService({ getMainWindow, getParentWindow = () => 
         // The page would wait for the same silent server once more.
         stalledSrc: 'data:,'
       })
-      await fs.writeFile(tempHtml, buildPdfDocument(prepared.source, page), 'utf8')
+      const printDate = print ? new Date().toLocaleString(app.getLocale(), { dateStyle: 'short', timeStyle: 'short' }) : undefined
+      await fs.writeFile(tempHtml, buildPdfDocument(prepared.source, page, { printDate }), 'utf8')
       if (signal.aborted) throw new Error('PDF preview canceled')
       window = new BrowserWindow({
         show: false,
@@ -112,15 +125,16 @@ export function createPdfExportService({ getMainWindow, getParentWindow = () => 
       const resources = await unlessStopped(window.webContents.executeJavaScript(
         printableResourcesScript({ resourceWaitMs: RESOURCE_WAIT_MS, fontWaitMs: FONT_WAIT_MS }), true
       ))
-      const headerFooter = buildPdfHeaderFooter(page)
+      // For printing they are in the document (buildPrintPageCss).
+      const headerFooter = print ? {} : buildPdfHeaderFooter(page)
       printing = true
       let pdf
       try {
         pdf = await unlessStopped(window.webContents.printToPDF({
           printBackground: true,
           pageSize: page.printPageSize,
-          scale: page.scale / 100,
-          pageRanges: page.pageRanges,
+          scale: print ? 1 : page.scale / 100,
+          pageRanges: print ? '' : page.pageRanges,
           preferCSSPageSize: true,
           generateTaggedPDF: page.generateOutline,
           generateDocumentOutline: page.generateOutline,
@@ -129,8 +143,10 @@ export function createPdfExportService({ getMainWindow, getParentWindow = () => 
       } finally {
         printing = false
       }
+      kept = Boolean(print) && !signal.aborted
       return {
         pdf,
+        page: kept ? { dir: tempDir, file: tempHtml, width: page.width, height: page.height } : null,
         warnings: {
           resourceTimeout: resources?.imageStatus === 'timeout' && Number(resources?.pendingImages || 0) > 0,
           pendingImages: Number(resources?.pendingImages || 0),
@@ -144,22 +160,27 @@ export function createPdfExportService({ getMainWindow, getParentWindow = () => 
     } finally {
       signal.removeEventListener('abort', abort)
       if (window && !window.isDestroyed()) window.destroy()
-      fs.rm(tempDir, { recursive: true, force: true }).catch(() => {})
+      if (!kept) removeDir(tempDir)
     }
   }
 
   const previewTasks = createLatestTaskRunner(render)
 
-  const createPreview = async (event, { source, options, defaultName, sourcePath } = {}) => {
+  const createPreview = async (event, { source, options, defaultName, sourcePath, purpose } = {}) => {
     trackSender(event.sender)
     const senderId = event.sender.id
-    const result = await previewTasks.run(senderId, { source, options })
-    if (result.stale) return { ok: false, stale: true }
-    const { pdf, warnings } = result.value
+    const result = await previewTasks.run(senderId, { source, options, print: purpose === 'print' })
+    if (result.stale) {
+      if (result.value?.page) removeDir(result.value.page.dir)
+      return { ok: false, stale: true }
+    }
+    const { pdf, page, warnings } = result.value
     const token = randomUUID()
+    forget(senderId)
     previews.set(senderId, {
       token,
       pdf,
+      page,
       defaultName: String(defaultName || 'Untitled.pdf'),
       sourcePath: typeof sourcePath === 'string' ? sourcePath : ''
     })
@@ -184,12 +205,23 @@ export function createPdfExportService({ getMainWindow, getParentWindow = () => 
     return { path: result.filePath }
   }
 
+  // The preview's own document in the system's print dialog.
+  const printPreview = async (event, { token } = {}) => {
+    const preview = previews.get(event.sender.id)
+    if (!preview?.page || preview.token !== token) return { ok: false, error: 'Print preview expired' }
+    return printPage(preview.page, {
+      parent: getParentWindow(event),
+      loadPage,
+      resourcesScript: printableResourcesScript({ resourceWaitMs: RESOURCE_WAIT_MS, fontWaitMs: FONT_WAIT_MS })
+    })
+  }
+
   const disposePreview = (event, token) => {
     const preview = previews.get(event.sender.id)
     if (!preview || (token && preview.token !== token)) return false
-    previews.delete(event.sender.id)
+    forget(event.sender.id)
     return true
   }
 
-  return { createPreview, savePreview, disposePreview }
+  return { createPreview, savePreview, printPreview, disposePreview }
 }

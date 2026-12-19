@@ -47,10 +47,12 @@ const api = {
   openAttachments: () => ipcRenderer.invoke('dialog:openAttachments'),
   openFolder: () => ipcRenderer.invoke('dialog:openFolder'),
   saveAs: (defaultName) => ipcRenderer.invoke('dialog:saveAs', defaultName),
-  previewPDF: (source, defaultName, options, sourcePath) =>
-    ipcRenderer.invoke('pdf:preview', { source, defaultName, options, sourcePath }),
+  previewPDF: (source, defaultName, options, sourcePath, purpose) =>
+    ipcRenderer.invoke('pdf:preview', { source, defaultName, options, sourcePath, purpose }),
   savePDFPreview: (token, defaultName) =>
     ipcRenderer.invoke('pdf:savePreview', { token, defaultName }),
+  // 打印 (#209): the print preview (previewPDF with purpose 'print') of `token`.
+  printPDFPreview: (token) => ipcRenderer.invoke('pdf:printPreview', { token }),
   disposePDFPreview: (token) => ipcRenderer.invoke('pdf:disposePreview', token),
   previewHTML: (source, defaultName, options, sourcePath, purpose) =>
     ipcRenderer.invoke('html:preview', { source, defaultName, options, sourcePath, purpose }),
@@ -317,6 +319,7 @@ const api = {
     pdfExport: true,
     htmlExport: true,
     imageExport: true,
+    print: true,
     pandocExport: true,
     imageHostExec: true,
     nativeMenus: true,

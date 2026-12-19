@@ -155,10 +155,11 @@ assert.ok(commandsWithDefaults.length >= 15)
 // (上传所有本地图片, #196) the 59th; tab.reopenClosed (重新打开关闭的标签页,
 // #197) the 60th, in the palette; view.review (显示批注, the 批注 sidebar,
 // #65) the 61st, in the palette; file.exportImage (导出为图片…, #134) the
-// 62nd, in the palette, no default shortcut.
-assert.equal(COMMAND_DEFINITIONS.length, 62)
+// 62nd, in the palette, no default shortcut; file.print (打印…, #209) the
+// 63rd, in the palette, Mod+Alt+P (Mod+P is quick open).
+assert.equal(COMMAND_DEFINITIONS.length, 63)
 assert.equal(COMMAND_DEFINITIONS.filter((command) => command.configurable === false).length, 4)
-assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 47)
+assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 48)
 const imageCommand = COMMAND_DEFINITIONS.find((command) => command.id === 'file.exportImage')
 assert.ok(imageCommand)
 assert.deepEqual(imageCommand.defaultKeybindings, [])

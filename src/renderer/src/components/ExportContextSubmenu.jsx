@@ -18,6 +18,7 @@ export default function ExportContextSubmenu({
   onExportPdf,
   onExportHtml,
   onExportImage,
+  onPrint,
   onExportPandoc,
   onClose
 }) {
@@ -72,6 +73,9 @@ export default function ExportContextSubmenu({
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
   }, [open])
+
+  // 打印 (#209) stands right under 导出: the same documents, the same preview.
+  const printEnabled = window.api.capabilities?.print === true && typeof window.api.printPDFPreview === 'function' && !!onPrint
 
   if (!pdfEnabled && !htmlEnabled && !imageEnabled && !pandocEnabled) return null
 
@@ -130,6 +134,7 @@ export default function ExportContextSubmenu({
   )
 
   return (
+    <>
     <div
       className={`context-submenu-parent${open ? ' is-open' : ''}`}
       onMouseEnter={show}
@@ -163,5 +168,7 @@ export default function ExportContextSubmenu({
       </button>
       {submenu}
     </div>
+    {printEnabled && <button type="button" role="menuitem" data-print className={itemClassName || undefined} onClick={run(onPrint)}>{t('cmd.print')}</button>}
+    </>
   )
 }

@@ -70,11 +70,34 @@ export function buildPdfToc(headings, options = {}) {
   return `<nav class="pdf-toc${page.tocPageBreak ? ' break-after' : ''}"><h1>${escapeHtml(page.tocTitle)}</h1>${render(root.children)}</nav>`
 }
 
-export function buildPdfDocument(source, options = {}) {
+// Printing (#209): the page is printed by the system, which knows nothing of
+// printToPDF's header / footer templates and scale. So they are part of the
+// document: page margin boxes (Chromium 131+) and zoom. The print preview is
+// made from this same document, so what it shows is what is printed.
+const cssString = (value) => `"${String(value || '').replace(/[\\"<\n\r\f]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `)}"`
+
+export function buildPrintPageCss(options = {}, { date = '' } = {}) {
+  const page = normalizePdfOptions(options)
+  const header = [page.includeTitle ? page.documentTitle : '', page.headerText].filter(Boolean).join(' · ')
+  const font = `font: 6pt -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #777;`
+  const box = (name, content, align) => `@${name} { ${font} text-align: ${align}; white-space: nowrap; content: ${content}; }`
+  const boxes = []
+  if (page.headerEnabled) {
+    if (header) boxes.push(box('top-left', cssString(header), 'left'))
+    if (page.includeDate && date) boxes.push(box('top-right', cssString(date), 'right'))
+  }
+  if (page.footerEnabled) {
+    if (page.footerText) boxes.push(box('bottom-left', cssString(page.footerText), 'left'))
+    if (page.includePageNumbers) boxes.push(box('bottom-right', 'counter(page) " / " counter(pages)', 'right'))
+  }
+  return `${boxes.length ? `@page { ${boxes.join(' ')} }\n` : ''}${page.scale === 100 ? '' : `html { zoom: ${page.scale / 100}; }`}`
+}
+
+export function buildPdfDocument(source, options = {}, { printDate } = {}) {
   const payload = typeof source === 'string' ? { html: source, headings: [], title: '' } : source || {}
   const page = normalizePdfOptions(options)
   const title = page.documentTitle || payload.title || 'HorseMD'
-  const css = buildPdfCss(page)
+  const css = `${buildPdfCss(page)}${printDate === undefined ? '' : `\n${buildPrintPageCss(page, { date: printDate })}`}`
   const toc = buildPdfToc(payload.headings, page)
   const csp = "default-src 'none'; img-src data: file: https: http:; style-src 'unsafe-inline'; font-src data: file:;"
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><title>${escapeHtml(title)}</title><style>${css}</style></head><body>${toc}<main class="doc">${page.includeFrontmatter ? payload.html || '' : withoutFrontmatter(payload.html)}</main></body></html>`

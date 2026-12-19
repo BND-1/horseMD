@@ -529,6 +529,10 @@ const standalone = [
     script: 'scripts/test-block-drag-ui.mjs'
   },
   {
+    name: 'Print (#209): the preview is the printed page; page numbers, header / footer, paper, scale, cancel, no printer',
+    script: 'scripts/test-print-ui.mjs'
+  },
+  {
     name: 'YAML front matter pasted at the top / middle / a list, LF + CRLF: saved, no warning, reopened the same',
     script: 'scripts/test-frontmatter-paste-ui.mjs'
   },

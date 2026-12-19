@@ -36,6 +36,7 @@ export const LEGACY_COMMAND_ALIASES = {
   exportPdf: 'file.exportPdf',
   exportHtml: 'file.exportHtml',
   exportImage: 'file.exportImage',
+  print: 'file.print',
   exportPandocDocx: 'file.exportPandocDocx',
   exportPandocEpub: 'file.exportPandocEpub',
   exportPandocLatex: 'file.exportPandocLatex',
@@ -217,6 +218,19 @@ export const COMMAND_DEFINITIONS = [
     electronAccelerator: true,
     capability: 'imageExport',
     requiresApi: 'exportImage',
+    palette: true
+  },
+  {
+    // 打印 (#209). Mod+P is quick open here.
+    id: 'file.print',
+    handler: 'print',
+    titleKey: 'cmd.print',
+    category: COMMAND_CATEGORIES.FILE,
+    context: COMMAND_CONTEXTS.DOCUMENT,
+    defaultKeybindings: ['Mod+Alt+P'],
+    electronAccelerator: true,
+    capability: 'print',
+    requiresApi: 'printPDFPreview',
     palette: true
   },
   ...[

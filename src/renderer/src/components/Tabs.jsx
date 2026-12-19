@@ -28,6 +28,7 @@ export default function Tabs({
   onExportPdf,
   onExportHtml,
   onExportImage,
+  onPrint,
   onExportPandoc,
   onShowHistory,
   onReorder,
@@ -357,6 +358,7 @@ export default function Tabs({
                       onExportPdf={onExportPdf ? () => onExportPdf(tab.path) : undefined}
                       onExportHtml={onExportHtml ? () => onExportHtml(tab.path) : undefined}
                       onExportImage={onExportImage ? () => onExportImage(tab.path) : undefined}
+                      onPrint={onPrint ? () => onPrint(tab.path) : undefined}
                       onExportPandoc={onExportPandoc ? (format) => onExportPandoc(tab.path, format) : undefined}
                     />
                   )}

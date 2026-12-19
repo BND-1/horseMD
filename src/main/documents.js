@@ -54,6 +54,10 @@ export function registerDocumentIpc(ipcMain, { getMainWindow, getUserDataPath, g
   ipcMain.handle('pdf:savePreview', (event, payload) => trusted(event)
     ? pdfExport.savePreview(event, payload)
     : { ok: false, error: 'Untrusted renderer.' })
+  // 打印 (#209): the print preview of the given token, system print dialog.
+  ipcMain.handle('pdf:printPreview', (event, payload) => trusted(event)
+    ? pdfExport.printPreview(event, payload)
+    : { ok: false, error: 'Untrusted renderer.' })
   ipcMain.handle('pdf:disposePreview', (event, token) => trusted(event)
     ? pdfExport.disposePreview(event, token)
     : false)

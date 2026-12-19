@@ -1484,6 +1484,8 @@ function buildMenu() {
             { label: 'Plain Text (.txt)…', accelerator: menuAccelerator('file.exportPandocTxt'), click: menuCmd('exportPandocTxt') }
           ]
         },
+        { type: 'separator' },
+        { label: 'Print…', accelerator: menuAccelerator('file.print'), click: menuCmd('print') },
         ...(isMac ? [] : [{ type: 'separator' }, settingsItem]),
         { type: 'separator' },
         { label: 'Close Tab', accelerator: menuAccelerator('tab.close'), click: menuCmd('closeTab') },

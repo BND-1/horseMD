@@ -111,6 +111,7 @@ export function useFileOps({
   requestPdfExport,
   requestHtmlExport,
   requestImageExport,
+  requestPrint,
   requestPandocExport,
   setSidebarOpen,
   initialFolderRoots,
@@ -876,15 +877,16 @@ export function useFileOps({
     if (!tab) return
     const source = await getPdfSourceForTab(tab.id) || await waitForPdfSourceForTab(tab.id)
     if (!source?.html) {
-      window.alert(tRef.current(kind === 'html' ? 'error.exportHtmlUnavailable' : kind === 'image' ? 'error.exportImageUnavailable' : 'error.exportPdfUnavailable'))
+      window.alert(tRef.current(kind === 'html' ? 'error.exportHtmlUnavailable' : kind === 'image' ? 'error.exportImageUnavailable' : kind === 'print' ? 'error.exportPrintUnavailable' : 'error.exportPdfUnavailable'))
       return
     }
     const base = (tab.title || 'Untitled').replace(/\.(md|markdown|mdx|txt)$/i, '')
     const payload = { ...source, title: base }
     if (kind === 'html') requestHtmlExport(payload, base + '.html', tab.path || null)
     else if (kind === 'image') requestImageExport?.(payload, base + '.png', tab.path || null)
+    else if (kind === 'print') requestPrint?.(payload, base + '.pdf', tab.path || null)
     else requestPdfExport(payload, base + '.pdf', tab.path || null)
-  }, [resolveExportTab, getPdfSourceForTab, waitForPdfSourceForTab, tRef, requestHtmlExport, requestImageExport, requestPdfExport])
+  }, [resolveExportTab, getPdfSourceForTab, waitForPdfSourceForTab, tRef, requestHtmlExport, requestImageExport, requestPdfExport, requestPrint])
 
   const exportPathToPdf = useCallback(
     (path) => exportPathAsRendered(path, 'pdf'),
@@ -899,6 +901,12 @@ export function useFileOps({
   // 导出图片 (#134): the HTML Studio in image mode.
   const exportPathToImage = useCallback(
     (path) => exportPathAsRendered(path, 'image'),
+    [exportPathAsRendered]
+  )
+
+  // 打印 (#209): the PDF Studio in print mode.
+  const printPath = useCallback(
+    (path) => exportPathAsRendered(path, 'print'),
     [exportPathAsRendered]
   )
 
@@ -1000,6 +1008,7 @@ export function useFileOps({
     exportPathToPdf,
     exportPathToHtml,
     exportPathToImage,
+    printPath,
     exportPathWithPandoc,
     ...workspace,
     reloadTabFromDisk

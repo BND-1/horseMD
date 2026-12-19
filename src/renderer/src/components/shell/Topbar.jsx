@@ -31,6 +31,7 @@ export default function Topbar({
   onExportPdf,
   onExportHtml,
   onExportImage,
+  onPrint,
   onExportPandoc,
   onShowHistory,
   onReorder,
@@ -80,6 +81,7 @@ export default function Topbar({
         onExportPdf={onExportPdf}
         onExportHtml={onExportHtml}
         onExportImage={onExportImage}
+        onPrint={onPrint}
         onExportPandoc={onExportPandoc}
         onShowHistory={onShowHistory}
         onReorder={onReorder}

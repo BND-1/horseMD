@@ -8,6 +8,7 @@ export const MENU_COMMAND_IDS = new Set([
   'file.exportPdf',
   'file.exportHtml',
   'file.exportImage',
+  'file.print',
   'file.exportPandocDocx',
   'file.exportPandocEpub',
   'file.exportPandocLatex',
@@ -36,6 +37,7 @@ export const MENU_COMMAND_ALIASES = {
   exportPdf: 'file.exportPdf',
   exportHtml: 'file.exportHtml',
   exportImage: 'file.exportImage',
+  print: 'file.print',
   exportPandocDocx: 'file.exportPandocDocx',
   exportPandocEpub: 'file.exportPandocEpub',
   exportPandocLatex: 'file.exportPandocLatex',
@@ -61,6 +63,7 @@ export const DEFAULT_MENU_ACCELERATORS = {
   'file.save': 'CmdOrCtrl+S',
   'file.saveAs': 'CmdOrCtrl+Shift+S',
   'file.exportPdf': 'CmdOrCtrl+Shift+E',
+  'file.print': 'CmdOrCtrl+Alt+P',
   'tab.close': 'CmdOrCtrl+W',
   // #197: Reopen Closed Tab took CmdOrCtrl+Shift+T from Toggle Theme, which
   // has no default accelerator since.

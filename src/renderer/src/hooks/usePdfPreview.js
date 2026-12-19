@@ -33,7 +33,8 @@ export function usePdfPreview({ request, options, delay = 160 }) {
           request.source,
           request.defaultName,
           options,
-          request.sourcePath
+          request.sourcePath,
+          request.purpose
         )
         if (requestId !== requestIdRef.current) {
           if (result?.token) window.api.disposePDFPreview(result.token).catch(() => {})

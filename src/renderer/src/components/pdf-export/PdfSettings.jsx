@@ -1,13 +1,14 @@
 import { PDF_DENSITY_PRESETS, PDF_MARGIN_PRESETS, PDF_PAGE_SIZES, PDF_PAGINATION } from '../../../../shared/pdf-options.js'
 import ExportSwitch from '../export/ExportSwitch.jsx'
 
-export default function PdfSettings({ options, setOptions, rangeError, t, pageEstimate }) {
+export default function PdfSettings({ options, setOptions, rangeError, t, pageEstimate, print = false }) {
   const set = (key, value) => setOptions((previous) => ({ ...previous, [key]: value }))
   // Phones (capabilities.pdfOptions): no header / footer text, no bookmarks;
   // page numbers are one switch. Desktop has no pdfOptions → all shown.
   const pdfCaps = window.api.capabilities?.pdfOptions
   const headerFooterText = pdfCaps?.headerFooterText !== false
-  const outline = pdfCaps?.outline !== false
+  // Paper has no bookmarks, and the system's print dialog asks for the pages.
+  const outline = pdfCaps?.outline !== false && !print
   const pageNumbers = options.footerEnabled && options.includePageNumbers
   const setPageNumbers = (value) => setOptions((previous) => (value
     ? { ...previous, footerEnabled: true, includePageNumbers: true }
@@ -135,7 +136,7 @@ export default function PdfSettings({ options, setOptions, rangeError, t, pageEs
         )}
       </section>}
 
-      <section>
+      {!print && <section>
         <h3>{t('pdf.section.range')}</h3>
         {!headerFooterText && (
           <ExportSwitch checked={pageNumbers} onChange={setPageNumbers} label={t('pdf.pageNumbers')} description={t('pdf.pageNumbersHelp')} t={t} />
@@ -145,7 +146,7 @@ export default function PdfSettings({ options, setOptions, rangeError, t, pageEs
           <input type="text" value={options.pageRanges} placeholder={t('pdf.pageRangesPlaceholder')} onChange={(event) => set('pageRanges', event.target.value)} />
           {rangeError && <small role="alert">{t('pdf.pageRangesInvalid')}</small>}
         </label>
-      </section>
+      </section>}
     </aside>
   )
 }

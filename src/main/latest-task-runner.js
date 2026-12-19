@@ -22,7 +22,8 @@ export function createLatestTaskRunner(worker) {
       if (controller.signal.aborted || active.get(key) !== task) return { stale: true }
       try {
         const value = await worker(payload, controller.signal)
-        if (active.get(key) !== task || controller.signal.aborted) return { stale: true }
+        // With its value: the caller may have to clean up after it.
+        if (active.get(key) !== task || controller.signal.aborted) return { stale: true, value }
         return { stale: false, value }
       } catch (error) {
         if (controller.signal.aborted || active.get(key) !== task) return { stale: true }

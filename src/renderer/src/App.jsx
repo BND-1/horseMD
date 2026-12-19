@@ -447,6 +447,7 @@ export default function App() {
   const {
     pdfExportState,
     requestPdfExport,
+    requestPrint,
     cancelPdfExport,
     savePdfExport
   } = usePdfExport({ tRef })
@@ -612,6 +613,7 @@ export default function App() {
     exportPathToPdf,
     exportPathToHtml,
     exportPathToImage,
+    printPath,
     exportPathWithPandoc,
     openFolder,
     folderRoots,
@@ -646,6 +648,7 @@ export default function App() {
     setRenameState,
     setSaveNameState,
     requestPdfExport,
+    requestPrint,
     requestHtmlExport,
     requestImageExport,
     requestPandocExport,
@@ -1207,6 +1210,7 @@ export default function App() {
     openFind,
     review,
     requestPdfExport,
+    requestPrint,
     requestHtmlExport,
     requestImageExport,
     requestPandocExport,
@@ -1732,6 +1736,7 @@ export default function App() {
         onExportPdf={exportPathToPdf}
         onExportHtml={exportPathToHtml}
         onExportImage={isMobile ? undefined : exportPathToImage}
+        onPrint={isMobile ? undefined : printPath}
         onExportPandoc={exportPathWithPandoc}
         onShowHistory={historySupported() ? openFileHistory : undefined}
         onReorder={reorderTabs}
@@ -1781,6 +1786,7 @@ export default function App() {
                 onExportPdf={exportPathToPdf}
                 onExportHtml={exportPathToHtml}
                 onExportImage={isMobile ? undefined : exportPathToImage}
+                onPrint={isMobile ? undefined : printPath}
                 onExportPandoc={exportPathWithPandoc}
                 onShowHistory={historySupported() ? openFileHistory : undefined}
                 refreshNonce={refreshNonce}

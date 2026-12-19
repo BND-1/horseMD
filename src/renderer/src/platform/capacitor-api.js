@@ -705,6 +705,7 @@ const capabilities = {
   pandocExport: false,
   // 导出图片 is desktop-only (an offscreen Electron window draws it).
   imageExport: false,
+  print: false,
   imageHostExec: false,
   nativeMenus: false,
   externalShell: true,

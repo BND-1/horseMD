@@ -59,6 +59,7 @@ HorseMD 会阻止普通单字母、`Enter`、`Tab`、`Esc`、复制、粘贴、�
 | 操作 | 快捷键 |
 | --- | --- |
 | 导出 PDF | `Ctrl/Cmd+Shift+E` |
+| 打印 | `Ctrl/Cmd+Alt+P` |
 | 复制 | `Ctrl/Cmd+C` |
 
 `Ctrl/Cmd+B` 用于加粗；`Ctrl/Cmd+Shift+B` 用于切换侧边栏。

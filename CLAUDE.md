@@ -3245,6 +3245,26 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   red, text top to bottom, long document cut in a blank gap, stop, sources
   unchanged). Not verified when written: OSR frame scale / byte order on
   Windows and Linux (measured at run time, an error if wrong).
+- **Print** (#209, 2026-12-19): command `file.print` (打印…, `Mod+Alt+P` —
+  Mod+P is quick open; File menu, palette, under 导出 in the tab / file-tree
+  menus), capability `print` (false on phones). The PDF Studio in print mode
+  (`request.purpose === 'print'`, `requestPrint`): the same preview and
+  settings without bookmarks and page range (the system's dialog asks for
+  those). The document that is PRINTED is the preview's own HTML
+  (`main/print-page.js` `webContents.print`, system dialog), not the PDF:
+  Electron 34 prints a loaded PDF as an empty file and never calls back
+  (measured on Windows). `print()` knows none of printToPDF's header /
+  footer templates, scale or `@page` size, so for printing they are in the
+  document — page margin boxes with `counter(page)` and `html { zoom }`
+  (`buildPrintPageCss`) — and the preview PDF is made from that same file;
+  paper and orientation are passed as well. The preview's temp folder is kept
+  until the next preview / the Studio closes (`forget`; a stale task hands
+  its folder back through latest-task-runner's `value`). Windows: the dialog's
+  owner is the hidden print window, so that one is a child of HorseMD's
+  window, over it; else the dialog went behind. Test runs never open the
+  dialog: the settings are recorded (`__hmTestPrintCalls`,
+  `__hmTestPrintResult`); `HORSEMD_TEST_PRINTER=<name>` prints silently to
+  that printer. Locked by `test:print-ui`.
 - **Phone PDF / HTML export** (2026-11-16, `platform/mobile-export.js`,
   lazy from `capacitor-api.js`): phones run the same PDF / HTML Studio
   against the desktop preview/save contract. Images are inlined as data:
