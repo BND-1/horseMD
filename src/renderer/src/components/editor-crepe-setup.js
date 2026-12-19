@@ -66,7 +66,7 @@ import { footnoteDanglingPlugin } from './editor-footnote-dangling.js'
 import { createHtmlTokenEditingPlugin } from './editor-html-token-editing.js'
 import { createTaskListInputPlugin } from './editor-task-list.js'
 import { createSourceTransactionDispatch } from './editor-source-transactions.js'
-import { frontmatterSchema, renderFrontmatterNodeView } from './editor-frontmatter.js'
+import { frontmatterDocSchema, frontmatterPlugin, frontmatterSchema, renderFrontmatterNodeView } from './editor-frontmatter.js'
 import { highlightFeatures, highlightStringifyHandler, highlightUnsafe } from './editor-highlight.js'
 import { listInterruptJoin } from '../lib/list-interrupt-join.js'
 import { createHtmlSpanPartPlugin, htmlSpanFeatures, htmlSpanStringifyHandler } from './editor-html-span.js'
@@ -293,6 +293,8 @@ export function createConfiguredCrepe({
       // Keys on a selection that takes in whole code blocks / tables. First:
       // the others read the caret such a selection starts at.
       blockRangePlugin({ onEdit: markUserEdit }),
+      // The YAML card: not dragged, Enter on it, a card from elsewhere.
+      frontmatterPlugin({ parse: (markdown) => { const parser = ctx.get(parserCtx); return (parser.unmemoized || parser)(markdown) } }),
       // Backspace at the start of a quote: its first block leaves the quote.
       quoteBackspacePlugin(),
       createStrikeGuardPlugin(),
@@ -507,6 +509,7 @@ export function createConfiguredCrepe({
   crepe.editor.use(htmlSpanFeatures)
   crepe.editor.use(subSup.features)
   crepe.editor.use(frontmatterSchema)
+  crepe.editor.use(frontmatterDocSchema)
   // Last: the text of an aligned paragraph is HTML, no other parse step may
   // read it (editor-block-align.js).
   crepe.editor.use(blockAlignSchemas)

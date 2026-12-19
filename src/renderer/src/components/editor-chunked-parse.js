@@ -13,6 +13,7 @@
 // owns it, so it can be read by the editor's markdownUpdated handler.
 
 import { afterNextPaint } from '../lib/after-paint.js'
+import { parseBelowTop } from '../lib/frontmatter-place.js'
 import { latexDelimitersEnabled, LATEX_BLOCK_CLOSE_LINE, LATEX_BLOCK_OPEN_LINE } from '../lib/latex-delimiters.js'
 
 export const CHUNK_THRESHOLD = 120000 // above this, parse incrementally
@@ -85,8 +86,9 @@ export async function appendChunks({ rest, view, getParser, isDestroyed, getEdit
     for (const chunkText of rest) {
       if (isDestroyed()) break
       let parsed = null
-      // Parsed as written, like the first chunk (Editor.jsx defaultValue).
-      try { parsed = parser ? parser(chunkText) : null } catch { /* skip unparseable chunk */ }
+      // Parsed as written, like the first chunk (Editor.jsx defaultValue). One
+      // that starts with a divider is not front matter.
+      try { parsed = parser ? parseBelowTop(parser, chunkText) : null } catch { /* skip unparseable chunk */ }
       if (parsed && parsed.content && parsed.content.size > 0 && !isDestroyed()) {
         // `hm-programmatic`: parsed source, not an edit (editor-list-join.js).
         view.dispatch(view.state.tr.insert(view.state.doc.content.size, parsed.content).setMeta('hm-programmatic', true))

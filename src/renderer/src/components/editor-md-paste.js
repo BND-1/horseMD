@@ -19,6 +19,7 @@ import { hasStructuredWebHtml, normalizeWebPasteHtml } from './editor-web-paste.
 import { pasteIntoTableCell } from './editor-table-paste.js'
 import { svgCodeImage } from './editor-html.js'
 import { latexDelimitersEnabled } from '../lib/latex-delimiters.js'
+import { FRONTMATTER, hasFrontmatter, parseBelowTop } from '../lib/frontmatter-place.js'
 
 const lf = (text) => String(text).replace(/\r\n?/g, '\n')
 
@@ -153,21 +154,14 @@ function rawMarkdownCoversStructuredHtml(text, html) {
   return true
 }
 
-// A `---` block is YAML front matter only at the very start of a document.
-// Read alone, pasted text that starts with one always gives a front matter
-// node; anywhere else (a second one, the middle of the document, inside a
-// list) that node has no Markdown, so every save after the paste paused.
-// There the text is read as it reads in the file: a divider and the lines
-// under it (Typora). The bytes pasted into the source are the same.
+// Pasted text that starts with a `---` block: front matter at the very start of
+// a document without one (or over the one there), else a divider and the lines
+// under it, as the file reads it (Typora). The bytes pasted into the source are
+// the same.
 export function frontmatterInContext(state, parse, text) {
-  const doc = parse(text)
-  if (doc?.content?.firstChild?.type.name !== 'frontmatter') return doc
-  const first = state.doc.firstChild
-  const atStart = state.selection.from <= 1 && first?.type.name !== 'frontmatter'
-  if (atStart) return doc
-  const read = parse(`x\n\n${text}`)
-  if (!read?.content?.firstChild || read.content.firstChild.type.name !== 'paragraph') return doc
-  return read.type.create(read.attrs, read.content.cut(read.content.firstChild.nodeSize))
+  const { from, to } = state.selection
+  const atStart = hasFrontmatter(state.doc) ? from === 0 && to > 0 : from <= 1
+  return atStart ? parse(text) : parseBelowTop(parse, text)
 }
 
 // Attach a capture-phase paste listener on the editor DOM. Returns a cleanup fn.
@@ -428,7 +422,18 @@ export function plainTextParagraphs(schema, parse, text) {
 // apart.
 function insert(view, fragment, { open = false } = {}) {
   try {
-    const tr = view.state.tr.replaceSelection(open ? Slice.maxOpen(fragment) : new Slice(fragment, 0, 0))
+    const card = fragment.firstChild?.type.name === FRONTMATTER ? fragment.firstChild : null
+    const content = card ? fragment.cut(card.nodeSize) : fragment
+    const { tr } = view.state
+    if (content.size) tr.replaceSelection(open ? Slice.maxOpen(content) : new Slice(content, 0, 0))
+    else tr.deleteSelection()
+    if (card) {
+      // The card goes on top, the rest of the paste where the caret is. An
+      // empty line it was pasted on is used up.
+      const { firstChild } = tr.doc
+      if (!content.size && firstChild.type.name === 'paragraph' && !firstChild.content.size) tr.replaceWith(0, firstChild.nodeSize, card)
+      else tr.insert(0, card)
+    }
     tr.scrollIntoView()
     view.dispatch(tr)
     return true

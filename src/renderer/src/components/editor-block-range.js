@@ -17,6 +17,7 @@
 import { AllSelection, NodeSelection, Plugin, Selection, TextSelection } from '@milkdown/prose/state'
 import { dropPoint } from '@milkdown/prose/transform'
 import { isClosed } from './editor-block-gaps.js'
+import { frontmatterEnd } from '../lib/frontmatter-place.js'
 
 // Keys that type something, by their place on the keyboard.
 const TYPING_KEY = /^(Key[A-Z]|Digit\d|Space|Backquote|Minus|Equal|Bracket(Left|Right)|Backslash|Semicolon|Quote|Comma|Period|Slash|Intl\w+|Numpad(\d|Decimal|Divide|Multiply|Subtract|Add))$/
@@ -95,24 +96,43 @@ export function deleteBlockRange(tr, { from, to }) {
   return !rest
 }
 
+// Where a drop goes: nothing goes above the front matter.
+export const dropPlace = ({ doc }, pos, slice) => {
+  const top = frontmatterEnd(doc)
+  return pos < top ? top : dropPoint(doc, pos, slice) ?? pos
+}
+
 // Such a range dragged somewhere else; also a dragged picture: Chromium adds
 // its file to the drag, and Milkdown's upload plugin (like our own drop
 // handler before) took it for a new picture — a second copy in the image
 // folder instead of a move.
-const moveDragged = (view, event, moved) => {
+const moveDragged = (view, event, dropped, moved) => {
   const { dragging, state } = view
-  if (!dragging || !view.editable) return false
-  const range = dragging.node ? null : blockRange(state)
-  if (!range && !(dragging.node && event.dataTransfer?.files.length)) return false
+  // A folded section moves by its own rule (editor-heading-fold.js).
+  if (!view.editable || dragging?.section) return false
   const at = view.posAtCoords({ left: event.clientX, top: event.clientY })
   if (!at) return false
-  const { from, to } = range || dragging.node
-  const slice = range ? state.doc.slice(from, to) : dragging.slice
-  const target = dropPoint(state.doc, at.pos, slice) ?? at.pos
+  const top = frontmatterEnd(state.doc)
+  if (!dragging) {
+    // From another window or app, let go over the front matter.
+    if (at.pos >= top || !dropped?.size) return false
+    event.preventDefault()
+    view.dispatch(state.tr.replaceRange(top, top, dropped).setMeta('uiEvent', 'drop').scrollIntoView())
+    return true
+  }
+  const range = dragging.node ? null : blockRange(state)
+  const source = range || dragging.node || state.selection
+  if (!range && !(dragging.node && event.dataTransfer?.files.length) && at.pos >= top && source.from >= top) return false
+  // The front matter stays where it is, also when all is selected.
+  const from = Math.max(source.from, top)
+  const { to } = source
+  const slice = range || from > source.from ? state.doc.slice(from, to) : dragging.slice
+  const target = dropPlace(state, at.pos, slice)
   event.preventDefault()
   if (moved && target >= from && target <= to) return true // onto itself
   const tr = state.tr
-  if (moved) tr.delete(from, to)
+  // The last item of a list takes the list with it.
+  if (moved) range ? tr.delete(from, to) : tr.deleteRange(from, to)
   const pos = tr.mapping.map(target)
   const single = !slice.openStart && !slice.openEnd && slice.content.childCount === 1 ? slice.content.firstChild : null
   if (single) tr.replaceRangeWith(pos, pos, single)
@@ -181,8 +201,8 @@ export function blockRangePlugin({ onEdit } = {}) {
         if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) return Boolean(remove(view)?.emptied)
         return false
       },
-      handleDrop(view, event, _slice, moved) {
-        if (!moveDragged(view, event, moved)) return false
+      handleDrop(view, event, slice, moved) {
+        if (!moveDragged(view, event, slice, moved)) return false
         onEdit?.()
         return true
       },

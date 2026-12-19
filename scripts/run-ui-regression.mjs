@@ -525,6 +525,10 @@ const standalone = [
     script: 'scripts/test-crlf-html-paste-ui.mjs'
   },
   {
+    name: 'Blocks dragged with the mouse: the YAML card stays on top, every other block moves as itself; no card below the top',
+    script: 'scripts/test-block-drag-ui.mjs'
+  },
+  {
     name: 'YAML front matter pasted at the top / middle / a list, LF + CRLF: saved, no warning, reopened the same',
     script: 'scripts/test-frontmatter-paste-ui.mjs'
   },

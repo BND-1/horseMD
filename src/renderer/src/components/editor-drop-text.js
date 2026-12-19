@@ -12,8 +12,9 @@
 // selection when the drop lands outside it. Structured HTML drops and file /
 // image drops keep their existing handlers (image pipeline, ProseMirror).
 import { Fragment } from '@milkdown/prose/model'
-import { TextSelection } from '@milkdown/prose/state'
+import { Selection, TextSelection } from '@milkdown/prose/state'
 import { hasStructuredWebHtml } from './editor-web-paste.js'
+import { frontmatterEnd } from '../lib/frontmatter-place.js'
 
 const hasFilePayload = (dataTransfer) =>
   !!(dataTransfer && (dataTransfer.files?.length ||
@@ -36,8 +37,18 @@ const inlineTextFragment = (schema, text) => {
 }
 
 export function attachPlainTextDropHandler(view, markUserEdit) {
+  // Whether the drag began in this document: text out of a code block is
+  // CodeMirror's drag, ProseMirror (view.dragging) knows nothing of it.
+  const win = view.dom.ownerDocument.defaultView
+  let own = false
+  const onDragStart = (event) => { own = view.dom.contains(event.target) }
+  const onDragEnd = () => { own = false }
   const onDrop = (event) => {
     const dataTransfer = event.dataTransfer
+    // Something dragged inside this document: ProseMirror moves it as what it
+    // is. Read as text, a divider or a front matter card (no "structured" web
+    // HTML) became the literal characters `***` / `---` (user video 2026-12-19).
+    if (view.dragging) return
     if (!dataTransfer || hasFilePayload(dataTransfer)) return
 
     const text = dataTransfer.getData('text/plain')
@@ -46,10 +57,11 @@ export function attachPlainTextDropHandler(view, markUserEdit) {
     // Rich web fragments (headings/lists/images in the html flavor) keep
     // ProseMirror's slice insertion; layout-junk html like `<br>` is NOT
     // structured, so text/plain wins and lands as literal text.
-    if (hasStructuredWebHtml(html)) return
+    // So does a block dragged here from another HorseMD document.
+    if (hasStructuredWebHtml(html) || /\sdata-pm-slice=/.test(html)) return
 
     const coords = view.posAtCoords({ left: event.clientX, top: event.clientY })
-    const dropPos = Number.isInteger(coords?.pos) ? coords.pos : null
+    const dropPos = Number.isInteger(coords?.pos) ? Math.max(coords.pos, frontmatterEnd(view.state.doc)) : null
     // Code blocks keep CodeMirror/ProseMirror text-drop semantics (raw text,
     // newlines included) — don't take them over.
     if (dropPos != null && view.state.doc.resolve(dropPos).parent.type.name === 'code_block') return
@@ -63,31 +75,39 @@ export function attachPlainTextDropHandler(view, markUserEdit) {
     markUserEdit?.()
 
     const tr = view.state.tr
-    const { from, to } = view.state.selection
-    let insertFrom = dropPos ?? view.state.selection.head
+    const { selection } = view.state
+    const { from, to } = selection
+    let insertFrom = dropPos ?? selection.head
     let insertTo = insertFrom
-    if (from !== to) {
+    if (selection instanceof TextSelection && !selection.empty) {
       if (insertFrom >= from && insertFrom <= to) {
-        // Drop lands inside the dragged selection: replace it.
+        // Let go on selected text: it takes its place.
         insertFrom = from
         insertTo = to
-      } else {
-        // Drag onto another spot: delete the dragged selection first.
+      } else if (own) {
+        // Moved: the dragged text goes. Text from another program is an
+        // insertion, whatever happens to be selected here stays (2026-12-19).
         tr.delete(from, to)
-        if (insertFrom > to) insertFrom = insertTo = tr.mapping.map(insertFrom)
+        insertFrom = insertTo = tr.mapping.map(insertFrom)
       }
     }
+    const steps = tr.steps.length
     tr.replaceWith(insertFrom, insertTo, fragment)
-    // replaceWith maps the pre-drag selection onto the INSERTED fragment (a
-    // range covering it). Left alone, a later drop would mistake that range
-    // for a dragged selection and delete the just-inserted text — collapse
-    // to a caret at the insertion end, like insertText does.
-    tr.setSelection(TextSelection.create(tr.doc, Math.min(insertFrom + fragment.size, tr.doc.content.size)))
+    // replaceWith maps the old selection onto the INSERTED fragment (a range
+    // covering it). Left alone, a later drop would take that range for selected
+    // text and replace it — a caret at the insertion's end, as insertText does.
+    tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.slice(steps).map(insertTo)), -1))
     tr.scrollIntoView()
     tr.setMeta('addToHistory', true)
     view.dispatch(tr)
   }
   // Capture so we run BEFORE prosemirror-view's own drop handler.
   view.dom.addEventListener('drop', onDrop, true)
-  return () => view.dom.removeEventListener('drop', onDrop, true)
+  win.addEventListener('dragstart', onDragStart, true)
+  win.addEventListener('dragend', onDragEnd, true)
+  return () => {
+    view.dom.removeEventListener('drop', onDrop, true)
+    win.removeEventListener('dragstart', onDragStart, true)
+    win.removeEventListener('dragend', onDragEnd, true)
+  }
 }

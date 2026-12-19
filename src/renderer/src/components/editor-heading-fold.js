@@ -29,7 +29,7 @@
 // with the block handle in the leading gutter.
 import { AllSelection, NodeSelection, Plugin, PluginKey, TextSelection } from '@milkdown/prose/state'
 import { Decoration, DecorationSet } from '@milkdown/prose/view'
-import { dropPoint } from '@milkdown/prose/transform'
+import { dropPlace } from './editor-block-range.js'
 
 export const headingFoldKey = new PluginKey('hm-heading-fold')
 // CustomEvent dispatched on (or inside) the editor DOM by the app:
@@ -390,8 +390,7 @@ export function createHeadingFoldPlugin(getT) {
         const at = view.posAtCoords({ left: event.clientX, top: event.clientY })
         if (!at) return false
         const { state } = view
-        let insertPos = dropPoint(state.doc, at.pos, drag.slice)
-        if (insertPos == null) insertPos = at.pos
+        const insertPos = dropPlace(state, at.pos, drag.slice)
         event.preventDefault()
         if (moved && insertPos >= drag.from && insertPos <= drag.to) return true // onto itself
         const tr = state.tr
@@ -593,7 +592,7 @@ export function createHeadingFoldPlugin(getT) {
         const section = info.sections.get(sel.from)
         if (suspended || !section || info.hidden.some((range) => range.from === sel.from)) return
         const slice = editorView.state.doc.slice(sel.from, section.to)
-        editorView.dragging = { slice, move: dragging.move }
+        editorView.dragging = { slice, move: dragging.move, section: true }
         sectionDrag = { slice, from: sel.from, to: section.to }
         if (event.dataTransfer) {
           const { dom, text } = editorView.serializeForClipboard(slice)

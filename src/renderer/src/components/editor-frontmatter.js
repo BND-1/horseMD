@@ -4,15 +4,42 @@
 // block parses to a `yaml` mdast node; this module adds a Milkdown block node for
 // it that renders a structured key/value card (flat `key: value` → a definition
 // grid; anything nested → a code box), and round-trips back to `---\n…\n---`.
-import { $nodeSchema } from '@milkdown/utils'
+//
+// Where it can stand is in the schema (frontmatterDocSchema): first in the
+// document, once. It was an ordinary block before, allowed anywhere; a card in
+// the middle has no Markdown, and every way to make one (a drag, a paste, a
+// drop or Enter above it) had to be caught on its own.
+import { $node, $nodeSchema } from '@milkdown/utils'
+import { Fragment, Slice } from '@milkdown/prose/model'
+import { NodeSelection, Plugin, PluginKey, TextSelection } from '@milkdown/prose/state'
+import { FRONTMATTER, parseBelowTop } from '../lib/frontmatter-place.js'
+
+// Milkdown's `doc` node with one more thing it may hold. Front matter alone is
+// a document too (a file of nothing but YAML).
+export const frontmatterDocSchema = $node('doc', () => ({
+  content: `(${FRONTMATTER} block*) | block+`,
+  parseMarkdown: {
+    match: ({ type }) => type === 'root',
+    runner: (state, node, type) => { state.injectRoot(node, type) }
+  },
+  toMarkdown: {
+    match: (node) => node.type.name === 'doc',
+    runner: (state, node) => {
+      state.openNode('root')
+      state.next(node.content)
+    }
+  }
+}))
 
 export const frontmatterSchema = $nodeSchema('frontmatter', () => ({
-  group: 'block',
+  // In no group: only `doc` names it.
   atom: true,
   isolating: true,
   defining: true,
   attrs: {
-    value: { default: '' }
+    // No default: ProseMirror fills a document that lacks content with the
+    // first node that needs nothing, and that must be a paragraph.
+    value: {}
   },
   parseDOM: [
     {
@@ -228,4 +255,46 @@ export function renderFrontmatterNodeView(node, view, getPos, {
     ignoreMutation: () => true,
     stopEvent: (event) => event.target instanceof Element && !!event.target.closest('button, textarea')
   }
+}
+
+// What the schema cannot say: the card is not dragged, Enter on it opens a line
+// under it, a card that comes from elsewhere is what the file reads there.
+export function frontmatterPlugin({ parse }) {
+  const isCard = (selection) => selection instanceof NodeSelection && selection.node.type.name === FRONTMATTER
+  return new Plugin({
+    key: new PluginKey('hm-frontmatter'),
+    props: {
+      handleKeyDown(view, event) {
+        const { selection, schema, tr } = view.state
+        if (event.key !== 'Enter' || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return false
+        if (!view.editable || !isCard(selection)) return false
+        tr.insert(selection.to, schema.nodes.paragraph.create())
+        view.dispatch(tr.setSelection(TextSelection.create(tr.doc, selection.to + 1)).scrollIntoView())
+        return true
+      },
+      // HTML of another document (a drop from a second window).
+      transformPasted(slice, view) {
+        const { content } = slice
+        if (view.dragging || content.firstChild?.type.name !== FRONTMATTER) return slice
+        const read = parseBelowTop(parse, `---\n${content.firstChild.attrs.value || ''}\n---\n`)
+        return new Slice((read?.content || Fragment.empty).append(content.cut(content.firstChild.nodeSize)), 0, slice.openEnd)
+      }
+    },
+    view(view) {
+      // User video 2026-12-19: a press on the card's empty part + a small move,
+      // and the YAML was a paragraph. In Typora and Obsidian the properties do
+      // not move either. The block handle stands beside the editor DOM; its
+      // press has selected the card by now. Text in the edit box still drags.
+      const root = view.dom.parentElement
+      const onDragStart = (event) => {
+        const target = event.target?.nodeType === 1 ? event.target : event.target?.parentElement
+        if (!target || target.closest('textarea')) return
+        if (!target.closest('.hm-frontmatter-wrap') && !(target.closest('.milkdown-block-handle') && isCard(view.state.selection))) return
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      }
+      root?.addEventListener('dragstart', onDragStart, true)
+      return { destroy: () => root?.removeEventListener('dragstart', onDragStart, true) }
+    }
+  })
 }

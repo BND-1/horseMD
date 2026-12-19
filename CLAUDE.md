@@ -1395,6 +1395,24 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   block; they were 0.9em and a fixed 12.5px), its source is a `div` (a `pre`
   drew a second box), the edit box is as high as its text (`field-sizing`,
   `rows` where missing): `test:frontmatter-font-size-ui`.
+- **Front matter stands first, once — in the schema** (2026-12-19; user
+  video: a press on the empty part of the YAML card + a small move, and the
+  YAML was a paragraph, saved as `\---` / `\- dev/db`). `frontmatter` is in no
+  group; only `doc` names it (`frontmatterDocSchema`: `(frontmatter block*) |
+  block+`, replacing Milkdown's `doc`), so no drag, paste, drop or Enter can
+  put one anywhere else. `value` has NO default: ProseMirror fills an empty
+  document with the first node that needs nothing. A piece of Markdown that
+  starts with `---` … `---` and does not stand at the top goes through
+  `parseBelowTop` (`lib/frontmatter-place.js`): pastes, HTML from another
+  window, and the parts of a long document (a part that began with a divider
+  had become a second card in the middle). The card is not dragged (body or
+  block handle), Enter on it opens a line under it, a drop above it goes
+  under it (`dropPlace` in `editor-block-range.js`; a new drop handler uses
+  it). The cause of the video: `editor-drop-text.js` read drags from INSIDE
+  the document as text (a divider became `***`): now only drags from
+  outside, and those no longer delete what is selected elsewhere. Locked by
+  `test:block-drag-ui` (real presses, `Input.setInterceptDrags`: every kind
+  of block, body / handle, LF + CRLF), `test:frontmatter-paste-ui`.
 - **Theme surfaces** (user report 2026-11-23): Crepe paints a code block's
   wrapper (language row, toolbar, padding) and its floating panels with
   `--crepe-color-surface(-low)`, which were one fixed warm white / brown —
