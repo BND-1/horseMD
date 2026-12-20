@@ -17,6 +17,7 @@ import { insertTargets } from './editor-insert-block.js'
 import { canListIndent } from './editor-list-indent.js'
 import { alignTargets } from './editor-block-align.js'
 import { htmlSpanMenuContext } from './editor-html-span-commands.js'
+import { textColorContext } from './editor-text-color.js'
 import { readMermaidCodeSource, refreshMermaidPreviewFromCodeBlock } from './editor-mermaid.js'
 import { imageMenuContext } from './editor-image-menu.js'
 import { localImageAtElement, localImagesIn } from './editor-image-upload.js'
@@ -55,6 +56,12 @@ export function mountEditorInteractionBindings({
     }
     document.querySelectorAll('.milkdown-toolbar .hm-highlight-item')
       .forEach((button) => button.classList.toggle('active', active))
+    // The bar under the「A」shows the selected text's own colour.
+    const colorButtons = document.querySelectorAll('.milkdown-toolbar .hm-text-color-item')
+    if (colorButtons.length && currentView?.hasFocus()) {
+      const { color } = textColorContext(currentView.state)
+      colorButtons.forEach((button) => button.style.setProperty('--hm-text-color', color || 'currentColor'))
+    }
   }
 
   // Markdown list input rules consume the space after a typed `-`, `*`, `+`,
@@ -342,6 +349,7 @@ export function mountEditorInteractionBindings({
           })(),
           listIndent: canListIndent(currentView.state),
           htmlSpan: htmlSpanMenuContext(currentView.state),
+          textColor: textColorContext(currentView.state),
           listConversion,
           blockPos,
           blockListConvertible,

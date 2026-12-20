@@ -314,6 +314,7 @@ function markTags(mark) {
       return HIGHLIGHT_COLORS.has(color) ? [`<mark class="hm-hl-${color}">`, '</mark>'] : null
     }
     case 'link': return [`<a href="${escapeAttr(attrs.href || '')}"${attrs.title ? ` title="${escapeAttr(attrs.title)}"` : ''}>`, '</a>']
+    case 'text_color':
     case 'html_span': {
       const open = String(attrs.open || '')
       const close = String(attrs.close || '')

@@ -6,7 +6,7 @@
 //   - the CommonMark / GFM spec corpus,
 //   - the random fuzzer with formatting, the editor's UI (slash menu, block
 //     drag, table handles) and pasting on (FUZZ_FORMAT=1, FUZZ_UI=1,
-//     FUZZ_PASTE=1) over seeds from the date,
+//     FUZZ_PASTE=1, FUZZ_COLOR=1) over seeds from the date,
 //   - the full UI regression (HM_KEEP_GOING=1: every failure is listed), so a
 //     day of focused testing (docs/development.md test tiers) is backed by a
 //     complete run within a day.
@@ -55,7 +55,7 @@ try {
     const first = (dayNumber * 7) % 9000 + 1000
     const seeds = Array.from({ length: fuzzSeeds }, (_, i) => first + i).join(',')
     const fuzzOut = join(work, 'fuzz-out')
-    results.push(await run(`fuzz (FORMAT+UI+PASTE, seeds ${seeds}, ${fuzzOps} ops)`, 'node', ['scripts/fuzz-rich-source-ui.mjs'], { FUZZ_SEEDS: seeds, FUZZ_OPS: String(fuzzOps), FUZZ_FORMAT: '1', FUZZ_UI: '1', FUZZ_PASTE: '1', FUZZ_OUT: fuzzOut }))
+    results.push(await run(`fuzz (FORMAT+UI+PASTE+COLOR, seeds ${seeds}, ${fuzzOps} ops)`, 'node', ['scripts/fuzz-rich-source-ui.mjs'], { FUZZ_SEEDS: seeds, FUZZ_OPS: String(fuzzOps), FUZZ_FORMAT: '1', FUZZ_UI: '1', FUZZ_PASTE: '1', FUZZ_COLOR: '1', FUZZ_OUT: fuzzOut }))
     if (existsSync(fuzzOut)) await cp(fuzzOut, join(logDir, 'fuzz'), { recursive: true })
     const regression = await run('UI regression (full, keep going)', 'node', ['scripts/run-ui-regression.mjs'], { HM_KEEP_GOING: '1' })
     const failedNames = regression.output.match(/KEEPGOING-SUMMARY failed=(.*)/)?.[1]

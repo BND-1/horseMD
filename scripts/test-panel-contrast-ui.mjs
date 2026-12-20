@@ -300,6 +300,15 @@ const PANELS = {
     await sleep(200)
     return `[${bar}]`
   },
+  'text colour card': async () => {
+    await PANELS['selection toolbar']()
+    const bar = visible('.milkdown-toolbar[data-show="true"]')
+    await move(await evaluate(`(() => { const r = ${bar}.querySelector('.hm-text-color-item').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`))
+    const swatch = `${bar}?.querySelector('.hm-text-color-swatch')`
+    await until(`Boolean(${swatch}?.getBoundingClientRect().width)`, 'no text colour card')
+    await sleep(200)
+    return `[${swatch}.parentElement]`
+  },
   'slash menu': async () => {
     await newLine()
     await typeTextLikeUser(send, '/')
@@ -370,6 +379,20 @@ const PANELS = {
     await sleep(250)
     await until(`Boolean(document.querySelector('[data-block-align-note]'))`, 'no note under 段落对齐')
     return `[document.querySelector('[data-context-submenu=block-align]')]`
+  },
+  // With the toolbar on, its place is the toolbar; off, the menu has it.
+  'context menu › text colour': async () => {
+    const setToolbar = (on) => evaluate(`(() => { const key = 'horsemd.settings.v1'; const s = JSON.parse(localStorage.getItem(key) || '{}'); s.selectionToolbar = ${on}; const v = JSON.stringify(s); localStorage.setItem(key, v); window.dispatchEvent(new StorageEvent('storage', { key, newValue: v })) })()`)
+    await PANELS['selection toolbar']()
+    await setToolbar(false)
+    await sleep(200)
+    const at = await evaluate(`(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
+    await press(at, 'right')
+    await until(`Boolean(document.querySelector('[data-context-submenu-trigger=text-color]'))`, 'no 文字颜色 in the context menu')
+    await move(await evaluate(`(() => { const r = document.querySelector('[data-context-submenu-trigger=text-color]').getBoundingClientRect(); return { x: r.left + 40, y: r.top + r.height / 2 } })()`))
+    await sleep(250)
+    await setToolbar(true)
+    return `[document.querySelector('[data-context-submenu=text-color]')]`
   },
   'context menu on an image': async () => {
     await press(await pointOf(inEditor('.milkdown-image-block img')), 'right')

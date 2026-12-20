@@ -282,7 +282,7 @@ try {
   await open(file)
   assert.deepEqual(await blocks(), [
     'heading1:标题',
-    'paragraph[center]:多行 & 实体 ©⏎下划线 红 {html_span}',
+    'paragraph[center]:多行 & 实体 ©⏎下划线 红 {html_span,text_color}',
     'paragraph[right]:无引号⏎换行',
     'heading3[center]:三级 斜 {emphasis}',
     'paragraph:',

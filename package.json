@@ -450,6 +450,8 @@
     "test:context-insert-ui": "node scripts/test-context-insert-ui.mjs",
     "test:aligned-block": "node scripts/test-aligned-block.mjs",
     "test:block-align-ui": "node scripts/test-block-align-ui.mjs",
+    "test:text-color": "node scripts/test-text-color.mjs",
+    "test:text-color-ui": "node scripts/test-text-color-ui.mjs",
     "test:source-caret-ui": "node scripts/test-source-caret-ui.mjs",
     "test:list-indent": "node scripts/test-list-indent.mjs",
     "test:list-indent-ui": "node scripts/test-list-indent-ui.mjs",

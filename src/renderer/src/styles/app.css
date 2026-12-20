@@ -3891,6 +3891,67 @@ body.hm-table-auto-wrap .milkdown .ProseMirror .hm-html-table-block td {
 body.dark .hm-hl-swatch.hm-hl-yellow { background: #c9a93a; }
 body.dark .hm-hl-swatch.hm-hl-red { background: #b85555; }
 body.dark .hm-hl-swatch.hm-hl-blue { background: #4a78b8; }
+/* Text colour (#210): the toolbar's「A」+ its card, the menu's dots. */
+.milkdown .milkdown-toolbar .toolbar-item.hm-text-color-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.milkdown .milkdown-toolbar .hm-text-color-item .hm-text-color-bar {
+  fill: var(--hm-text-color, currentColor);
+}
+.toolbar-item.hm-text-color-item:hover .hm-text-color-pop { display: flex; }
+.hm-text-color-pop .hm-highlight-pop-inner {
+  display: grid;
+  grid-template-columns: repeat(5, 28px);
+}
+.hm-text-color-swatch {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.hm-text-color-swatch[hidden] { display: none; }
+.hm-text-color-swatch:hover { background: var(--hover-elevated); }
+.hm-text-color-swatch.is-custom::before,
+.hm-text-color-dot {
+  content: '';
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: -2px;
+}
+.hm-text-color-swatch.is-custom::before,
+.hm-text-color-dot.is-custom {
+  background: conic-gradient(#e5484d, #f5a524, #46a758, #3b82f6, #a855f7, #e5484d);
+}
+.hm-text-color-letter { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
+/* The chooser opens from this; the input itself is not seen. */
+.hm-text-color-input {
+  position: fixed;
+  z-index: 300;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
 .hm-review-pop {
   position: absolute;
   top: 100%;
@@ -7677,6 +7738,18 @@ body.hm-table-resizing .hm-table-insert-layer > * {
 body.dark .milkdown .ProseMirror mark.hm-hl-yellow { background: #7a6c12; }
 body.dark .milkdown .ProseMirror mark.hm-hl-red { background: #7a3434; }
 body.dark .milkdown .ProseMirror mark.hm-hl-blue { background: #2f4a6b; }
+
+/* Text colour (#210, lib/text-color.js). The file holds one hex, made for a
+   light page; on a dark theme the palette's colours are drawn lighter
+   (display only: exports and copies keep the hex). A custom colour is shown
+   as chosen. */
+body.dark [data-hm-text-color='gray'] { color: #a9afb9 !important; }
+body.dark [data-hm-text-color='red'] { color: #ff8a80 !important; }
+body.dark [data-hm-text-color='orange'] { color: #ffab5c !important; }
+body.dark [data-hm-text-color='yellow'] { color: #e8c547 !important; }
+body.dark [data-hm-text-color='green'] { color: #7ccf8f !important; }
+body.dark [data-hm-text-color='blue'] { color: #8ab4ff !important; }
+body.dark [data-hm-text-color='purple'] { color: #c9a2ff !important; }
 
 /* Rich mode parses source-readable review markers while the document stays raw Markdown. */
 .milkdown .ProseMirror .hm-review-syntax {

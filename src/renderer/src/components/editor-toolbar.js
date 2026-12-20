@@ -1,5 +1,5 @@
 // Crepe selection-toolbar injection: a heading picker, a highlight color
-// picker, a review-markup picker, plus tooltips for Crepe's own
+// picker, a text color picker (#210), a review-markup picker, plus tooltips for Crepe's own
 // (bold/italic/strike/code/link) buttons. Extracted verbatim in behavior from
 // Editor.jsx.
 //
@@ -13,6 +13,8 @@
 // each injected button routes its click to the focused editor via
 // editorForToolbar, so it doesn't matter which instance injected it.
 import { HIGHLIGHT_COLORS, applyHighlightInView } from './editor-highlight.js'
+import { pickCustomTextColor, recentTextColor, textColorContext } from './editor-text-color.js'
+import { TEXT_COLORS } from '../lib/text-color.js'
 import { REVIEW_KINDS } from './editor-review.js'
 import { labelWithShortcut } from '../lib/commands/shortcut-labels.js'
 
@@ -121,6 +123,69 @@ export function createToolbarScanner({ liveEditors, self, t, getKeybindings, upd
     item.appendChild(pop)
   }
 
+  // Text color picker (#210): the palette, the last custom colour, a colour of
+  // one's own, and the default.
+  const injectTextColorButton = (toolbar) => {
+    const item = appendToolbarItem(
+      toolbar,
+      'hm-text-color-item',
+      t('textColor.title'),
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 16 12 3.5 17.5 16"/><path d="M8.5 11.5h7"/><rect class="hm-text-color-bar" x="3" y="19.5" width="18" height="2.5" rx="1" stroke="none"/></svg>'
+    )
+    if (!item) return
+    const pop = document.createElement('div')
+    pop.className = 'hm-highlight-pop hm-text-color-pop'
+    const inner = document.createElement('div')
+    inner.className = 'hm-highlight-pop-inner'
+    const apply = (color) => editorForToolbar(toolbar).getApi()?.applyTextColor?.(color)
+    const swatch = (key, title, color, onClick) => {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.className = `hm-text-color-swatch is-${key}`
+      b.title = title
+      b.dataset.textColor = key
+      if (color) b.style.color = color
+      if (TEXT_COLORS.some((entry) => entry.id === key)) b.dataset.hmTextColor = key
+      b.textContent = key === 'custom' ? '' : 'A'
+      b.addEventListener('mousedown', (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+      })
+      b.addEventListener('click', (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        onClick(b)
+      })
+      inner.appendChild(b)
+      return b
+    }
+    swatch('none', t('textColor.none'), '', () => apply(null))
+    for (const { id, hex } of TEXT_COLORS) swatch(id, t('textColor.' + id), hex, () => apply(hex))
+    if (['darwin', 'win32', 'linux'].includes(window.api?.platform)) {
+      const recent = swatch('recent', '', '', () => apply(recentTextColor()))
+      const showRecent = () => {
+        const color = recentTextColor()
+        recent.hidden = !color
+        recent.style.color = color || ''
+        recent.title = color || ''
+      }
+      showRecent()
+      item.addEventListener('mouseenter', showRecent)
+      swatch('custom', t('textColor.custom'), '', (button) => {
+        const editor = editorForToolbar(toolbar)
+        const { left, bottom } = button.getBoundingClientRect()
+        pickCustomTextColor({
+          x: left,
+          y: bottom,
+          initial: textColorContext(editor.getView().state).color,
+          onPick: (color) => editor.getApi()?.applyTextColor?.(color)
+        })
+      })
+    }
+    pop.appendChild(inner)
+    item.appendChild(pop)
+  }
+
   const reviewLabel = (key, fallback) => {
     const value = t(key)
     return !value || value === key ? fallback : value
@@ -180,7 +245,7 @@ export function createToolbarScanner({ liveEditors, self, t, getKeybindings, upd
     ]
     toolbar
       .querySelectorAll(
-        '.toolbar-item:not(.hm-heading-item):not(.hm-highlight-item):not(.hm-review-item)'
+        '.toolbar-item:not(.hm-heading-item):not(.hm-highlight-item):not(.hm-text-color-item):not(.hm-review-item)'
       )
       .forEach((btn, i) => {
         if (tips[i] && btn.title !== tips[i]) btn.title = tips[i]
@@ -190,6 +255,7 @@ export function createToolbarScanner({ liveEditors, self, t, getKeybindings, upd
     document.querySelectorAll('.milkdown-toolbar').forEach((tb) => {
       injectHeadingButton(tb)
       injectHighlightButton(tb)
+      injectTextColorButton(tb)
       injectReviewButton(tb)
       addToolbarTitles(tb)
     })

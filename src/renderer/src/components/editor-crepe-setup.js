@@ -69,6 +69,7 @@ import { createSourceTransactionDispatch } from './editor-source-transactions.js
 import { frontmatterDocSchema, frontmatterPlugin, frontmatterSchema, renderFrontmatterNodeView } from './editor-frontmatter.js'
 import { highlightFeatures, highlightStringifyHandler, highlightUnsafe } from './editor-highlight.js'
 import { listInterruptJoin } from '../lib/list-interrupt-join.js'
+import { textColorFeatures } from './editor-text-color.js'
 import { createHtmlSpanPartPlugin, htmlSpanFeatures, htmlSpanStringifyHandler } from './editor-html-span.js'
 import { createSubSupFeatures, subscriptStringifyHandler, superscriptStringifyHandler } from './editor-subsup.js'
 import { createReviewDecorationPlugin } from './editor-review.js'
@@ -506,6 +507,8 @@ export function createConfiguredCrepe({
   crepe.editor.use(imageBlockMarkdownSchema)
   crepe.editor.use(subSup.parse)
   crepe.editor.use(highlightFeatures)
+  // Before html_span: an underline inside the colour is drawn in it.
+  crepe.editor.use(textColorFeatures)
   crepe.editor.use(htmlSpanFeatures)
   crepe.editor.use(subSup.features)
   crepe.editor.use(frontmatterSchema)

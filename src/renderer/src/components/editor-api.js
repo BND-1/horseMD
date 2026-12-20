@@ -11,6 +11,7 @@ import { suspendHeadingFolds } from './editor-heading-fold.js'
 import { settleHtmlBlocks } from './editor-html-block.js'
 import { settleInlinePairs } from './editor-inline-pairs.js'
 import { applyHighlightInView, toggleHighlightCommand } from './editor-highlight.js'
+import { applyTextColorInView } from './editor-text-color.js'
 import { codeMirrorSelectionInfo } from './editor-codemirror-selection.js'
 import {
   emphasisSchema,
@@ -154,7 +155,11 @@ export function createEditorApi({
     const view = viewRef.current
     if (!view) return false
     try {
-      if (Number.isFinite(selectionRange?.anchor) && Number.isFinite(selectionRange?.head)) {
+      const { selection } = view.state
+      // Still the one the menu was opened on: leave it. Selected table cells
+      // would become a text selection in the first of them.
+      const same = !selection.empty && selection.anchor === selectionRange?.anchor && selection.head === selectionRange?.head
+      if (!same && Number.isFinite(selectionRange?.anchor) && Number.isFinite(selectionRange?.head)) {
         const { content } = view.state.doc
         const anchor = Math.max(0, Math.min(selectionRange.anchor, content.size))
         const head = Math.max(0, Math.min(selectionRange.head, content.size))
@@ -201,6 +206,16 @@ export function createEditorApi({
     } catch {
       return false
     }
+  }
+
+  // `color`: #rrggbb, or null for the document's own (a caret: the whole
+  // coloured run around it).
+  const applyTextColor = (color, selectionRange = null) => {
+    const view = viewRef.current
+    if (isDestroyed?.() || !view || !view.editable) return false
+    if (selectionRange && !restoreTextSelection(selectionRange)) return false
+    markUserEdit?.()
+    return applyTextColorInView(view, color)
   }
 
   const applyReviewMarkup = (kind, selectionRange = null) => {
@@ -510,6 +525,7 @@ export function createEditorApi({
     getMarkdown,
     toggleHighlight,
     applyTextFormat,
+    applyTextColor,
     applyReviewMarkup,
     replaceMarkdown,
     flushMarkdown,

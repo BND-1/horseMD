@@ -279,7 +279,7 @@ const semanticJson = (node, {
       // prosemirror-markdown / Milkdown practice): `~~a ~~` / `==a ==` do not
       // parse, so a blank at the edge of their run is written outside —
       // Windows double-click selects the word AND its trailing space.
-      const invisibleOnWhitespace = new Set(['strong', 'emphasis', 'link', 'html_span', 'strike_through', 'highlight', 'subscript', 'superscript'])
+      const invisibleOnWhitespace = new Set(['strong', 'emphasis', 'link', 'html_span', 'text_color', 'strike_through', 'highlight', 'subscript', 'superscript'])
       // Every run of blanks compares without those marks — at the edge of a
       // run (Milkdown moves edge blanks out) and inside it (`<font>a</font>
       // <font>b</font>` after a reprinted span is `a b` in one span). The

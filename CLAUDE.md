@@ -1155,6 +1155,29 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   formula, list / quote / footnote, source mode, copy / paste, a
   hand-written file, LF + CRLF), `test:block-gaps-ui`,
   `test:export-fidelity-ui`.
+- **Text colour** (#210, 2026-12-19; `lib/text-color.js` pure,
+  `editor-text-color.js`, `TextColorMenu.jsx`): select text → right-click ›
+  文字颜色 (toolbar:「A」card): 7 palette colours, the last custom one,
+  自定义颜色… (`<input type=color>`, desktop only), 默认颜色. Written as
+  `<span style="color:#…">`. It is its OWN mark `text_color` (open / close =
+  exact tag bytes), not `html_span`: a text holds one html_span, so a colour
+  would have excluded underline, keys, … Any authored `<span>` / `<font>`
+  whose only job is a colour is the same mark and keeps its bytes
+  (`color: true` from `convertHtmlSpans`); one that does more (Yuque's
+  `color` + `background-color`) stays html_span, and recolouring it takes
+  only its `color` out. One text, one colour: a colour inside a colour stays
+  raw HTML. It nests like a normal mark (longer outside), except `<font>`,
+  which stays innermost as Yuque writes it (`inline-serializer.js`). The
+  palette is ≥ 4.5:1 on every light theme's page; dark themes draw palette
+  colours lighter (display only: `data-hm-text-color` + app.css; the file and
+  exports keep the hex). Exports used to drop every inline `style`; a
+  colour survives now (`editor-pdf-content.js`). Pandoc drops it, GitHub
+  too; a web page's colours are not taken on paste. Fuzz with
+  `FUZZ_COLOR=1`. Locked by `test:text-color`, `test:text-color-ui`
+  (`PART=edit-LF|edit-CRLF|look|export`), `test:mark-combinations-ui`
+  (`ink`, `ink2`), `test:panel-contrast-ui`, `test:image-export-ui`. The chooser's input must
+  have been drawn before it is opened (two frames), else Chromium puts the
+  popup at the window's corner; `change` comes once, when it closes.
 - **Status bar counts** (#186; `hooks/useTextStats.js` inside StatusBar, so a
   drag never renders App; Typora / Word): characters = the visible text, not
   the Markdown length (that is 源码字符数 in the popover); 字数 = one per
@@ -3388,7 +3411,7 @@ start of a session and triage new families.
 Rich/source sync work: run the seeded fuzzer (`npm run fuzz:rich-source-ui`,
 `FUZZ_FORMAT=1` adds shortcut formatting over ranges and block conversions,
 `FUZZ_UI=1` the slash menu, block-handle drags and table row / column handles,
-`FUZZ_INDENT=1` Mod+] / Mod+[, `FUZZ_PAIRS=1` inline pairs typed out of order
+`FUZZ_INDENT=1` Mod+] / Mod+[, `FUZZ_COLOR=1` text colours, `FUZZ_PAIRS=1` inline pairs typed out of order
 and edits over whole selected blocks),
 reproduce with `scripts/lib/probe-session.mjs`, and follow
 [`docs/rich-source-fuzzing.md`](./docs/rich-source-fuzzing.md) (triage flow,

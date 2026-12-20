@@ -34,6 +34,8 @@ import { runListIndent } from './editor-list-indent.js'
 import { alignTargetOf, setImageAlign, targetAlign } from './editor-image-align.js'
 import { setBlockAlign } from './editor-block-align.js'
 import { removeHtmlSpanAtSelection } from './editor-html-span-commands.js'
+import { pickCustomTextColor } from './editor-text-color.js'
+import TextColorMenu from './TextColorMenu.jsx'
 import { settleHtmlBlocks } from './editor-html-block.js'
 import { splitMarkdown, CHUNK_THRESHOLD, CHUNK_SIZE, appendChunks } from './editor-chunked-parse.js'
 import { createBlockControls } from './editor-block-controls.js'
@@ -2465,6 +2467,15 @@ export default function Editor({
     if (applied) setCtxMenu(null)
     return applied
   }
+  const pickTextColor = (color, selection = null) => {
+    setCtxMenu(null)
+    apiRef.current?.applyTextColor?.(color, selection)
+  }
+  const pickOwnTextColor = (point, selection) => {
+    const initial = ctxMenu?.textColor?.color
+    setCtxMenu(null)
+    pickCustomTextColor({ ...point, initial, onPick: (color) => apiRef.current?.applyTextColor?.(color, selection) })
+  }
   const pickReviewMarkup = (kind, selection) => {
     const applied = apiRef.current?.applyReviewMarkup(kind, selection)
     if (applied) setCtxMenu(null)
@@ -2776,6 +2787,12 @@ export default function Editor({
                     ))}
                   </div>
                 </div>
+                <TextColorMenu
+                  t={t}
+                  state={ctxMenu.textColor}
+                  onPick={(color) => pickTextColor(color, ctxMenu.selection)}
+                  onCustom={(point) => pickOwnTextColor(point, ctxMenu.selection)}
+                />
                 <div className="block-menu-divider" />
                 <div className="block-menu-submenu-parent">
                   <button className="block-menu-item block-menu-submenu-trigger" data-context-submenu-trigger="review" aria-haspopup="menu">
@@ -2802,6 +2819,20 @@ export default function Editor({
                     ))}
                   </div>
                 </div>
+                <div className="block-menu-divider" />
+              </>
+            )}
+            {!ctxMenu.showTextFormatting && ctxMenu.textColor?.any && (
+              <>
+                <button
+                  className="block-menu-item"
+                  data-remove-text-color
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pickTextColor(null)}
+                >
+                  <span className="block-menu-short hm-text-color-letter" aria-hidden="true">A</span>
+                  <span className="block-menu-name">{t('textColor.remove')}</span>
+                </button>
                 <div className="block-menu-divider" />
               </>
             )}

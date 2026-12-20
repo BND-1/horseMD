@@ -484,8 +484,12 @@ const stripEditorAttributes = (clone) => {
     const measuredTable = el.closest('table[data-hm-pdf-table-layout="measured"]')
     const preserveTableStyle = measuredTable &&
       (el === measuredTable || (el.tagName === 'COL' && el.hasAttribute('data-hm-pdf-column')))
+    // A text colour (#210) is content: the colour as the file says it, not
+    // what a dark theme shows instead.
+    const textColor = el.classList.contains('hm-text-color') ? el.style.color : ''
     el.removeAttribute('class')
     if (!preserveTableStyle) el.removeAttribute('style')
+    if (textColor) el.style.color = textColor
     el.removeAttribute('contenteditable')
     ;[...el.attributes].forEach((attribute) => {
       if (

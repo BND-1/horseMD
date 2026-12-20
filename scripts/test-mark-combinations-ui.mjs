@@ -2,8 +2,8 @@
 // validator / source reprint, `__hmSourceReprintHarness`):
 //
 //   every pair of marks (bold, italic, strike, inline code, the three
-//   highlights, link, <kbd>, <u>, <font>; sub/superscript with the setting
-//   on) laid over each other in every shape — the same range, inside,
+//   highlights, link, <kbd>, <u>, <font>, two text colours; sub/superscript
+//   with the setting on) laid over each other in every shape — the same range, inside,
 //   across the start / end, around, next to, the whole block — in paragraphs,
 //   headings, list / task / nested items, quotes (and lists in quotes) and
 //   table cells, over CJK text, ASCII words, CJK punctuation, other blanks
@@ -67,7 +67,7 @@ const QUICK_CONTEXTS = ['paragraph', 'heading', 'task', 'quoteList', 'bodyCell']
 const root = await mkdtemp(join(tmpdir(), 'horsemd-mark-combos-'))
 const file = join(root, 'doc.md')
 // The templates for marks that only parsing can make (attrs from the source).
-await writeFile(file, 'x <kbd>k</kbd> <u>u</u> <font color="red">f</font>\n')
+await writeFile(file, 'x <kbd>k</kbd> <u>u</u> <font style="background:#eee">f</font>\n')
 const port = 29700 + process.pid % 90
 let app = null
 
@@ -92,13 +92,15 @@ const PAGE = String.raw`(job) => {
     kbd: () => spanMarks.kbd,
     u: () => spanMarks.u,
     font: () => spanMarks.font,
+    ink: () => schema.marks.text_color.create({ open: '<span style="color:#c62828">', close: '</span>' }),
+    ink2: () => schema.marks.text_color.create({ open: '<font color="blue">', close: '</font>' }),
     sub: () => schema.marks.subscript.create(),
     sup: () => schema.marks.superscript.create()
   }
   const marks = job.marks.filter((name) => M[name] && M[name]())
   let seed = job.seed
   const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n }
-  const runsOf = (block) => { const out = []; block.descendants((n) => { if (n.isLeaf) out.push([n.isText ? n.text : '<' + n.type.name + '>', n.marks.map((m) => m.type.name + (m.attrs.color ? ':' + m.attrs.color : '') + (m.attrs.tag ? ':' + m.attrs.tag : '')).sort().join('+')]); return true }); return JSON.stringify(out) }
+  const runsOf = (block) => { const out = []; block.descendants((n) => { if (n.isLeaf) out.push([n.isText ? n.text : '<' + n.type.name + '>', n.marks.map((m) => m.type.name + (m.attrs.color ? ':' + m.attrs.color : '') + (m.attrs.tag ? ':' + m.attrs.tag : '') + (m.type.name === 'text_color' ? ':' + m.attrs.open : '')).sort().join('+')]); return true }); return JSON.stringify(out) }
   // The target text block and a char-offset → position map (atoms count 1).
   const target = (doc, text) => {
     let found = null
@@ -220,7 +222,7 @@ const report = async (name, result) => {
   console.log(`  all: ${out}`)
 }
 
-const BASE_MARKS = ['strong', 'emphasis', 'strike', 'code', 'yellow', 'red', 'blue', 'link', 'link2', 'kbd', 'u', 'font']
+const BASE_MARKS = ['strong', 'emphasis', 'strike', 'code', 'yellow', 'red', 'blue', 'link', 'link2', 'kbd', 'u', 'font', 'ink', 'ink2']
 try {
   app = await launchBuiltElectron({ profileDir: join(root, 'profile'), port, appArgs: [file, '--horsemd-input-trace'] })
   for (let i = 0; i < 150; i += 1) {
@@ -254,7 +256,7 @@ try {
   }
   await sleep(800)
   assert.equal(await app.evaluate("globalThis.__hmSourceReprintHarness.parse('H~2~O').firstChild.child(1).marks[0]?.type.name"), 'subscript', 'subscript on')
-  results.subsup = await run({ cases: cases(FULL ? Object.keys(CONTEXTS) : ['paragraph', 'bullet', 'bodyCell'], TEXTS), marks: ['sub', 'sup', 'strong', 'emphasis', 'strike', 'code', 'yellow', 'link', 'kbd'], triples: 80, seed: SEED + 2, twoStage: true, cap: CAP })
+  results.subsup = await run({ cases: cases(FULL ? Object.keys(CONTEXTS) : ['paragraph', 'bullet', 'bodyCell'], TEXTS), marks: ['sub', 'sup', 'strong', 'emphasis', 'strike', 'code', 'yellow', 'link', 'kbd', 'ink'], triples: 80, seed: SEED + 2, twoStage: true, cap: CAP })
   }
   for (const [name, result] of Object.entries(results)) {
     total.count += result.count
@@ -262,7 +264,7 @@ try {
     await report(name, result)
   }
   assert.equal(total.fails, 0, `${total.fails} mark combinations fail (details above)`)
-  console.log(`PASS mark combinations: ${total.count} cases — every pair of 12 marks (bold, italic, strike, code, 3 highlights, 2 links, <kbd>, <u>, <font>; sub/superscript with the setting on) in ${contexts.length} contexts × ${Object.keys(TEXTS).length} kinds of text and ${Object.keys(ATOM_TEXTS).length} with images / formulas / breaks, partial removal, random triples, second edits on the saved text: round trip, source reprint and stable output`)
+  console.log(`PASS mark combinations: ${total.count} cases — every pair of 14 marks (bold, italic, strike, code, 3 highlights, 2 links, <kbd>, <u>, <font>, 2 text colours; sub/superscript with the setting on) in ${contexts.length} contexts × ${Object.keys(TEXTS).length} kinds of text and ${Object.keys(ATOM_TEXTS).length} with images / formulas / breaks, partial removal, random triples, second edits on the saved text: round trip, source reprint and stable output`)
 } finally {
   if (app) await stopBuiltElectron(app, { removeProfile: true })
   await rm(root, { recursive: true, force: true })

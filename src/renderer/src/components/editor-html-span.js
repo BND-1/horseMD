@@ -12,12 +12,15 @@
 // Left as raw html (the existing atom path): empty pairs (`<span id=x></span>`
 // anchors), pairs inside another such pair (two html_span marks cannot share
 // text: the outer pair is the span), unbalanced tags, and every other tag — `<a>` (a link), `<mark>`
-// (the highlight colours own it), `<img>`, ruby. A line break inside a
+// (the highlight colours own it), `<img>`, ruby. A pair that only colours its
+// text (`<span style="color:red">`, `<font color=red>`) is the `text_color`
+// mark (editor-text-color.js) and may stand inside or around another pair. A line break inside a
 // converted span is printed as usual (`  ` + newline), so the close tag lands
 // at the start of the next line exactly as Yuque writes it.
 import { $markSchema } from '@milkdown/utils'
 import { Plugin } from '@milkdown/prose/state'
 import { HTML_SPAN_TAGS } from '../lib/html-span-tags.js'
+import { colorOfOpenTag, setsTextColor } from '../lib/text-color.js'
 
 const TAG_SET = new Set(HTML_SPAN_TAGS)
 const SEPARATE_TAGS = new Set(['kbd', 'q'])
@@ -62,6 +65,28 @@ const hasVisibleContent = (nodes) => nodes.some((node) => {
 let markTags = {}
 export function setHtmlMarkTags(tags) { markTags = tags || {} }
 
+// Two pairs that cannot share text: two html_span marks, or two that both set
+// a colour (the marks do not say which is the inner one, and that one shows).
+const spansConflict = (outer, inner) =>
+  (!outer.color && !inner.color) || (setsTextColor(outer.open) && setsTextColor(inner.open))
+
+// The content of `outer`, where a pair that conflicts with it goes back to raw
+// html — the OUTER one is the editable span (a Yuque `<font>` keeps a `<b>`
+// typed in it as HTML, as before <b>/<kbd> became editable) — at any depth of
+// directly nested pairs.
+function withoutConflicts(nodes, outer, removed) {
+  return nodes.flatMap((node) => {
+    if (node.type !== 'hmHtmlSpan' || !node.tags) return [node]
+    const inner = withoutConflicts(node.children, outer, removed)
+    if (spansConflict(outer, node)) {
+      removed.add(node)
+      return [node.tags[0], ...inner, node.tags[1]]
+    }
+    node.children = inner
+    return [node]
+  })
+}
+
 export function convertHtmlSpans(children) {
   if (!Array.isArray(children) || !children.some((child) => child?.type === 'html')) {
     return { children, spans: [] }
@@ -73,7 +98,7 @@ export function convertHtmlSpans(children) {
   for (const child of children) {
     const opening = openTag(child)
     if (opening) {
-      stack.push({ tag: opening, node: child, at: out.length, nested: false })
+      stack.push({ tag: opening, node: child, at: out.length })
       out.push(child)
       continue
     }
@@ -93,22 +118,11 @@ export function convertHtmlSpans(children) {
       }
       if (top && top.tag === closing) {
         stack.pop()
-        let inner = out.splice(top.at + 1)
+        const color = colorOfOpenTag(top.node.value) != null
+        const removed = new Set()
+        const inner = withoutConflicts(out.splice(top.at + 1), { open: top.node.value, color }, removed)
         out.pop()
-        if (stack.length) stack[stack.length - 1].nested = true
-        // A pair holding another pair: the OUTER one is the editable span
-        // (two html_span marks cannot share text) and the inner pairs go back
-        // to raw html inside it — a Yuque `<font>` keeps a `<b>` typed in it
-        // as HTML, as before <b>/<kbd> became editable.
-        if (top.nested) {
-          const unwrapped = new Set()
-          inner = inner.flatMap((node) => {
-            if (node.type !== 'hmHtmlSpan' || !node.raw) return [node]
-            unwrapped.add(node)
-            return node.raw
-          })
-          for (let index = spans.length - 1; index >= 0; index -= 1) if (unwrapped.has(spans[index])) spans.splice(index, 1)
-        }
+        if (removed.size) for (let index = spans.length - 1; index >= 0; index -= 1) if (removed.has(spans[index])) spans.splice(index, 1)
         if (hasVisibleContent(inner)) {
           // `<kbd>Ctrl</kbd><kbd>V</kbd>`: two pairs right next to each
           // other are two keys. Identical marks on adjacent text merge in
@@ -127,13 +141,14 @@ export function convertHtmlSpans(children) {
             open: top.node.value,
             close: child.value,
             part,
+            ...(color ? { color } : {}),
             children: inner
           }
           const start = top.node.position?.start
           const end = child.position?.end
           if (start && end) span.position = { start: { ...start }, end: { ...end } }
-          // Its source nodes, in case an enclosing pair takes over.
-          Object.defineProperty(span, 'raw', { value: [top.node, ...inner, child], enumerable: false })
+          // Its tags' source nodes, in case an enclosing pair takes over.
+          Object.defineProperty(span, 'tags', { value: [top.node, child], enumerable: false })
           out.push(span)
           spans.push(span)
         } else {
@@ -196,7 +211,7 @@ export const htmlSpanSchema = $markSchema('html_span', () => ({
       getAttrs: (dom) => {
         const tag = dom.tagName.toLowerCase()
         const open = dom.getAttribute('data-hm-html-open')
-        return open && OPEN_RE.test(open) ? { tag, open, close: `</${tag}>`, part: dom.getAttribute('data-hm-html-part') === '1' ? 1 : 0 } : false
+        return open && OPEN_RE.test(open) && colorOfOpenTag(open) == null ? { tag, open, close: `</${tag}>`, part: dom.getAttribute('data-hm-html-part') === '1' ? 1 : 0 } : false
       }
     }
   ],
@@ -205,7 +220,7 @@ export const htmlSpanSchema = $markSchema('html_span', () => ({
     return [tag, { ...tagAttributes(mark.attrs.open), class: 'hm-html-span', 'data-hm-html-open': mark.attrs.open, ...(mark.attrs.part ? { 'data-hm-html-part': '1' } : {}) }]
   },
   parseMarkdown: {
-    match: (node) => node.type === 'hmHtmlSpan',
+    match: (node) => node.type === 'hmHtmlSpan' && node.color !== true,
     runner: (state, node, markType) => {
       state.openMark(markType, { tag: node.tag, open: node.open, close: node.close, part: node.part ? 1 : 0 })
       state.next(node.children)

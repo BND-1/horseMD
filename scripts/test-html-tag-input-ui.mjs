@@ -94,13 +94,14 @@ try {
   assert.deepEqual(p.links, ['https://example.com'], `angle autolink still links: ${JSON.stringify(p)}`)
   assert.deepEqual(p.html, [], 'nothing in that line became HTML')
 
-  // 4. Inside a Yuque <font>: the tag stays inside the font.
+  // 4. Inside a Yuque <font> that only colours (the text_color mark, #210):
+  //    an editable <b> in the colour.
   await click(app, await pointIn(app, '红色文字', 2))
   await typeTextLikeUser(app.send, '<b>粗</b>', { delayMs: 60 })
   await sleep(700)
   p = await paragraph(app, '红色')
-  assert.deepEqual(p.html, ['<b>粗</b>'], `tag typed inside <font> is HTML: ${JSON.stringify(p)}`)
-  assert.ok(await app.evaluate(`Boolean([...(${editor}).querySelectorAll('.hm-html-span [data-type=html]')].length)`), 'the HTML stays inside the font span')
+  assert.deepEqual(p.html, [], `nothing is left as raw HTML: ${JSON.stringify(p)}`)
+  assert.equal(await app.evaluate(`[...(${editor}).querySelectorAll('font.hm-text-color b.hm-html-span')].map((n) => n.textContent).join()`), '粗', 'the <b> stands inside the coloured font')
   assert.deepEqual(await warnings(app), [], 'no mismatch warning while typing tags')
 
   await app.evaluate(`document.querySelector('.hm-save-fab')?.click()`)

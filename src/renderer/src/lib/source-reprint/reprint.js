@@ -176,7 +176,7 @@ const isAutolinkLiteral = (node, mark) => {
 // Marks a blank looks the same with or without (the validator compares them
 // off whitespace; the serializer moves edge blanks out of every mark run but
 // inline code — lib/inline-serializer.js).
-const INVISIBLE_ON_BLANK = new Set(['strong', 'emphasis', 'link', 'html_span', 'strike_through', 'highlight', 'subscript', 'superscript'])
+const INVISIBLE_ON_BLANK = new Set(['strong', 'emphasis', 'link', 'html_span', 'text_color', 'strike_through', 'highlight', 'subscript', 'superscript'])
 const inlineRunsModuloAutolinks = (block) => {
   const runs = []
   const push = (text, marks) => {
@@ -1112,7 +1112,7 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
   // blanks out of every mark run): a blank whose only difference is such a
   // mark is unchanged, or the next edit reprints spans the previous publish
   // already proved equivalent. Likewise marks on a line break.
-  const INVISIBLE_ON_BLANK = new Set(['strong', 'emphasis', 'link', 'html_span', 'strike_through', 'highlight', 'subscript', 'superscript'])
+  const INVISIBLE_ON_BLANK = new Set(['strong', 'emphasis', 'link', 'html_span', 'text_color', 'strike_through', 'highlight', 'subscript', 'superscript'])
   const visibleMarks = (marks) => (marks || []).filter((mark) => !INVISIBLE_ON_BLANK.has(mark.type.name))
   const sameUnit = (left, right) => {
     if (!left || !right || left.kind !== right.kind) return false

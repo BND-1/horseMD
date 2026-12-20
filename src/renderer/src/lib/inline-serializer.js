@@ -38,8 +38,11 @@ const isBreak = (child) => child?.node?.type?.name === 'hardbreak'
 // (`**  \n`, `\\\n*`): a break at their edge moves out. HTML-spelled ones
 // hold it fine (Yuque `<font>  \nb</font>`, a red `<mark>`), and links keep
 // theirs, as Milkdown wrote them.
+// A colour too: a line break shows none, and `<span …>` alone on a paragraph's
+// first line would start an HTML block.
+const isColor = (record) => record?.type === 'hmHtmlSpan' && record.props?.color === true
 const DELIMITED = (record) => record && (record.type === 'strong' || record.type === 'emphasis' || record.type === 'delete' ||
-  record.type === 'subscript' || record.type === 'superscript' || (record.type === 'highlight' && (record.props?.color || 'yellow') === 'yellow'))
+  record.type === 'subscript' || record.type === 'superscript' || (record.type === 'highlight' && (record.props?.color || 'yellow') === 'yellow') || isColor(record))
 // HTML block start conditions 1–6 (CommonMark §4.6): these interrupt a
 // paragraph when they start a line; type 7 (any other tag) does not.
 const HTML_BLOCK_START = /^(?:<(?:script|pre|style|textarea)(?:[\s>]|$)|<!--|<\?|<![A-Za-z]|<!\[CDATA\[|<\/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:[\s/>]|$))/i
@@ -292,7 +295,12 @@ function serializeInline(state, fragment, runPlain) {
   // then schema rank). Milkdown's merge of adjacent same-kind mark nodes
   // (closeNode) runs as before.
   const priority = (mark) => mark.type.spec.priority ?? 50
-  const isSpan = (mark) => recordOf(mark).type === 'hmHtmlSpan'
+  // A colour nests like any other mark (around a shorter bold, not inside it),
+  // except in a <font>: Yuque writes `**<font>a</font>**<font>b</font>`.
+  const isSpan = (mark) => {
+    const record = recordOf(mark)
+    return record.type === 'hmHtmlSpan' && !(isColor(record) && record.props.tag === 'span')
+  }
   const build = (list) => {
     // Characters from piece `index` on that carry `mark` (an atom counts 1).
     const extent = (index, mark) => {

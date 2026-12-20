@@ -41,6 +41,8 @@ const SHORT_DOC = [
   'const answer = 42',
   '```',
   '',
+  '<span style="color:#1f7a3a">绿色的字 ■■■■</span>',
+  '',
   '最后一段 END-OF-SHORT。',
   ''
 ].join('\n')
@@ -78,6 +80,8 @@ const at = (image, x, y) => {
 const isDark = ([r, g, b]) => Math.max(r, g, b) < 110
 const isRed = ([r, g, b]) => r > 225 && g < 35 && b < 35
 const isBlue = ([r, g, b]) => b > 225 && r < 35 && g < 35
+// #1f7a3a, the text colour of one paragraph (#210).
+const isInk = ([r, g, b]) => Math.abs(r - 31) < 12 && Math.abs(g - 122) < 12 && Math.abs(b - 58) < 12
 const rowHas = (image, y, test) => {
   for (let x = 0; x < image.width; x += 1) if (test(at(image, x, y))) return true
   return false
@@ -204,6 +208,7 @@ try {
   const red = count(short, isRed)
   assert.ok(red >= 160 * 80 * 0.9, `red pixels: ${red}`)
   assert.ok(count(short, isBlue) < 50, 'red is not drawn blue (byte order)')
+  assert.ok(count(short, isInk) > 400, `coloured text keeps its colour: ${count(short, isInk)} pixels`)
   // Text from the top (the title) to the bottom (the last paragraph).
   const top = firstRow(short, isDark)
   const bottom = lastRow(short, isDark)

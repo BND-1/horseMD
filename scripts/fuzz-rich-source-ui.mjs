@@ -28,6 +28,7 @@
 //                 on a new line (`/h2`, `/table`, `/java`…), dragging a block
 //                 by its handle onto another block, the table row / column
 //                 handle menus (opt-in, like FORMAT)
+//   FUZZ_COLOR=1  also right-click a selection › 文字颜色 (#210, 2026-12-19)
 //   FUZZ_PASTE=1  also paste Markdown / plain text (code blocks, lists, tables,
 //                 quotes, math, multi-line text; LF or CRLF) like a user's
 //                 Ctrl+V (#171). Opt-in: adding ops changes what every seed
@@ -163,6 +164,10 @@ const INDENT_OPS = [
   ['indent', 5],
   ['outdent', 4],
   ['selectLines', 3]
+]
+// Text colour over a selection (the context menu's palette, also 默认颜色).
+const COLOR_OPS = [
+  ['textColor', 12]
 ]
 // Inline pairs completed out of order; edits over whole blocks.
 const PAIR_OPS = [
@@ -300,7 +305,7 @@ function normalizeDoc(json) {
       // serializer writes edge blanks outside the delimiters (`** x**` is not
       // emphasis). Inline code keeps its blanks (content).
       // Strike / highlight / sub / sup since 2026-11-04 (lib/inline-serializer.js).
-      const INVISIBLE_ON_BLANK = new Set(['strong', 'emphasis', 'link', 'html_span', 'strike_through', 'highlight', 'subscript', 'superscript'])
+      const INVISIBLE_ON_BLANK = new Set(['strong', 'emphasis', 'link', 'html_span', 'text_color', 'strike_through', 'highlight', 'subscript', 'superscript'])
       const merge = (list) => list.reduce((runs, child) => {
         const previous = runs[runs.length - 1]
         if (previous?.type === 'text' && child.type === 'text' && JSON.stringify(previous.marks || null) === JSON.stringify(child.marks || null)) {
@@ -844,6 +849,30 @@ async function performOp(app, op, rand) {
     case 'orderedList':
       await pressKey(app.send, FORMAT_KEYS[op])
       return {}
+    case 'textColor': {
+      const color = pick(rand, ['red', 'blue', 'green', 'none'])
+      // Nothing selected: some characters (or a line) beside the caret.
+      const arrow = pick(rand, ['ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowDown'])
+      const presses = arrow === 'ArrowDown' ? 1 : 1 + Math.floor(rand() * 8)
+      if (await app.evaluate('getSelection().isCollapsed')) {
+        for (let index = 0; index < presses; index += 1) await pressKey(app.send, { key: arrow, code: arrow, modifiers: SHIFT })
+      }
+      const opened = await app.evaluate(`(() => {
+        const selection = getSelection()
+        if (selection.isCollapsed || !selection.rangeCount) return false
+        selection.focusNode?.parentElement?.scrollIntoView({ block: 'center' })
+        const rect = [...selection.getRangeAt(0).getClientRects()].find((r) => r.width > 2 && r.top > 60 && r.bottom < innerHeight - 40)
+        const node = rect && document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+        if (!node?.closest('.ProseMirror')) return false
+        node.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }))
+        return true
+      })()`)
+      if (!opened) return { color, skipped: true }
+      await sleep(80)
+      const chosen = await app.evaluate(`(() => { const item = document.querySelector('[data-context-submenu=text-color] [data-text-color=${color}]'); item?.click(); return Boolean(item) })()`)
+      if (!chosen) await pressKey(app.send, { key: 'Escape', code: 'Escape' })
+      return { color, chosen }
+    }
     case 'heading': {
       const level = 1 + Math.floor(rand() * 3)
       await pressKey(app.send, { key: String(level), code: `Digit${level}`, modifiers: MOD })
@@ -991,7 +1020,7 @@ async function runSeed(seed) {
     // Start like a user: click into the document first.
     report.ops.push({ index: -1, op: 'click', target: await clickRandomText(app, rand) })
     for (let index = 0; index < opsPerSeed; index += 1) {
-      const op = weighted(rand, [...OPS, ...(process.env.FUZZ_FORMAT === '1' ? FORMAT_OPS : []), ...(process.env.FUZZ_UI === '1' ? UI_OPS : []), ...(process.env.FUZZ_PASTE === '1' ? PASTE_OPS : []), ...(process.env.FUZZ_INDENT === '1' ? INDENT_OPS : []), ...(process.env.FUZZ_PAIRS === '1' ? PAIR_OPS : [])])
+      const op = weighted(rand, [...OPS, ...(process.env.FUZZ_FORMAT === '1' ? FORMAT_OPS : []), ...(process.env.FUZZ_UI === '1' ? UI_OPS : []), ...(process.env.FUZZ_PASTE === '1' ? PASTE_OPS : []), ...(process.env.FUZZ_INDENT === '1' ? INDENT_OPS : []), ...(process.env.FUZZ_PAIRS === '1' ? PAIR_OPS : []), ...(process.env.FUZZ_COLOR === '1' ? COLOR_OPS : [])])
       let detail = {}
       try {
         detail = await performOp(app, op, rand)

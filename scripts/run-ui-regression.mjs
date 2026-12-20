@@ -153,6 +153,14 @@ const standalone = [
     script: 'scripts/test-block-align-ui.mjs'
   },
   {
+    name: 'Text colour (pure): which tags are a colour, the palette, changing / removing the colour of an authored tag',
+    script: 'scripts/test-text-color.mjs'
+  },
+  {
+    name: 'Text colour (#210): right-click and toolbar, with every mark and block, hand-written tags, undo, cells, copy / paste, dark theme, PDF / HTML, LF + CRLF',
+    script: 'scripts/test-text-color-ui.mjs'
+  },
+  {
     name: 'Backspace at the start of a quote: its first block leaves the quote, the block above stays',
     script: 'scripts/test-quote-backspace-ui.mjs'
   },

@@ -26,8 +26,13 @@ import { Plugin } from '@milkdown/prose/state'
 import { Fragment } from '@milkdown/prose/model'
 import { ParserState } from '@milkdown/kit/transformer'
 import { HTML_SPAN_TAGS } from '../lib/html-span-tags.js'
+import { setsTextColor } from '../lib/text-color.js'
 
 const SPAN_TAGS = new Set(HTML_SPAN_TAGS)
+// The marks an editable pair becomes (editor-html-span.js, editor-text-color.js).
+const SPAN_MARKS = new Set(['html_span', 'text_color'])
+const cannotShareText = (a, b) => SPAN_MARKS.has(a.type.name) && SPAN_MARKS.has(b.type.name) &&
+  ((a.type === b.type) || (setsTextColor(a.attrs.open) && setsTextColor(b.attrs.open)))
 
 const TAG_BEFORE = /<(\/?)([A-Za-z][A-Za-z0-9-]*)(?:[ \t\n][^<>￼]*)?\/?$/
 const COMMENT_BEFORE = /<!--(?:(?!-->)[^￼])*--$/
@@ -121,7 +126,7 @@ export function parseInline(raw, remark, schema) {
   let html = false
   content.forEach((node) => {
     // `<br>` parses to a line break (brToBreakRemarkPlugin), as on reopen.
-    if (node.type.name === 'html' || /^hard_?break$/.test(node.type.name) || node.marks.some((mark) => mark.type.name === 'html_span')) html = true
+    if (node.type.name === 'html' || /^hard_?break$/.test(node.type.name) || node.marks.some((mark) => SPAN_MARKS.has(mark.type.name))) html = true
   })
   return html ? content : null
 }
@@ -183,12 +188,12 @@ export function createHtmlTagInputPlugin({ getRemark, getSchema }) {
           return false
         }
         if (!parsed) return false
-        // Typed inside an editable <font>/<kbd>…: a second html_span mark
-        // cannot share that text (it would replace the outer one), so the
+        // Typed inside an editable <font>/<kbd>…: a second html_span mark (or
+        // colour) cannot share that text (it would replace the outer one), so the
         // typed pair stays raw HTML inside it — as a reopen parses it.
-        let spanInside = false
-        parsed.forEach((node) => { if (node.marks.some((mark) => mark.type.name === 'html_span')) spanInside = true })
-        if (spanInside && range.marks.some((mark) => mark.type.name === 'html_span')) {
+        let clash = false
+        parsed.forEach((node) => { if (node.marks.some((mark) => range.marks.some((outer) => cannotShareText(mark, outer)))) clash = true })
+        if (clash) {
           parsed = Fragment.from(state.schema.nodes.html.create({ value: range.raw + '>' }))
         }
         const nodes = []
