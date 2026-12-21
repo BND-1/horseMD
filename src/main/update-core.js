@@ -11,6 +11,8 @@
 //   reveal   — downloaded and shown in the folder (Linux packages need the
 //              administrator password to install)
 
+import { win32 } from 'node:path'
+
 const VERSION = String.raw`\d+\.\d+\.\d+`
 
 export function compareVersions(a, b) {
@@ -44,6 +46,39 @@ export function macBundlePath(execPath) {
 export function macBundleReplaceable(bundle) {
   if (!bundle) return false
   return !/\/AppTranslocation\//.test(bundle) && !/^\/Volumes\//.test(bundle)
+}
+
+// Windows: the NSIS installer picks its target from the registry (or its
+// default %LOCALAPPDATA%\Programs\HorseMD) and never looks at the exe that
+// asked for the update. A portable copy (dist\win-unpacked) was therefore
+// updated in a DIFFERENT folder: --force-run opened that copy, so the next
+// start of the original exe showed the old version again. /D= pins the
+// installer to the directory of the running exe — the copy the user actually
+// launched. For a normal NSIS install that directory is the same one the
+// registry named, so nothing changes there. The installer's directory
+// sanitizer checks for the app name case-insensitively (NSIS StrCmp), so a
+// path like C:\horseMD\dist\win-unpacked is accepted without appending a
+// nested HorseMD folder.
+// /D= must be the LAST argument: NSIS takes everything after it as the
+// directory (an argument such as --force-run placed after it became part of
+// the path, verified with an NSIS 3.0.4 probe).
+export function windowsInstallerArgs({ platform, execPath, relaunch }) {
+  if (platform !== 'win32') return []
+  const args = ['--updated', '/S']
+  if (relaunch) args.push('--force-run')
+  const dir = win32.dirname(String(execPath || ''))
+  // NSIS ignores a bare drive root (/D=C:\); /D=C:\. names the same folder.
+  if (dir && dir !== '.') args.push(`/D=${/^[A-Za-z]:\\$/.test(dir) ? `${dir}.` : dir}`)
+  return args
+}
+
+// /D= must reach NSIS unquoted: a quoted /D="C:\...\Target Space" is ignored
+// and the installer falls back to the registry folder again. Node quotes any
+// argument with spaces, so Windows spawns this installer verbatim (verified
+// with an NSIS 3.0.4 probe: spaced folder and spaced installer path both
+// keep --updated / --force-run and the /D= folder).
+export function windowsInstallerSpawnOptions() {
+  return { detached: true, stdio: 'ignore', windowsVerbatimArguments: true }
 }
 
 // platform / arch: process.platform / process.arch. linuxPackage: 'deb' |

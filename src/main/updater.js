@@ -35,7 +35,9 @@ import {
   parseChecksums,
   pickUpdateAsset,
   plistVersion,
-  rankSources
+  rankSources,
+  windowsInstallerArgs,
+  windowsInstallerSpawnOptions
 } from './update-core.js'
 
 const execFileAsync = promisify(execFile)
@@ -428,7 +430,11 @@ export function registerUpdater({ app, ipcMain, net, shell, sendToRenderer, requ
       }
       try {
         if (process.platform === 'win32') {
-          spawn(job.installFrom, ['--updated', '/S', ...(relaunch ? ['--force-run'] : [])], { detached: true, stdio: 'ignore' }).unref()
+          // Pin the installer to the folder of the exe that is running: a
+          // portable copy under dist\win-unpacked has no registry entry, so
+          // without /D= NSIS would update (and restart) a different copy.
+          const args = windowsInstallerArgs({ platform: process.platform, execPath: process.execPath, relaunch })
+          spawn(job.installFrom, args, windowsInstallerSpawnOptions()).unref()
         } else if (process.platform === 'darwin') {
           const bundle = macBundlePath(process.execPath)
           const script = join(dirname(job.file), 'install.sh')
