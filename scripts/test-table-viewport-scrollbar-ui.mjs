@@ -266,7 +266,38 @@ try {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
   })()`)
 
-  console.log('table viewport scrollbar: all page-width presets pannable from the middle of a tall table')
+  // The phone layout has none: a finger pans the table from any row.
+  await setViewport(0.2)
+  await sleep(220)
+  const desktopAgain = await state()
+  if (!desktopAgain.bars.some((item) => item.state === 'visible')) {
+    throw new Error('Viewport scrollbar did not come back after auto-wrap was turned off: ' + JSON.stringify(desktopAgain.bars))
+  }
+  // The middle of the table in the middle of the window (the phone layout
+  // changes the heights, so a fraction of the page lands elsewhere).
+  await evaluate(`(async () => {
+    document.querySelector('.app').classList.add('is-mobile')
+    window.dispatchEvent(new Event('resize'))
+    const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    await frames()
+    const rich = [...document.querySelectorAll('.ProseMirror')].find((n) => n.offsetParent)
+    const scrollEl = rich.closest('.editor-scroll')
+    const wr = rich.querySelector('.milkdown-table-block .table-wrapper').getBoundingClientRect()
+    const sr = scrollEl.getBoundingClientRect()
+    scrollEl.scrollTop += (wr.top + wr.height / 2) - (sr.top + sr.height / 2)
+    await frames()
+  })()`)
+  await sleep(220)
+  const phone = await state()
+  await evaluate(`document.querySelector('.app').classList.remove('is-mobile')`)
+  if (phone.nativeBarTop >= phone.scrollEl.top && phone.nativeBarTop <= phone.scrollEl.bottom) {
+    throw new Error('Phone layout check: the native scrollbar is on screen, nothing to test: ' + JSON.stringify(phone.wrapper))
+  }
+  if (phone.bars.some((item) => item.state === 'visible')) {
+    throw new Error('Viewport scrollbar shown in the phone layout')
+  }
+
+  console.log('table viewport scrollbar: all page-width presets pannable from the middle of a tall table; none in the phone layout')
   console.log(JSON.stringify(widths, null, 2))
 } finally {
   await stopBuiltElectron(app, { removeProfile: true })

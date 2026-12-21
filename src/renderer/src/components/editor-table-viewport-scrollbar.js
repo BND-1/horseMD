@@ -23,8 +23,17 @@ const BOTTOM_GAP = 6
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 
+// Phones have none: a finger pans a table from any row, and a bar pinned to
+// the bottom of the screen would only cover the text above the keyboard (the
+// image resize handles are left out there for the same reason). The phone
+// layout (`.app.is-mobile`) hides it too.
+const onPhone = () => {
+  const platform = window.api?.platform
+  return platform === 'ios' || platform === 'android'
+}
+
 export function mountTableViewportScrollbar({ host, scrollEl, cleanups }) {
-  if (!scrollEl) return
+  if (!scrollEl || onPhone()) return
 
   const bar = document.createElement('div')
   bar.className = 'hm-table-viewport-scrollbar'
@@ -115,6 +124,7 @@ export function mountTableViewportScrollbar({ host, scrollEl, cleanups }) {
     raf = 0
     if (dragging) return
     if (!host.isConnected || host.offsetParent === null ||
+      host.closest('.app')?.classList.contains('is-mobile') ||
       document.body.classList.contains('hm-table-auto-wrap') ||
       (!tableWrappers.length && !htmlBlocks.length)) {
       hide()
