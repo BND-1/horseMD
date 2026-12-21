@@ -4,6 +4,7 @@ import { mountTableActionMenuRetention } from './editor-table-action-menu.js'
 import { mountBlockGaps } from './editor-block-gaps.js'
 import { createDragSelect } from './editor-drag-select.js'
 import { mountTableInsertButtons } from './editor-table-insert-buttons.js'
+import { mountTableViewportScrollbar } from './editor-table-viewport-scrollbar.js'
 
 const clamp = (value, min, max) => {
   if (max < min) return min
@@ -937,6 +938,7 @@ export function mountEditorLayoutBindings({ view, host, cleanups, markUserEdit, 
   // After the gaps' own listener (an ancestor, so it runs first).
   const { follow: followDrag } = createDragSelect({ view, scrollEl, cleanups })
   mountBlockGaps({ view, host, scrollEl, cleanups, markUserEdit, reportActiveBlock, followDrag })
+  mountTableViewportScrollbar({ host, scrollEl, cleanups })
 
   const onBlankAreaMouseDown = (event) => {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return

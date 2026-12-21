@@ -7270,6 +7270,52 @@ body.hm-table-auto-wrap .milkdown .ProseMirror .milkdown-table-block td {
   max-width: none;
 }
 
+/* Tall + wide tables: the native horizontal scrollbar belongs to the bottom of
+   the table, which can be thousands of pixels below the visible rows. Mirror it
+   at the bottom of the visible editor area so columns can be panned from any
+   row, at every page-width preset. See editor-table-viewport-scrollbar.js. */
+.hm-table-viewport-scrollbar {
+  position: fixed;
+  z-index: 30;
+  box-sizing: border-box;
+  height: 12px;
+  padding: 3px 2px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
+  box-shadow: 0 1px 6px color-mix(in srgb, var(--muted) 18%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  cursor: default;
+  transition: opacity 0.12s var(--ease-out);
+}
+.hm-table-viewport-scrollbar[data-state='visible'],
+.hm-table-viewport-scrollbar[data-state='dragging'] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.hm-table-viewport-scrollbar-track {
+  position: relative;
+  height: 100%;
+  touch-action: none;
+}
+.hm-table-viewport-scrollbar-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--muted) 60%, transparent);
+  transition: background 0.12s var(--ease-out);
+}
+.hm-table-viewport-scrollbar:hover .hm-table-viewport-scrollbar-thumb,
+.hm-table-viewport-scrollbar[data-state='dragging'] .hm-table-viewport-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 90%, transparent);
+}
+@media print {
+  .hm-table-viewport-scrollbar { display: none !important; }
+}
+
 /* Tables — elegant borders */
 .milkdown .ProseMirror table {
   border-collapse: collapse;

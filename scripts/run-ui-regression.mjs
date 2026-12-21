@@ -189,6 +189,13 @@ const standalone = [
     script: 'scripts/test-inline-tags-ui.mjs'
   },
   {
+    // Launches its own app (fixed 1440x900 viewport) to drag the
+    // viewport-pinned table scrollbar at every editor-width preset.
+    name: 'Table viewport scrollbar: tall/wide tables pan at every page width',
+    script: 'scripts/test-table-viewport-scrollbar-ui.mjs',
+    env: { CDP_PORT: '9491' }
+  },
+  {
     name: 'Source document equivalence, select-all replacement and the dispatch wrapper (pure)',
     script: 'scripts/test-source-transaction-sync.mjs'
   },
