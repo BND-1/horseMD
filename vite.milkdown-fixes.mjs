@@ -122,6 +122,25 @@ function hmTakesWholeTables($from, $to) {
 }`
   },
   {
+    // An update that changes nothing in the table itself (only decorations: the
+    // caret's block is marked `hm-cv-keep`, cells are selected) was answered
+    // "cannot update", so ProseMirror threw the whole table away and built it
+    // again: every click into or out of a table. Its pictures loaded again,
+    // and in a large document the new, not yet drawn table was 5em high for
+    // a moment — everything below moved up, the caret left the window, and
+    // the switch to source mode, which follows only a visible caret, stayed
+    // where it was (user report 2026-12-20). There is nothing to do: true.
+    file: /[\\/]@milkdown[\\/]components[\\/]lib[\\/]table-block[\\/]index\.js$/,
+    find: `    if (node.sameMarkup(this.node) && node.content.eq(this.node.content))
+      return false;
+    this.node = node;
+    this.nodeRef.value = node;`,
+    replace: `    if (node.sameMarkup(this.node) && node.content.eq(this.node.content))
+      return true;
+    this.node = node;
+    this.nodeRef.value = node;`
+  },
+  {
     // A code block whose language is loaded already is created with its
     // highlighting, not drawn plain first and drawn again (two microtasks
     // later, so nobody saw it) — see lib/code-languages.js.
@@ -214,7 +233,7 @@ export function milkdownFixes() {
             plugins: [{
               name: 'horsemd-milkdown-fixes',
               setup(build) {
-                build.onLoad({ filter: /(list-item-block|code-block|plugin-listener[\\/]lib|prosemirror-tables[\\/]dist)[\\/]index\.js$/ }, async (args) => {
+                build.onLoad({ filter: /(list-item-block|table-block|code-block|plugin-listener[\\/]lib|prosemirror-tables[\\/]dist)[\\/]index\.js$/ }, async (args) => {
                   if (!FIXES.some((fix) => fix.file.test(args.path))) return undefined
                   const { readFile } = await import('node:fs/promises')
                   return { contents: apply(args.path, await readFile(args.path, 'utf8')), loader: 'js' }

@@ -3202,9 +3202,19 @@ body.hm-col-resizing * {
    content-visibility already skips style recalc off-screen, so no perf hit.
    .hm-cv-keep (editor-cv-keep.js) is the block holding the caret: Chromium
    places a typed character wrongly in a block it skipped (after an inline
-   atom at a paragraph end, it went to the paragraph start). */
+   atom at a paragraph end, it went to the paragraph start).
+   It keeps the same box as under content-visibility (contain: layout — its
+   margins do not collapse into its neighbours') and Chromium remembers its
+   size: without `auto` here, the block the caret LEFT fell back to the 5em
+   estimate (a 721px paragraph became 80px), the page moved by that much
+   under a click, and the caret was off screen when the user switched to
+   source mode (user report 2026-12-20). */
 .editor-scroll.hm-cv .milkdown .ProseMirror > *:not(h1):not(h2):not(h3):not(h4):not(h5):not(h6):not(.milkdown-code-block):not(.hm-cv-keep):not(:has(.hm-review-widget)) {
   content-visibility: auto;
+  contain-intrinsic-size: auto 5em;
+}
+.editor-scroll.hm-cv .milkdown .ProseMirror > .hm-cv-keep:not(h1):not(h2):not(h3):not(h4):not(h5):not(h6):not(.milkdown-code-block) {
+  contain: layout style;
   contain-intrinsic-size: auto 5em;
 }
 

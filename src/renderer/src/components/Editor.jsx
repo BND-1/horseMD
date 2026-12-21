@@ -37,7 +37,7 @@ import { removeHtmlSpanAtSelection } from './editor-html-span-commands.js'
 import { pickCustomTextColor } from './editor-text-color.js'
 import TextColorMenu from './TextColorMenu.jsx'
 import { settleHtmlBlocks } from './editor-html-block.js'
-import { splitMarkdown, CHUNK_THRESHOLD, CHUNK_SIZE, appendChunks } from './editor-chunked-parse.js'
+import { splitMarkdown, CHUNK_THRESHOLD, CHUNK_SIZE, loadWholeDocument } from './editor-chunked-parse.js'
 import { createBlockControls } from './editor-block-controls.js'
 import { convertListAtSelection, getListConversionContext } from './editor-list-conversion.js'
 import { normalizeReviewMarkupMarkdown } from '../reviewMarkup.js'
@@ -57,7 +57,7 @@ import { mountSyncEventLog } from './editor-sync-event-log.js'
 import { buildSyncReport, changedRegion, createSyncEventLog, syncReportAction } from '../lib/sync-diagnostics.js'
 import { getCommandShortcut } from '../lib/commands/shortcut-labels.js'
 import { generatedScratchMarkdown } from '../markdown-source-preservation.js'
-import { createPmPosToMarkdownOffsetMapper, pmPosToMarkdownOffset } from './editor-source-map.js'
+import { createPmPosToMarkdownOffsetMapper, markdownOffsetToPmPos, pmPosToMarkdownOffset } from './editor-source-map.js'
 import { createEditorTransactionTracer } from './editor-transaction-trace.js'
 import {
   areSourceDocumentsEquivalent,
@@ -311,11 +311,13 @@ export default function Editor({
   // biggish doc shows feedback (and lets a queued click through) before the
   // synchronous ProseMirror parse blocks the main thread.
   const isLargeDoc = (initialContent?.length || 0) > 8000
-  // Huge docs are split into chunks and parsed incrementally (see splitMarkdown):
-  // the first chunk is the editor's initial content, the rest are appended in the
-  // background after create(). `chunks` is null for normal-sized docs.
-  const chunks = (initialContent?.length || 0) > CHUNK_THRESHOLD ? splitMarkdown(initialContent, CHUNK_SIZE) : null
-  const firstContent = chunks ? chunks[0] : initialContent || ''
+  // Huge docs open in two steps (editor-chunked-parse.js): the first part is
+  // the editor's initial content, then the whole document is parsed once and
+  // its blocks are added in the background after create(). `progressive` is
+  // false for normal-sized docs.
+  const firstPart = (initialContent?.length || 0) > CHUNK_THRESHOLD ? splitMarkdown(initialContent, CHUNK_SIZE)[0] : null
+  const progressive = firstPart != null && firstPart.length < initialContent.length
+  const firstContent = progressive ? firstPart : initialContent || ''
   // Keep the source snapshot separate from Crepe's canonical serialization.
   // The first is what the user wrote; the second lets us isolate a rich-text
   // transaction instead of replacing untouched source with formatter output.
@@ -1014,7 +1016,7 @@ export default function Editor({
       readsAsOneList: (doc) => (readsAsOneList ? readsAsOneList(doc) : new Set())
     })
     crepeRef.current = crepe
-    const serializerStyleHolder = createSerializerStyleHolder(firstContent)
+    const serializerStyleHolder = createSerializerStyleHolder(initialContent || '')
 
     // Keep a small exact set of source/canonical pairs that have already been
     // proven or were created directly by opening the author's file. The store
@@ -1595,7 +1597,7 @@ export default function Editor({
       // eager-mount a CodeMirror per fence. One switch for all editors, read
       // while the blocks are built: set for this document now, not earlier
       // (another one may have been opened meanwhile).
-      chooseCodeBlockMountMode(firstContent)
+      chooseCodeBlockMountMode(initialContent || '')
       return crepe
         .create()
         .then(() => {
@@ -2268,6 +2270,25 @@ export default function Editor({
                 incrementalSerializerRef.current?.forget()
                 return live ? incrementalSerializerRef.current?.serialize(live, serializerStyleHolder.style)?.length : null
               },
+              // Every caret position of a text: its source offset and the way
+              // back (test-mode-switch-large-doc-ui.mjs).
+              offsetMap: (markdown) => {
+                const remark = crepe.editor.ctx.get(remarkCtx)
+                const doc = parseMarkdownFull(remark, view.state.schema, markdown).srcDoc
+                const toRaw = createPmPosToMarkdownOffsetMapper(markdown, doc, remark)
+                const out = []
+                doc.descendants((node, pos) => {
+                  if (!node.isTextblock) return true
+                  for (let at = 0; at <= node.content.size; at += 1) {
+                    const raw = toRaw(pos + 1 + at)
+                    const next = node.content.size > at ? node.resolve(at).nodeAfter : null
+                    const back = markdownOffsetToPmPos(markdown, raw, doc, remark)
+                    out.push({ pos: pos + 1 + at, raw, back: back?.pos, atom: back?.atom === true, char: next?.isText ? next.text[0] : null, next: next?.type.name || '', block: node.type.name, size: node.content.size })
+                  }
+                  return false
+                })
+                return out
+              },
               // Differential check of the incremental parse: each text is
               // parsed incrementally from the previous RESULT (so splices
               // build on splices) and compared with a full parse.
@@ -2329,15 +2350,15 @@ export default function Editor({
           }
           reportActiveBlock()
         }
-        if (chunks) {
-          // chunks[0] is already rendered; append the rest in the background,
-          // then finish (no rebase). `appending` suppresses onChange while the
-          // doc streams in (see the markdownUpdated handler) — managed here, not
-          // inside appendChunks, so the flag stays in this closure.
-          const rest = chunks.slice(1)
-          if (rest.length) appending = true
-          appendChunks({
-            rest,
+        if (progressive) {
+          // The first part is already rendered; the whole document goes in
+          // in the background, then finish (no rebase). `appending` suppresses
+          // onChange while it loads (see the markdownUpdated handler) —
+          // managed here, not inside loadWholeDocument, so the flag stays in
+          // this closure.
+          appending = true
+          loadWholeDocument({
+            markdown: initialContent,
             view,
             getParser: () => { try { return crepe.editor.ctx.get(parserCtx) } catch { return null } },
             isDestroyed: () => destroyed,
@@ -2345,7 +2366,7 @@ export default function Editor({
             onLoadingChange,
             onStructureChange
           }).then(() => {
-            if (rest.length) appending = false
+            appending = false
             // Source preservation needs the serializer snapshot of the complete
             // document before the first user transaction. Recording it does not
             // rebase or write the authored Markdown; without it, the first rich

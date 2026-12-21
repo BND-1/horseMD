@@ -362,15 +362,17 @@ export function useSourceModeSwitch({
       return true
     }
 
-    // The user's first input in the shown pane ends the retries: a wheel right
-    // after the switch was scrolled back, and a retry between a press and its
-    // release moved the text under the pointer (2026-12-12). Capture phase, so
-    // it counts before anything the input does.
+    // The user's first input ends the retries: a wheel right after the switch
+    // was scrolled back, and a retry between a press and its release moved the
+    // text under the pointer (2026-12-12). Anywhere in the window, not only in
+    // the shown pane: a click on an outline heading or a search result goes
+    // somewhere else too, and in a large document the retries go on for up to
+    // three seconds (2026-12-20: the page went back to the caret). Capture
+    // phase, so it counts before anything the input does.
     const inputEvents = ['wheel', 'pointerdown', 'touchmove', 'keydown']
     const onUserInput = (event) => {
       if (event.type === 'keydown' && ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return
-      const pane = sourceMode ? sourceRef.current : editorHostRef.current
-      if (pane?.contains(event.target)) supersededByUserFocus = true
+      supersededByUserFocus = true
     }
     inputEvents.forEach((name) => window.addEventListener(name, onUserInput, { capture: true, passive: true }))
 

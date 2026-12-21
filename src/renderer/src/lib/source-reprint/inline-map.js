@@ -20,6 +20,10 @@ import { HTML_SPAN_CLOSE_TAG_RE as CLOSE_TAG_RE, HTML_SPAN_OPEN_TAG_RE as OPEN_T
 const SENTINEL = '​'
 const ENTITY = /^&(?:#[xX]([0-9a-fA-F]{1,6})|#(\d{1,7})|([A-Za-z][A-Za-z0-9]{1,31}));/
 const PUNCT = /[!-/:-@[-`{-~]/
+// `![alt][ref]`, `![alt][]`, `![alt]` (alt may hold escapes and one level of
+// brackets, as link text may).
+const LABEL = String.raw`\[(?:\\[\s\S]|[^\\\[\]\n])*\]`
+const IMAGE_REFERENCE_RE = new RegExp(String.raw`^!\[(?:\\[\s\S]|[^\\\[\]\n]|${LABEL})*\](?:${LABEL})?`)
 
 const decodeEntity = (raw, index) => {
   const match = ENTITY.exec(raw.slice(index, index + 40))
@@ -211,12 +215,19 @@ export function buildInlineMap({ source, block, quoteDepth = 0 }) {
         break
       }
       case 'image':
+      case 'imageReference':
       case 'html':
       case 'inlineMath':
       case 'footnoteReference': {
         const from = cursor
+        let reference = null
         if (Number.isInteger(nodeEnd)) cursor = nodeEnd
         else if (typeof node.value === 'string' && source.startsWith(node.value, cursor)) cursor += node.value.length
+        // remark-inline-links turns `![alt][ref]` into an image without a
+        // position: skip its spelling (full, collapsed `[]`, shortcut). It
+        // failed here, so an edit in its paragraph printed the paragraph
+        // whole — every reference link in it written inline (2026-12-20).
+        else if (node.type === 'image' && (reference = IMAGE_REFERENCE_RE.exec(source.slice(cursor, bound)))) cursor += reference[0].length
         else { failed = true; return }
         units.push({ from, to: cursor, top })
         break

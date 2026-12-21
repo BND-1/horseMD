@@ -81,6 +81,7 @@ const summary = [
 ].join('\n')
 await writeFile(join(logDir, 'summary.md'), summary)
 await writeFile(join(logRoot, `${date}.md`), summary)
-for (const r of failed) await writeFile(join(logDir, `${r.name.replace(/[^a-z0-9]+/gi, '-')}.log`), r.output)
+// The regression's name lists what failed: cut, a file name holds 255 bytes.
+for (const r of failed) await writeFile(join(logDir, `${r.name.replace(/[^a-z0-9]+/gi, '-').slice(0, 80)}.log`), r.output)
 console.log(summary)
 process.exitCode = failed.length ? 1 : 0

@@ -99,7 +99,7 @@ src/preload/index.js   contextBridge → window.api (whitelisted IPC)
 src/renderer/src/
   App.jsx              shell: tabs, state, session, split, theme, lang, editor routing
   components/Editor.jsx        lifecycle orchestrator (~600 lines): Crepe create/destroy,
-                          onReady API, chunk-append, new-doc H1 init, lightbox + block-menu JSX.
+                          onReady API, huge-doc loading, new-doc H1 init, lightbox + block-menu JSX.
                           (The heavy logic was split into the editor-* modules below — see
                           docs/editor-feature-inventory.md for the full map.)
   components/{Sidebar,Tabs,Outline,CommandPalette,StatusBar,icons}.jsx
@@ -213,8 +213,8 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   document are loaded before its editor is built (`lib/code-languages.js`, at
   most 150 ms) and a code block is created with its highlighting — it was
   grey first, coloured up to 0.5 s later; formula widths are read all
-  at once, before the frame is drawn; a chunked document paints its first part
-  before the next is parsed (`lib/after-paint.js`); a session's files are read
+  at once, before the frame is drawn; a huge document paints its first part
+  before the rest goes in (`lib/after-paint.js`); a session's files are read
   16 ahead, added in order. App state that comes from localStorage is
   `useState(load)`, never `useRef(load()).current` (the 1 MB session was
   parsed on every render). The outline measures its heading offsets again
@@ -223,6 +223,27 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   paint may read layout. Locked by `test:open-work-ui` (counts layouts);
   measure with `scripts/perf/bench-open.mjs` (old and new build in turns,
   `VITE_HM_OPEN_MARKS=1` builds).
+- **Huge documents: one parse, drawn in parts** (`editor-chunked-parse.js`,
+  2026-12-20). Above 120 000 characters the editor is created with the first
+  part (cut at a blank line after 40 000 characters) for the first paint;
+  then the WHOLE text is parsed once (390 000 characters ≈ 0.3 s on the mini;
+  drawing is what is slow) and its blocks go in part by part: blocks of the
+  first part that the whole parse reads the same stay, the rest is replaced.
+  Each part used to be parsed alone: a reference link / footnote defined in
+  another part showed as text and an edit in its paragraph SAVED it escaped
+  (`\[a]\[ref]`, link gone, no warning); a loose list, `$$` with blank
+  lines, an HTML block … across a cut split in two. While it loads no
+  plugin's appendTransaction runs (`skipWhileLoading`: they tidy edits and
+  saw half a document — every footnote reference became text) and the steps
+  are not in the undo history (undo right after opening took the rest of the
+  document out). Things read from the text before create() read the WHOLE
+  text (list style, code-block mount mode). Locked by
+  `test:large-doc-whole-parse-ui` (every construct that can hold a blank line
+  across the cut, references both ways, undo, edits saved byte for byte,
+  LF + CRLF). Found with it: `![alt][ref]` loses its position in
+  remark-inline-links, and the reprint's inline map then printed the whole
+  paragraph (every reference link in it written inline); it skips the
+  reference spelling now (`IMAGE_REFERENCE_RE`, inline-map.js).
 - **Raw HTML rendering**: Milkdown's `html` node shows markup as escaped text;
   we add a ProseMirror node view (`renderHtmlNodeView` in `Editor.jsx`) that
   renders recognized block HTML (e.g. `<table>`) as real, sanitized DOM.
@@ -652,6 +673,34 @@ guide/                 VitePress user tutorial + versioned current-app screensho
     locates the BLOCK (by visible text + occurrence index), then converts the
     in-block char offset — robust against repeated words and against image/link
     atoms that make global visible-char indices diverge between modes.
+  - **One pairing of all blocks** (2026-12-20, user report: in a large file
+    with pictures and tables the caret was elsewhere after a switch). The map
+    searched each block by its text, then by its number; Milkdown's
+    `image-block` was not known as a block, so behind every picture the
+    numbers were off by one (empty cells, repeated text found the wrong
+    block), and text after a soft break has no position (Milkdown splits it
+    off), so it mapped to the start of its paragraph. Now
+    `lib/pair-sequences.js` pairs the two block lists once per (source,
+    document), and every block has one item per ProseMirror position
+    (`collectInlineItems` / `collectCodeItems`: soft breaks, escapes,
+    entities, code in lists and CRLF files, inline HTML, footnotes). A new
+    mdast / PM node kind has to be added there. Two causes moved the page so
+    that the caret was no longer visible (and the switch did not follow it):
+    `hm-cv-keep` had no `contain-intrinsic-size: auto`, so the block the
+    caret LEFT fell back to 5em (721 → 80 px), and Milkdown's table view
+    answered "cannot update" when only a decoration changed, so every click
+    into a table built it again (`vite.milkdown-fixes.mjs`). Locked by
+    `test:mode-switch-large-doc-ui` (2.2 million caret positions: every repo
+    file + spec example, LF / CRLF / BOM; real clicks on 10 K, 220 K CRLF and
+    420 K documents). Run it after any change to the parse, the caret or
+    content-visibility.
+  - **The settle retries end at the first input anywhere** (2026-12-20):
+    after a switch the caret is brought back into view for up to 3 s while
+    the layout settles. Only input inside the shown pane ended that, so an
+    outline heading (a search result, a review item) clicked right after the
+    switch was scrolled back to the caret (6 of 6 in a 220 K document).
+    Found by a click test that moved only on Windows: a script that scrolls
+    is not input — tests start with a real wheel event.
   - **Follow vs keep by caret visibility** (`useSourceModeSwitch.js` `toggleSource` + effect,
     `scrollAnchor.js` facade → `mode-caret-anchor.js`): rich caret
     visible (editing) → restore caret + follow it (scrollIntoView/focus); caret

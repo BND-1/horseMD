@@ -219,6 +219,16 @@ try {
   }
   await waitFor(onScreen, `outline jump target not on screen: ${JSON.stringify({ target: await rectOf(block('h3', '小节B')), viewport: await app.evaluate('innerHeight') })}`)
 
+  // It scrolls there: the heading at the top, or the page at its end. (Opening
+  // the fold used to rebuild the table in it and the heading after it, so the
+  // jump aimed at an element that was gone and the page stayed where it was.)
+  const scroller = `(${editor}).closest('.editor-scroll')`
+  const jumped = () => app.evaluate(`(() => { const sc = ${scroller}; return sc.scrollTop > 0 && (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2 || Math.abs(${block('h3', '小节B')}.getBoundingClientRect().top - sc.getBoundingClientRect().top) < 12) })()`)
+  await waitFor(jumped, 'the outline jump into a folded section did not scroll to the heading')
+  await sleep(700) // the jump holds the place until the page has settled
+  await app.evaluate(`${scroller}.scrollTop = 0`)
+  await waitFor(() => app.evaluate(`${scroller}.scrollTop === 0`), 'the page did not go back to the top')
+
   // 9. Source mode and back keeps the folds and the bytes.
   await click({ x: (await hoverToggle(H1)).x, y: (await hoverToggle(H1)).y })
   await waitFor(async () => !(await shownBlocks()).includes('A正文'), 'fold before source switch')

@@ -804,6 +804,14 @@ const standalone = [
     script: 'scripts/test-cv-caret-ui.mjs'
   },
   {
+    name: 'Switching modes keeps the caret in documents of any size (pictures, tables, LF + CRLF)',
+    script: 'scripts/test-mode-switch-large-doc-ui.mjs'
+  },
+  {
+    name: 'Huge documents read as their whole text parses (references across parts) and edits save byte for byte',
+    script: 'scripts/test-large-doc-whole-parse-ui.mjs'
+  },
+  {
     name: 'Opening a document: few layouts however many code blocks and formulas, files in order',
     script: 'scripts/test-open-work-ui.mjs'
   },

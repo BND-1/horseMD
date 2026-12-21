@@ -25,6 +25,13 @@ export async function connectCdp({
   let id = 0
   ws.addEventListener('message', (event) => {
     const message = JSON.parse(event.data)
+    // The page's process died: nothing that waits for it is ever answered
+    // (the nightly run of 2026-12-20 stood still for 13 hours).
+    if (message.method === 'Inspector.targetCrashed') {
+      for (const { reject, what } of pending.values()) reject(new Error(`The page crashed while running ${what}`))
+      pending.clear()
+      return
+    }
     if (!message.id || !pending.has(message.id)) return
     const request = pending.get(message.id)
     pending.delete(message.id)
@@ -49,6 +56,7 @@ export async function connectCdp({
     pending.set(callId, { resolve, reject, what: `${method} ${String(params.expression || '').slice(0, 200)}` })
     ws.send(JSON.stringify({ id: callId, method, params }))
   })
+  await send('Inspector.enable')
   const evaluate = async (expression) => {
     const response = await send('Runtime.evaluate', {
       expression,

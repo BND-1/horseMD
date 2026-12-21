@@ -208,9 +208,17 @@ const cases = (contexts, texts) => {
   }
   return out
 }
+// One text in one context per call: nothing a call made is freed before it
+// ends, and all of them in one filled the page's 4 GB (2026-12-20, when the
+// two text colours came in: the page crashed after nine minutes).
 const run = async (job) => {
-  const raw = await app.evaluate(`(${PAGE})(${JSON.stringify(job)})`)
-  return raw
+  const total = { count: 0, fails: [] }
+  for (const [index, one] of job.cases.entries()) {
+    const part = await app.evaluate(`(${PAGE})(${JSON.stringify({ ...job, cases: [one], seed: job.seed + index * 7919, cap: Math.max(0, job.cap - total.fails.length) })})`)
+    total.count += part.count
+    total.fails.push(...part.fails)
+  }
+  return total
 }
 const report = async (name, result) => {
   const out = join(tmpdir(), `horsemd-mark-combos-${name}.json`)

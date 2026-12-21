@@ -106,6 +106,8 @@
     "test:review-scan-budget": "node scripts/test-review-scan-budget.mjs",
     "test:unchanged-source-reconcile-ui": "node scripts/test-unchanged-source-reconcile-ui.mjs",
     "profile:redis-interaction": "node scripts/profile-redis-interaction.mjs",
+    "test:mode-switch-large-doc-ui": "node scripts/test-mode-switch-large-doc-ui.mjs",
+    "test:large-doc-whole-parse-ui": "node scripts/test-large-doc-whole-parse-ui.mjs",
     "test:mode-switch-raw-offset-ui": "node scripts/test-mode-switch-raw-offset-ui.mjs",
     "test:codeblock-scroll-stability-ui": "node scripts/test-codeblock-scroll-stability-ui.mjs",
     "test:source-text-fidelity": "node scripts/test-source-text-fidelity.mjs",
