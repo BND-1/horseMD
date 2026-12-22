@@ -477,6 +477,10 @@ const LIST_MARKER = /^([ \t]*)([-*+]|\d{1,9}[.)])([ \t]+|(?=\r?\n)|$)/
 // incrementally from a cached neighbour (incremental-parse.js). Results are
 // only read.
 const legacyParsed = new WeakMap()
+// Fewer escapes in a new text block (withFewerEscapes): tried only for a
+// block this long, with at most this many escapes (each try is one parse).
+const FEWER_ESCAPES_MAX_LENGTH = 20000
+const FEWER_ESCAPES_MAX_TRIES = 48
 // A unified processor is callable (typeof 'function'), so test for both.
 const cacheKey = (remark) => (remark && (typeof remark === 'object' || typeof remark === 'function') ? remark : null)
 // `parseTree` (optional) builds the editor document from the mdast already
@@ -904,7 +908,58 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
     const separator = preferTight && tightAllowed(parts[index - 1].node, part.node) ? '\n' : '\n\n'
     return out + separator + part.text
   }, '')
-  const leafText = (node) => withSentinels(serializeNodes([node]))
+  // A NEW paragraph / heading is the serializer's spelling, which escapes
+  // every character that could ever be syntax: a typed `` ``ad `` was saved
+  // as `` \``ad ``, a lone backtick as `` \` `` (user report 2026-12-22: the
+  // source showed backslashes nobody typed, and the file read wrong in other
+  // apps). Typing into an EXISTING block already writes what was typed
+  // ('minimal' patches); the first character of a new line did not. Here the
+  // escapes are taken out again where the block alone still means exactly
+  // the editor's block (the projection, the save check's definition): all
+  // at once, else one by one. The whole result is verified as before, and
+  // the 'full' level keeps the serializer's spelling.
+  const escapeAt = (text) => {
+    const at = []
+    for (let index = 0; index < text.length; index += 1) {
+      if (text[index] !== '\\') continue
+      if (/[!-\/:-@[-`{-~]/.test(text[index + 1] || '')) at.push(index)
+      index += 1
+    }
+    return at
+  }
+  const withFewerEscapes = (printed, node) => {
+    if (escape !== 'minimal' || typeof parse !== 'function') return printed
+    if (node.type.name !== 'paragraph' && node.type.name !== 'heading') return printed
+    if (printed.length > FEWER_ESCAPES_MAX_LENGTH || !printed.includes('\\')) return printed
+    const target = textblockMeaning(node)
+    if (target == null) return printed
+    const meaningOf = (text) => {
+      let doc
+      try { doc = parse(text) } catch { return null }
+      if (!doc || doc.childCount !== 1 || doc.firstChild.type !== node.type) return null
+      return textblockMeaning(doc.firstChild)
+    }
+    const at = escapeAt(printed)
+    if (!at.length || at.length > FEWER_ESCAPES_MAX_TRIES) return printed
+    // The serializer's own spelling must read as the block (a footnote or a
+    // reference link means something else alone): else nothing is tried.
+    if (meaningOf(printed) !== target) return printed
+    const without = (drop) => {
+      let out = ''
+      let from = 0
+      for (const index of drop) { out += printed.slice(from, index); from = index + 1 }
+      return out + printed.slice(from)
+    }
+    const all = without(at)
+    if (meaningOf(all) === target) return all
+    let dropped = []
+    for (const index of at) {
+      const trial = [...dropped, index]
+      if (meaningOf(without(trial)) === target) dropped = trial
+    }
+    return dropped.length ? without(dropped) : printed
+  }
+  const leafText = (node) => withSentinels(withFewerEscapes(serializeNodes([node]), node))
   const printNode = (node, oldMd = null) => {
     const name = node.type.name
     const moved = oldMd ? null : movedText(node)

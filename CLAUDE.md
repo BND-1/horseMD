@@ -2594,8 +2594,16 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   patches → text blocks printed whole → changed top-level blocks printed
   whole (`top`) → the whole document (`document`: the serializer's own
   output, which is the projection) → a pause only if even that fails the
-  guard. Commands (list conversion, slash blocks, front matter / inline
-  code values) publish its reprint right away. Kept besides it: raw pastes
+  guard. A NEW paragraph / heading is the serializer's spelling with every
+  escape it does not need taken out (`withFewerEscapes`, level `minimal`
+  only; user report 2026-12-22: typed `` ``ad `` / `` ` `` / `a*b` were saved
+  `` \``ad `` / `` \` `` / `a\*b` — typing into an existing block already
+  wrote what was typed, the first character of a new line did not): all at
+  once, else one by one, each kept only when the block alone still has the
+  editor block's projection; a lone `*` `-` `+` `#` `>` `1.` keeps its
+  escape. Locked by `test:typed-symbols-ui`. Commands (list conversion,
+  slash blocks, front matter / inline code values) publish its reprint
+  right away. Kept besides it: raw pastes
   and select-all replacements (their own bytes, else the reprint), history
   restore (undo back to a recorded document). New untitled documents go
   through the reprint too (their untouched empty title placeholder is

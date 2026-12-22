@@ -121,6 +121,10 @@ const standalone = [
     script: 'scripts/test-table-typed-ui.mjs'
   },
   {
+    name: 'Typed symbols: a new line is saved as typed (no needless backslashes), needed escapes kept, LF + CRLF',
+    script: 'scripts/test-typed-symbols-ui.mjs'
+  },
+  {
     name: 'Activity bar toggles the sidebar (VS Code); no collapse button, no status-bar language switch',
     script: 'scripts/test-activity-bar-toggle-ui.mjs'
   },
