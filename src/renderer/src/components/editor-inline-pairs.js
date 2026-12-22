@@ -24,7 +24,7 @@ import { Decoration, DecorationSet } from '@milkdown/prose/view'
 import { HTML_SPAN_TAGS } from '../lib/html-span-tags.js'
 import { ATOM, CODE, completedPair, pairEndingAt } from '../lib/inline-pairs.js'
 import { parseInline } from './editor-html-input.js'
-import { enterToken } from './editor-html-token-editing.js'
+import { enterToken, leaveToken } from './editor-html-token-editing.js'
 
 const key = new PluginKey('hm-inline-pairs')
 const SPAN_TAGS = new Set(HTML_SPAN_TAGS)
@@ -107,6 +107,13 @@ export function inlinePairsPlugin({ getRemark, parse, getSyntax = () => ({}), is
       const node = text?.childCount === 1 ? text.firstChild : null
       return node?.text === 'x' && node.marks.length === 1 && node.marks[0].type.name === 'link' ? [node.marks[0]] : [null]
     }
+    if (pair.kind === 'autolink') {
+      // `<https://…>` as the parser reads it: the URL as text, linked.
+      const line = parse(doc.textBetween(pair.from, pair.to)).firstChild
+      const node = line?.childCount === 1 ? line.firstChild : null
+      const url = doc.textBetween(pair.contentFrom, pair.contentTo)
+      return node?.text === url && node.marks.length === 1 && node.marks[0].type.name === 'link' ? [node.marks[0]] : [null]
+    }
     return [create(pair.kind)]
   }
 
@@ -162,6 +169,7 @@ export function inlinePairsPlugin({ getRemark, parse, getSyntax = () => ({}), is
     // in the pair (inline code, or a save) it goes on inside.
     if (inside && pair.kind === 'code') enterToken(tr, marks[0], context)
     else if (inside) tr.setStoredMarks(marks.reduce((all, mark) => mark.addToSet(all), context))
+    else if ((caret === pair.from || caret === pair.to) && pair.kind === 'code') leaveToken(tr, context)
     else if (caret === pair.from || caret === pair.to) tr.setStoredMarks(context)
     return tr
   }
@@ -208,7 +216,8 @@ export function inlinePairsPlugin({ getRemark, parse, getSyntax = () => ({}), is
       if (!pair) return state.tr.setMeta(key, 'done')
       const { from, to } = state.selection
       const left = to <= pair.from || from >= pair.to
-      if (!left && !now && pair.kind !== 'code') return null
+      // Inline code and `<https://…>` convert at once, as when typed in order.
+      if (!left && !now && pair.kind !== 'code' && pair.kind !== 'autolink') return null
       let tr = null
       try { tr = convert(state, pair) } catch { tr = null }
       if (!tr) return state.tr.setMeta(key, 'done')

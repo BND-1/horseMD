@@ -2255,6 +2255,26 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   images: a typed image alone on its line becomes the image block, the caret
   below). Left as typed: double-backtick code, `src/**/foo/**`. Locked by
   `test:inline-pairs`, `test:inline-pairs-ui`; fuzz with `FUZZ_PAIRS=1`.
+  `<https://…>` / `<mailto:…>` are a pair too (kind `autolink`, converted at
+  once like code).
+- **No handleTextInput acts while an IME composes** (PR #213, 2026-12-22;
+  Windows with an input method installed — even in English mode every key is
+  composed). ProseMirror hands composed text to handleTextInput while the
+  composition runs; a handler that dispatched its own transaction then
+  redrew the text under Chromium's composition, which was lost, and the
+  commit arrived as a plain insertText: one key, two characters (`` ` `` →
+  `` `` ``, `<b>x</b>>`, `<https://a.com>>`). editor-inline-code.js,
+  editor-html-input.js and editor-autolink.js now return false while
+  `view.composing` (as prosemirror-inputrules, the token, list-indent and
+  task-list plugins already did); the pair converts when the composition
+  ends, through inline-pairs. Milkdown's own inline-code input rule is off
+  (`input-rule-guards.js`): ProseMirror runs input rules again on
+  compositionend, and it made the code with the browser's caret left inside
+  — the next composed word became code. The token plugin does not read the
+  side back from the DOM after a composition when a transaction set it
+  since (`leaveToken` from inline-pairs). A new handleTextInput must check
+  `view.composing`. Locked by `test:ime-delimiters-ui` (every key composed
+  through CDP's IME calls).
 - **Inline HTML** (`editor-html.js`): Milkdown splits `<span>x</span>` into
   open/text/close atom nodes; `remarkMergeInlineHtml` coalesces a balanced
   open…close run into one html node so the node view can render it. Block tags →

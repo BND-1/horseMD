@@ -17,6 +17,7 @@ const RULES = [
   { kind: 'code', closes: lastIs('`'), re: /(?<![`\\])`([^`￼]+)`$/ },
   { kind: 'image', closes: lastIs(')'), reach: LINK_REACH, re: new RegExp(String.raw`(?<!\\)!\[([^[\]\\￼]*)\]` + DESTINATION) },
   { kind: 'link', closes: lastIs(')'), reach: LINK_REACH, re: new RegExp(String.raw`(?<![!\\\]])\[((?!\^)[^[\]\\]+)\]` + DESTINATION) },
+  { kind: 'autolink', closes: lastIs('>'), re: /(?<!\\)<((?:https?|ftp):\/\/[^\s<>￼]+|mailto:[^\s<>￼]+)>$/i },
   { kind: 'html', closes: lastIs('>'), re: /(?<!\\)<([A-Za-z][A-Za-z0-9-]*)(?:[ \t][^<>￼]*)?>([^<>￼]+)<\/\1>$/ },
   { kind: 'strong-emphasis', closes: lastIs('*'), width: 3, re: /(?<![*\\/])\*{3}((?!\s)[^*]*[^*\s\\])\*{3}$/ },
   { kind: 'strong-emphasis', closes: lastIs('_'), width: 3, next: /\w/, re: /(?<![\w\\/])_{3}((?!\s)[^_]*[^_\s\\])_{3}$/ },

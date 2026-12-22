@@ -69,54 +69,26 @@ function closingDelimiterRange(state, pos, type) {
 // at its edges, arrows, clicks, the backticks shown while inside, IME — is
 // the token plugin's (editor-html-token-editing.js), shared with <kbd>.
 export function createInlineCodeEditingPlugin({ onEdit, onValueChange } = {}) {
-  // Chromium commits some keyboard input as `insertCompositionText` and then
-  // repeats the same key as a plain `insertText` (input trace:
-  // keydown Process → compositionupdate "`" → insertCompositionText →
-  // insertText, often with no compositionend in between, because the next
-  // keystroke starts a new composition over the same text). Only the first is
-  // the character: owning the second typed two backticks for one keystroke.
-  // This is not about the IME's language state — an installed input method
-  // reports the backtick key this way even in English mode.
-  //
-  // The composition only wrote when the document changed since
-  // `compositionstart` — a repeated key can start a composition whose update
-  // changes nothing (the browser composes the same character again). Comparing
-  // the character before the caret is not enough there: it is the previous,
-  // separately typed backtick, and swallowing it lost the second one.
-  let compositionOpen = false
-  let compositionEndedAt = 0
-  let compositionStartDoc = null
-  const alreadyComposed = (state, from, text) => {
-    // The composition wrote only when the document changed since it started.
-    if (!compositionStartDoc || state.doc === compositionStartDoc) return false
-    if (!compositionOpen && Date.now() - compositionEndedAt > 200) return false
-    if (from < text.length) return false
-    return state.doc.textBetween(from - text.length, from, '\ufffc', '\ufffc') === text
-  }
   return new Plugin({
     key: inlineCodeEditingKey,
     props: {
-      handleDOMEvents: {
-        compositionstart(view) {
-          compositionOpen = true
-          compositionStartDoc = view.state.doc
-          return false
-        },
-        compositionend() {
-          compositionOpen = false
-          compositionEndedAt = Date.now()
-          return false
-        }
-      },
       handleTextInput(view, from, to, text) {
+        // Never while an IME composes (prosemirror-inputrules does the same,
+        // and so does the token plugin): the composed backtick is the
+        // browser's, ProseMirror reads it. Taking it over inserted one into
+        // the state while Chromium was still composing it; the redraw lost
+        // the composition, and its commit inserted a second one — one key,
+        // two backticks (Windows with an input method installed, even in
+        // English mode: the key is composed; PR #213, 2026-12-22). A
+        // composed closing backtick makes the pair through the inline-pairs
+        // plugin once the composition ends.
+        if (view.composing) return false
         const { state } = view
         const type = inlineCodeType(state)
         if (!type || from !== to || text !== '`') return false
-        const composed = alreadyComposed(state, from, text)
         // Inside inline code a backtick is the token plugin's (end: leave the
-        // code; elsewhere: a literal backtick in the code). A composed one is
-        // already in the document.
-        if (tokenAtCaret(state)?.kind === 'code') return composed
+        // code; elsewhere: a literal backtick in the code).
+        if (tokenAtCaret(state)?.kind === 'code') return false
 
         // Crepe's built-in inline-code input rule consumes delimiter keystrokes.
         // Own them here so an opener stays literal until a valid closing single
@@ -134,8 +106,6 @@ export function createInlineCodeEditingPlugin({ onEdit, onValueChange } = {}) {
           placeDomSelectionOnInlineCodeBoundarySide(view, markedTo, 1)
           return true
         }
-        // The composition's own insertion is already the character typed.
-        if (composed) return true
 
         const tr = state.tr.insertText(text, from, to)
         tr.setSelection(TextSelection.create(tr.doc, from + 1))

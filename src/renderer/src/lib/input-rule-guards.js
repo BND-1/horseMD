@@ -26,6 +26,9 @@ const REPLACED = new Map([
   [String.raw`(?<![\w:/])(~{1,2})(.+?)\1(?!\w|\/)`, /(?<![\w:/~\\])(~~)((?!\s)[^~]*[^~\s\\])\1$/]
 ])
 
+// Milkdown's inline-code rule (preset-commonmark `inlineCodeInputRule`).
+const INLINE_CODE_RULE = '(?:`)([^`]+)(?:`)$'
+
 export function guardMarkInputRules(rules, schema) {
   if (!Array.isArray(rules) || !schema) return 0
   const code = schema.marks.inlineCode || schema.marks.code_inline
@@ -37,9 +40,16 @@ export function guardMarkInputRules(rules, schema) {
       rule.match = replacement
       patched += 1
     }
-    // The inline-code rule itself builds code from backticks; every other
-    // mark rule stays out of text that is already code.
-    if (code && !/`/.test(rule.match.source)) {
+    // Crepe's inline-code rule is never needed: every backtick typed is
+    // editor-inline-code.js's, and one composed by an IME is converted by
+    // the inline-pairs plugin when the composition ends. ProseMirror runs
+    // input rules again on compositionend, and this one then made the code
+    // with the browser's caret left inside it: the next word typed through
+    // the input method became code (PR #213 follow-up, 2026-12-22).
+    if (rule.match.source === INLINE_CODE_RULE) {
+      rule.handler = () => null
+    } else if (code && !/`/.test(rule.match.source)) {
+      // every other mark rule stays out of text that is already code
       const handler = rule.handler
       rule.handler = (state, match, start, end) => {
         if (start < end && state.doc.rangeHasMark(start, end, code)) return null

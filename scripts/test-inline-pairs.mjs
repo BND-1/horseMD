@@ -9,6 +9,7 @@ const PAIRS = [
   ['***', 'both', '***', 'strong-emphasis'], ['___', 'both', '___', 'strong-emphasis'], ['~~', 'del', '~~', 'strike_through'], ['==', 'hi', '==', 'highlight'],
   ['~', '2', '~', 'subscript'], ['^', '2', '^', 'superscript'], ['$', 'x^2', '$', 'math'], ['[', '文字', '](https://a.cn/x_(y))', 'link'],
   ['![', 'alt', '](p.png)', 'image'], ['![', '', '](my pic.png "题")', 'image'], ['<u>', 'un', '</u>', 'html'], ['<kbd class="a">', 'K', '</kbd>', 'html'],
+  ['<', 'https://a.cn/x_(y)', '>', 'autolink'], ['<', 'mailto:a@b.cn', '>', 'autolink'],
   ['**', 'a_b', '**', 'strong'], ['**', '3*4', '**', 'strong'], ['__', 'a_b', '__', 'strong'], ['**', `用 ${CODE}${CODE} 装`, '**', 'strong'], ['*', `图 ${ATOM} 片`, '*', 'emphasis']
 ]
 // Every order in which the last character typed can be any of them.
@@ -41,7 +42,7 @@ none('a *b* c', 'a *bd* c', 4, 4, 5, 'typing inside a literal pair')
 none('a *bd* c', 'a *b* c', 4, 5, 4, 'deleting inside a literal pair')
 none('', '看 `x` 和 **y**', 0, 0, 13, 'pasted whole')
 // No pair at all.
-for (const text of ['2 * 3 * 4', 'a ** b ** c', 'a ~~ b ~~', 'a == b == c', '`` `', '\\*x*', '*x\\*', '\\`x`', 'snake_case_name', 'src/**/a/**', '{~~a~>b~~}', '{==a==}', '价 $3，价 $5', 'f[](x)', '[x]()', '![a]()', '[^1](x)', '~x~', 'x^2^', '<b></b>', '1~2天，3~4元', '* a *', '****', '$$']) {
+for (const text of ['2 * 3 * 4', 'a ** b ** c', 'a ~~ b ~~', 'a == b == c', '`` `', '\\*x*', '*x\\*', '\\`x`', 'snake_case_name', 'src/**/a/**', '{~~a~>b~~}', '{==a==}', '价 $3，价 $5', 'f[](x)', '[x]()', '![a]()', '[^1](x)', '~x~', 'x^2^', '<b></b>', '<a.cn>', '<https://a b>', '\\<https://a.cn>', '1~2天，3~4元', '* a *', '****', '$$']) {
   for (let at = 0; at < text.length; at += 1) {
     const pair = completedPair({ before: text.slice(0, at) + text.slice(at + 1), after: text, from: at, oldTo: at, to: at + 1 }, {})
     assert.equal(pair, null, `${text} at ${at}: ${JSON.stringify(pair)}`)

@@ -139,7 +139,10 @@ export function createHtmlTagInputPlugin({ getRemark, getSchema }) {
   return new Plugin({
     props: {
       handleTextInput(view, from, to, text) {
-        if (text !== '>' || from !== to) return false
+        // Never while an IME composes (see editor-inline-code.js): replacing
+        // the composed `>` lost the composition and its commit typed a second
+        // one. The inline-pairs plugin converts once the composition ends.
+        if (text !== '>' || from !== to || view.composing) return false
         const { state } = view
         const $from = state.doc.resolve(from)
         const parent = $from.parent

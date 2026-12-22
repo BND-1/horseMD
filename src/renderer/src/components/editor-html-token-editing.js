@@ -116,6 +116,12 @@ export function enterToken(tr, mark, context) {
   return tr.setStoredMarks(mark.addToSet(withoutTokens(context))).setMeta(INSIDE, 'in')
 }
 
+// For a transaction that makes a token ending (or starting) at its caret:
+// outside it, as after a closing backtick typed in order.
+export function leaveToken(tr, context) {
+  return tr.setStoredMarks(withoutTokens(context)).setMeta(INSIDE, 'out')
+}
+
 // `pos` of the state before `transactions`, in the state after them.
 function mapPos(transactions, pos) {
   return transactions.reduce((at, tr) => tr.mapping.map(at, -1), pos)
@@ -284,6 +290,13 @@ export function createHtmlTokenEditingPlugin({ onEdit, onValueChange } = {}) {
   let pluginView = null
   // The caret's token edge when an IME composition started: { doc, head, inside }.
   let composing = null
+  // When the last composition started, and the last side a transaction set
+  // ({ doc, at }): a side decided after the composition began (the inline
+  // pair the composed backtick completed, editor-inline-pairs.js) is not
+  // read back from the DOM — the composed text is gone, and the browser's
+  // caret was left inside the new <code> (the next word became code).
+  let composedAt = -1
+  let decided = null
   return new Plugin({
     key: tokenKey,
     // A caret that lands on a token edge without a decided side (click next
@@ -295,6 +308,7 @@ export function createHtmlTokenEditingPlugin({ onEdit, onValueChange } = {}) {
       // stored marks are set (prosemirror-view updateStateInner), which tore
       // every composed word at a token edge apart. The side is settled from
       // the DOM once it ends (compositionend → alignSideWithDom).
+      if (transactions.some((tr) => tr.getMeta(INSIDE))) decided = { doc: newState.doc, at: performance.now() }
       if (pluginView && fromComposition(pluginView)) return null
       if (transactions.some((tr) => tr.getMeta(INSIDE))) return null
       const context = caretContext(newState)
@@ -370,6 +384,7 @@ export function createHtmlTokenEditingPlugin({ onEdit, onValueChange } = {}) {
         // After an IME composition the browser's caret is where the text went:
         // a token edge inside the token's element means the caret is inside.
         compositionstart(view) {
+          composedAt = performance.now()
           const context = caretContext(view.state)
           composing = context && !context.within && (context.before || context.after)
             ? { doc: view.state.doc, head: context.head, inside: context.inside || null }
@@ -382,7 +397,14 @@ export function createHtmlTokenEditingPlugin({ onEdit, onValueChange } = {}) {
           const started = composing
           // now, after ProseMirror's compositionend flush (20 ms), and once
           // more after its late read of the last change
-          for (const delay of [0, 40, 200]) setTimeout(() => { if (!view.isDestroyed && !view.composing) alignSideWithDom(view, started) }, delay)
+          const startedAt = composedAt
+          for (const delay of [0, 40, 200]) {
+            setTimeout(() => {
+              if (view.isDestroyed || view.composing) return
+              if (decided && decided.at >= startedAt && decided.doc === view.state.doc) placeDomCaret(view, { afterCancel: true })
+              else alignSideWithDom(view, started)
+            }, delay)
+          }
           return false
         },
         // The tags push the key aside when they appear, so a second click on

@@ -125,6 +125,10 @@ const standalone = [
     script: 'scripts/test-typed-symbols-ui.mjs'
   },
   {
+    name: 'IME delimiters: a composed ` / > is one character, inline code / HTML tag / <https://…> convert, caret outside, LF + CRLF (PR #213)',
+    script: 'scripts/test-ime-delimiters-ui.mjs'
+  },
+  {
     name: 'Activity bar toggles the sidebar (VS Code); no collapse button, no status-bar language switch',
     script: 'scripts/test-activity-bar-toggle-ui.mjs'
   },
