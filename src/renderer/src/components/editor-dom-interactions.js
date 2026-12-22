@@ -36,7 +36,10 @@ export function mountEditorInteractionBindings({
   getKeybindings,
   getSelectionToolbarEnabled,
   onMarkdownInputIntent,
-  isReadOnly
+  isReadOnly,
+  // A view action the read-only menu always offers (关闭源码 in the source +
+  // preview split): the menu opens even with nothing to copy.
+  hasViewMenu
 }) {
   const noteUserInteraction = () => {
     view.dom.__horsemdUserInteractionAt = performance.now()
@@ -201,7 +204,7 @@ export function mountEditorInteractionBindings({
       const readView = viewRef.current || view
       const at = copySelection?.kind === 'code' ? null : readView.posAtCoords({ left: event.clientX, top: event.clientY })
       const headingFold = at ? headingFoldContext(readView.state, at.pos) : null
-      setCtxMenu(copySelection || headingFold || image ? {
+      setCtxMenu(copySelection || headingFold || image || hasViewMenu?.() ? {
         x: event.clientX, y: event.clientY, copySelection, copyOnly: true, headingFold, image,
         // Selected code while editing: 剪切 / 粘贴 too (#200), no block actions.
         editable: !isReadOnly?.()

@@ -32,6 +32,7 @@ export function mountEditorDomBindings({
   getSelectionToolbarEnabled,
   onMarkdownInputIntent,
   isReadOnly,
+  hasViewMenu,
   isDestroyed
 }) {
   if (!view) return
@@ -50,7 +51,8 @@ export function mountEditorDomBindings({
     getKeybindings,
     getSelectionToolbarEnabled,
     onMarkdownInputIntent,
-    isReadOnly
+    isReadOnly,
+    hasViewMenu
   })
 
   mountEditorLayoutBindings({

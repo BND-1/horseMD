@@ -8,7 +8,9 @@ import { useEffect } from 'react'
 // paste is Chromium's paste run by main (main/edit-commands.js) — the
 // textarea's onPaste (images from another document) runs too. A textarea
 // pastes plain text anyway, so there is no 粘贴为纯文本 here.
-// `menu`: { x, y, textarea, hasSelection, editable }.
+// In the source + preview split it ends with 关闭源码 (`closeSource`): the
+// split is opened from a right-click menu, so it closes from one too.
+// `menu`: { x, y, textarea, hasSelection, editable, closeSource }.
 export default function TextContextMenu({ menu, onClose, t }) {
   useEffect(() => {
     if (!menu) return undefined
@@ -22,7 +24,7 @@ export default function TextContextMenu({ menu, onClose, t }) {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [menu, onClose])
   if (!menu) return null
-  const { textarea, hasSelection, editable } = menu
+  const { textarea, hasSelection, editable, closeSource } = menu
   const mac = window.api?.platform === 'darwin'
   const run = (action) => () => {
     onClose()
@@ -49,7 +51,7 @@ export default function TextContextMenu({ menu, onClose, t }) {
         role="menu"
         style={{
           left: Math.min(menu.x, window.innerWidth - 210),
-          top: Math.max(8, Math.min(menu.y, window.innerHeight - 8 - items.length * 34))
+          top: Math.max(8, Math.min(menu.y, window.innerHeight - 8 - items.length * 34 - (closeSource ? 43 : 0)))
         }}
       >
         {items.map(([action, short, label, shortcut, enabled, perform]) => (
@@ -67,6 +69,21 @@ export default function TextContextMenu({ menu, onClose, t }) {
             <span className="block-menu-sc">{shortcut}</span>
           </button>
         ))}
+        {typeof closeSource === 'function' && (
+          <>
+            <div className="block-menu-divider" />
+            <button
+              type="button"
+              className="block-menu-item"
+              data-text-context="close-source"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => { onClose(); closeSource() }}
+            >
+              <span className="block-menu-short" aria-hidden="true">▯</span>
+              <span className="block-menu-name">{t('sourceRich.close')}</span>
+            </button>
+          </>
+        )}
       </div>
     </>
   )

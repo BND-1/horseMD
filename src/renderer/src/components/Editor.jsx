@@ -169,6 +169,8 @@ export default function Editor({
   markdownSyntax,
   selectionToolbar,
   onToggleSourceRichSplit,
+  // The source + preview split's preview: its menu ends with 关闭源码.
+  onCloseSourceRichSplit,
   readOnly = false,
   effectiveKeybindings,
   onChange,
@@ -209,6 +211,8 @@ export default function Editor({
   selectionToolbarRef.current = selectionToolbar !== false
   const readOnlyRef = useRef(readOnly)
   readOnlyRef.current = readOnly
+  const closeSourceRichSplitRef = useRef(onCloseSourceRichSplit)
+  closeSourceRichSplitRef.current = onCloseSourceRichSplit
   // Crepe can paint its ProseMirror DOM a few synchronous steps before its
   // source baseline and public API are ready. Never accept input in that
   // window: an edit there used to be incorporated into the initial baseline
@@ -1875,6 +1879,7 @@ export default function Editor({
             traceEditorEvent('markdown-input-intent', pendingMarkdownInputIntent)
           },
           isReadOnly: () => readOnlyRef.current,
+          hasViewMenu: () => typeof closeSourceRichSplitRef.current === 'function',
           isDestroyed: () => destroyed
         })
 
@@ -3112,6 +3117,23 @@ export default function Editor({
               </>
             )}
             </>)}
+            {onCloseSourceRichSplit && (
+              <>
+                <div className="block-menu-divider" />
+                <button
+                  data-source-rich-close
+                  className="block-menu-item hm-source-rich-menu-item"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setCtxMenu(null)
+                    onCloseSourceRichSplit()
+                  }}
+                >
+                  <span className="block-menu-short">▯</span>
+                  <span className="block-menu-name">{t('sourceRich.close')}</span>
+                </button>
+              </>
+            )}
           </div>
         </>
       )}

@@ -278,7 +278,9 @@ export default function EditorArea({
                   y: e.clientY,
                   textarea,
                   hasSelection: textarea.selectionStart !== textarea.selectionEnd,
-                  editable: !textarea.readOnly
+                  editable: !textarea.readOnly,
+                  // Opened from a right-click menu, so closable from one.
+                  closeSource: isSourceRichSplit ? onCloseSourceRichSplit : null
                 })
               }}
               onCopy={(e) => { if (!plainText) copySourceSelection(e, tab.path) }}
@@ -348,6 +350,7 @@ export default function EditorArea({
                 effectiveKeybindings={effectiveKeybindings}
                 onChange={(md, isInitial) => updateContent(tab.id, md, isInitial)}
                 onToggleSourceRichSplit={isSourceRichSplit ? undefined : onToggleSourceRichSplit}
+                onCloseSourceRichSplit={isSourceRichSplit ? onCloseSourceRichSplit : undefined}
                 onRichEditPending={() => markRichEditPending(tab.id)}
                 onReady={(api) => {
                   registerEditorApi(tab.id, api)

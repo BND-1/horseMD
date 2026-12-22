@@ -222,7 +222,7 @@ try {
   })()`), true, 'source/preview toggle missing')
   await waitFor(() => app.evaluate(`(${editor})?.getAttribute('contenteditable') === 'false'`), 'preview did not become read-only')
   await click(await select('p', 'First bold text.'), 'right')
-  assert.deepEqual(await app.evaluate("[...document.querySelector('.block-ctxmenu')?.querySelectorAll('button') || []].map((b) => b.textContent.trim())"), ['⧉复制⌘C'.replace('⌘C', process.platform === 'darwin' ? '⌘C' : 'Ctrl+C'), 'T复制纯文本'], 'preview exposes editing commands')
+  assert.deepEqual(await app.evaluate("[...document.querySelector('.block-ctxmenu')?.querySelectorAll('button') || []].map((b) => b.textContent.trim())"), ['⧉复制⌘C'.replace('⌘C', process.platform === 'darwin' ? '⌘C' : 'Ctrl+C'), 'T复制纯文本', '▯关闭源码'], 'preview exposes editing commands (only copy + 关闭源码)')
   await app.evaluate('document.querySelector(".menu-backdrop")?.dispatchEvent(new MouseEvent("mousedown", {bubbles:true}))')
   const previewCopy = await copyFromMenu(await select('p', 'First bold text.'))
   assert.equal(previewCopy.plain, 'First bold text.')

@@ -53,6 +53,65 @@ async function placeSourceCaretAtEnd(evaluate) {
   assert.equal(placed, true, 'Could not focus source pane')
 }
 
+async function rightClick(send, point) {
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point, button: 'none' })
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'right', buttons: 2, clickCount: 1 })
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'right', buttons: 0, clickCount: 1 })
+}
+
+// Middle of the first visible element matching `selector`, in window px.
+async function pointIn(evaluate, selector, at = 0.5) {
+  // The on-screen part of the first matching element that has one (the
+  // document may be scrolled; a textarea fills its pane).
+  const point = await evaluate(`(() => {
+    for (const el of document.querySelectorAll(${JSON.stringify(selector)})) {
+      if (!el.offsetParent && !el.getClientRects().length) continue
+      const box = el.getBoundingClientRect()
+      const top = Math.max(box.top, 40), bottom = Math.min(box.bottom, innerHeight - 40)
+      if (bottom - top < 8 || box.width < 8) continue
+      return { x: Math.round(box.left + Math.min(box.width / 2, 120)), y: Math.round(top + (bottom - top) * ${at}) }
+    }
+    return null
+  })()`)
+  assert.ok(point, `No visible ${selector}`)
+  return point
+}
+
+// 2026-12-22 user feedback: the split opens from a right-click menu, so it
+// must close from one — both panes' menus end with 关闭源码, a real
+// right-click each, the top-right button says the same, and closing leaves
+// the ordinary rich view, not dirty.
+async function closeFromContextMenu({ evaluate, send }, pane) {
+  await toggleSplitPreview(evaluate)
+  await waitFor(() => evaluate(`!!document.querySelector('textarea.source-editor.hm-source-rich-left')`), `split did not open (${pane})`)
+  const buttonLabel = await evaluate(`document.querySelector('.hm-source-rich-close span')?.textContent`)
+  assert.ok(['关闭源码', 'Close source'].includes(buttonLabel), `top-right button reads ${buttonLabel}`)
+  const selector = pane === 'source'
+    ? 'textarea.source-editor.hm-source-rich-left'
+    : '.editor-scroll.hm-source-rich-right .ProseMirror p'
+  await rightClick(send, await pointIn(evaluate, selector, pane === 'source' ? 0.4 : 0.5))
+  const item = pane === 'source' ? '[data-text-context="close-source"]' : '[data-source-rich-close]'
+  const label = await waitFor(() => evaluate(`document.querySelector(${JSON.stringify(item)})?.textContent?.trim() || ''`), `${pane} menu has no 关闭源码`)
+  assert.equal(label.endsWith(buttonLabel), true, `${pane} menu item reads ${label}`)
+  if (process.env.SHOTS) {
+    await sleep(500) // the menu's open animation
+    await mkdir(process.env.SHOTS, { recursive: true })
+    const shot = await send('Page.captureScreenshot', { format: 'png' })
+    await writeFile(join(process.env.SHOTS, `close-source-${pane}.png`), Buffer.from((shot.data || shot.result?.data), 'base64'))
+  }
+  if (pane === 'source') {
+    assert.equal(await evaluate(`!!document.querySelector('[data-text-context="copy"]')`), true, 'source menu lost its copy item')
+  } else {
+    assert.equal(await evaluate(`!!document.querySelector('[data-source-rich-toggle]')`), false, 'preview menu offers 源码 + 预览 again')
+  }
+  await click(send, await pointIn(evaluate, item))
+  await waitFor(
+    () => evaluate(`!document.querySelector('textarea.source-editor') && !document.querySelector('.block-ctxmenu') && !![...document.querySelectorAll('.ProseMirror')].find((node) => node.offsetParent && node.getAttribute('contenteditable') === 'true')`),
+    `关闭源码 from the ${pane} menu did not return to the rich view`
+  )
+  assert.equal(await evaluate(`!!document.querySelector('.tab-close.dirty')`), false, `closing from the ${pane} menu marked the tab dirty`)
+}
+
 async function click(send, point) {
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point, button: 'none' })
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 })
@@ -216,11 +275,12 @@ async function main() {
       editable: 'false', toolbarDisplay: 'none', blockHandleDisplay: 'none', dirty: false
     }, `Rich side was not a non-editing preview: ${JSON.stringify(previewContract)}`)
     // Its context menu is the read-only one (copy, copy as plain text,
-    // heading folds — like reading mode), never an editing menu. The menu
+    // heading folds — like reading mode, plus 关闭源码), never an editing
+    // menu. The menu
     // renders a frame later; Esc closes it.
     const previewMenu = await waitFor(() => evaluate(`(() => {
       const items = [...document.querySelectorAll('.block-ctxmenu .block-menu-item')]
-      return items.length ? items.map((item) => item.matches('[data-context-copy], [data-context-copy-plain], [data-heading-fold]') || item.textContent.trim()) : null
+      return items.length ? items.map((item) => item.matches('[data-context-copy], [data-context-copy-plain], [data-heading-fold], [data-source-rich-close]') || item.textContent.trim()) : null
     })()`), 'The preview context menu did not open')
     assert.ok(previewMenu.every((item) => item === true), `Preview context menu offered editing items: ${JSON.stringify(previewMenu)}`)
     await pressKey(send, { key: 'Escape', code: 'Escape' })
@@ -287,13 +347,27 @@ async function main() {
     })()`)
     await sleep(100)
     await assertLeadingSourceCaret({ evaluate, send }, 'textarea.source-editor', '## 页面对应关系')
+    // Plain source mode is not the split: its menu has nothing to close.
+    await rightClick(send, await pointIn(evaluate, 'textarea.source-editor', 0.4))
+    await waitFor(() => evaluate(`!!document.querySelector('[data-text-context="copy"]')`), 'source-mode menu did not open')
+    assert.equal(await evaluate(`!!document.querySelector('[data-text-context="close-source"]')`), false, 'plain source mode offers 关闭源码')
+    await pressKey(send, { key: 'Escape', code: 'Escape' })
+    await waitFor(() => evaluate(`!document.querySelector('.hm-text-ctxmenu')`), 'source-mode menu did not close on Esc')
     await toggleNormalSourceMode({ evaluate, send })
     await waitFor(
       () => evaluate(`!document.querySelector('textarea.source-editor') && !![...document.querySelectorAll('.ProseMirror')].find((node) => node.offsetParent)`),
       'Second source/rich control click did not return to single rich view'
     )
+    // The ordinary rich menu: 源码 + 预览, no 关闭源码.
+    await rightClick(send, await pointIn(evaluate, '.ProseMirror p'))
+    await waitFor(() => evaluate(`!!document.querySelector('[data-source-rich-toggle]')`), 'rich menu did not open')
+    assert.equal(await evaluate(`!!document.querySelector('[data-source-rich-close]')`), false, 'rich view offers 关闭源码')
+    await pressKey(send, { key: 'Escape', code: 'Escape' })
+    await waitFor(() => evaluate(`!document.querySelector('.block-ctxmenu')`), 'rich menu did not close on Esc')
+    await closeFromContextMenu({ evaluate, send }, 'source')
+    await closeFromContextMenu({ evaluate, send }, 'preview')
 
-    console.log('PASS source + rich split UI: context entry, source-only editing, leading caret, matched scroll room, preview contract, save, 10 scroll links, close')
+    console.log('PASS source + rich split UI: context entry, source-only editing, leading caret, matched scroll room, preview contract, save, 10 scroll links, close (button + both panes\' right-click 关闭源码)')
   } finally {
     await stopBuiltElectron(app, { removeProfile: true })
     await rm(dir, { recursive: true, force: true })
