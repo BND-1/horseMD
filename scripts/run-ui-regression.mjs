@@ -129,6 +129,10 @@ const standalone = [
     script: 'scripts/test-ime-delimiters-ui.mjs'
   },
   {
+    name: 'Multi-line input: text with line breaks in one insertText (voice input) goes in line by line, each break an Enter; nothing on screen the document lacks, LF + CRLF',
+    script: 'scripts/test-multiline-input-ui.mjs'
+  },
+  {
     name: 'Activity bar toggles the sidebar (VS Code); no collapse button, no status-bar language switch',
     script: 'scripts/test-activity-bar-toggle-ui.mjs'
   },

@@ -2257,6 +2257,21 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `test:inline-pairs`, `test:inline-pairs-ui`; fuzz with `FUZZ_PAIRS=1`.
   `<https://…>` / `<mailto:…>` are a pair too (kind `autolink`, converted at
   once like code).
+- **Text with line breaks in one input** (`editor-multiline-input.js`;
+  Air 2026-12-22, voice input into a list item: four dictated lines, only
+  the first reached the document, the rest stayed on screen and a source
+  switch dropped them with the text after the caret). ProseMirror leaves
+  `insertText` to the browser; with line breaks in it Chromium splits the
+  block itself, and in a list item the new `<li>` lands outside the item's
+  contentDOM, where Milkdown's list item view ignores every mutation — shown,
+  never in the document, no warning. A beforeinput `insertText` /
+  `insertReplacementText` with a break, and an `insertParagraph` /
+  `insertLineBreak` no keydown handled (a dictation "new line"), are taken
+  over: lines through handleTextInput, each break a keydown Enter dispatched
+  on view.dom (the editor's own Enter at that place: a new item, a `<br>` in
+  a cell, a new paragraph). Not while composing, not in CodeMirror. Locked by
+  `test:multiline-input-ui` (8 kinds of block, a keypress `\r` with no
+  keydown, a replaced selection, saved bytes, cold reopen, LF + CRLF).
 - **No handleTextInput acts while an IME composes** (PR #213, 2026-12-22;
   Windows with an input method installed — even in English mode every key is
   composed). ProseMirror hands composed text to handleTextInput while the

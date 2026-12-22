@@ -44,6 +44,7 @@ import { listJoinPlugin } from './editor-list-join.js'
 import { tableHeaderCellsPlugin } from './editor-table-header-cells.js'
 import { cvKeepPlugin } from './editor-cv-keep.js'
 import { compositionEndPlugin } from './editor-composition-end.js'
+import { multilineInputPlugin } from './editor-multiline-input.js'
 import { tableCellDragPlugin } from './editor-table-cell-drag.js'
 import { createInlineMathEditingPlugin } from './editor-inline-math.js'
 import { createSlashPlugin, disableCrepeSlash } from './editor-slash-menu.js'
@@ -335,6 +336,9 @@ export function createConfiguredCrepe({
       tableHeaderCellsPlugin(),
       cvKeepPlugin(),
       compositionEndPlugin(),
+      // Text with line breaks in one input (voice input): line by line, each
+      // break an Enter; left to the browser it escaped list items unread.
+      multilineInputPlugin(),
       tableCellDragPlugin(),
       // #152: merged cells from Excel / web tables split into a plain grid.
       // A plugin, not an editorViewOptionsCtx prop: that one would replace
