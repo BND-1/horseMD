@@ -11,7 +11,9 @@ import {
   macBundleReplaceable,
   parseChecksums,
   pickUpdateAsset,
-  plistVersion
+  plistVersion,
+  windowsInstallerArgs,
+  windowsInstallerSpawnOptions
 } from '../src/main/update-core.js'
 
 const names = [
@@ -61,6 +63,35 @@ assert.equal(macBundlePath('/usr/bin/node'), null)
 assert.equal(macBundleReplaceable('/Applications/HorseMD.app'), true)
 assert.equal(macBundleReplaceable('/Volumes/HorseMD 0.13.257/HorseMD.app'), false)
 assert.equal(macBundleReplaceable('/private/var/folders/x/AppTranslocation/ABC/d/HorseMD.app'), false)
+
+// Windows: the installer must target the folder of the exe that is running.
+// A portable copy under dist\win-unpacked has no registry entry, so without
+// /D= NSIS updated (and --force-run opened) a different copy; the next start
+// of the original exe showed the old version again.
+assert.deepEqual(
+  windowsInstallerArgs({ platform: 'win32', execPath: 'C:\\horseMD\\dist\\win-unpacked\\HorseMD.exe', relaunch: true }),
+  ['--updated', '/S', '--force-run', '/D=C:\\horseMD\\dist\\win-unpacked']
+)
+// /D= must be last: NSIS takes everything that follows it as the directory.
+assert.equal(windowsInstallerArgs({ platform: 'win32', execPath: 'C:\\x\\HorseMD.exe', relaunch: true }).at(-1), '/D=C:\\x')
+assert.deepEqual(
+  windowsInstallerArgs({ platform: 'win32', execPath: 'C:\\Users\\a\\AppData\\Local\\Programs\\HorseMD\\HorseMD.exe', relaunch: false }),
+  ['--updated', '/S', '/D=C:\\Users\\a\\AppData\\Local\\Programs\\HorseMD']
+)
+// An auto install on quit does not reopen the app.
+assert.deepEqual(
+  windowsInstallerArgs({ platform: 'win32', execPath: 'D:\\HorseMD\\HorseMD.exe', relaunch: false }),
+  ['--updated', '/S', '/D=D:\\HorseMD']
+)
+assert.deepEqual(windowsInstallerArgs({ platform: 'darwin', execPath: '/Applications/HorseMD.app', relaunch: true }), [])
+assert.deepEqual(windowsInstallerArgs({ platform: 'win32', execPath: '', relaunch: true }), ['--updated', '/S', '--force-run'])
+// A bare drive root is ignored by NSIS; C:\. names the same folder.
+assert.deepEqual(windowsInstallerArgs({ platform: 'win32', execPath: 'C:\\HorseMD.exe', relaunch: true }), ['--updated', '/S', '--force-run', '/D=C:\\.'])
+// A quoted /D= is ignored by NSIS: spaces in the folder or installer path
+// need verbatim spawning (verified with an NSIS 3.0.4 probe).
+assert.equal(windowsInstallerSpawnOptions().windowsVerbatimArguments, true)
+assert.equal(windowsInstallerSpawnOptions().detached, true)
+assert.equal(windowsInstallerSpawnOptions().stdio, 'ignore')
 
 assert.equal(plistVersion('<dict><key>CFBundleShortVersionString</key>\n\t<string>0.13.257</string></dict>'), '0.13.257')
 assert.equal(plistVersion('<dict></dict>'), null)
