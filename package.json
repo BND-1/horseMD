@@ -1,6 +1,6 @@
 {
   "name": "horse",
-  "version": "0.14.21",
+  "version": "0.14.22",
   "description": "HorseMD Markdown Editor",
   "author": "mini_md",
   "license": "MIT",
@@ -567,7 +567,7 @@
     "@capacitor/ios": "^8.4.0",
     "@vitejs/plugin-react": "^4.3.4",
     "cross-env": "^10.1.0",
-    "electron": "^34.0.0",
+    "electron": "^45.8.2",
     "electron-builder": "^25.1.8",
     "electron-vite": "^3.0.0",
     "react": "^18.3.1",
