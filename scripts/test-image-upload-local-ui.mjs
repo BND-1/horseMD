@@ -236,9 +236,14 @@ try {
   const paletteButton = await app.evaluate(`(() => { const b = [...document.querySelectorAll('button')].find((n) => n.offsetParent && /命令面板|Command Palette/i.test(n.title || n.getAttribute('aria-label') || '')); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
   assert.ok(paletteButton, '命令面板 button')
   await mouse(paletteButton, 'left', ['mouseMoved', 'mousePressed', 'mouseReleased'])
-  await waitFor(() => app.evaluate(`Boolean(document.querySelector('.palette-input input'))`), 'palette open')
+  // Electron 45 shows the input before it takes the focus: text sent at once
+  // went nowhere and the item stayed 10th in the whole list, below the panel.
+  await waitFor(() => app.evaluate(`document.activeElement === document.querySelector('.palette-input input')`), 'palette input focused')
   await app.send('Input.insertText', { text: '上传所有本地图片' })
-  const item = await waitFor(() => app.evaluate(`(() => { const i = [...document.querySelectorAll('.palette-item')].find((n) => n.textContent.includes('上传所有本地图片')); if (!i) return null; const r = i.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`), 'palette item')
+  await waitFor(() => app.evaluate(`[...document.querySelectorAll('.palette-item')].length === 1`), 'palette filtered')
+  const itemAt = () => app.evaluate(`(() => { const i = [...document.querySelectorAll('.palette-item')].find((n) => n.textContent.includes('上传所有本地图片')); if (!i) return null; const r = i.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
+  const item = await waitFor(itemAt, 'palette item')
+  assert.ok(await app.evaluate(`document.elementFromPoint(${item.x}, ${item.y})?.closest('.palette-item')?.textContent.includes('上传所有本地图片') === true`), 'the point is on 上传所有本地图片')
   await mouse(item, 'left', ['mouseMoved', 'mousePressed', 'mouseReleased'])
   let fromPalette
   try {
