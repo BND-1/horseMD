@@ -305,6 +305,18 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   ProseMirror composing, the plugin dispatches a non-bubbling compositionend
   on view.dom (ProseMirror's own handler ends it; CodeMirror's end is not
   always `isTrusted`). Locked by `test:composition-into-code-block-ui`.
+- **Electron 45** (PR #214, 2026-12-24; macOS 13+ — 0.14.22's updater
+  refuses the bundle on older systems). What changed under us: the clipboard
+  module is the W3C async API (44): `await clipboard.readText()` / `write…`,
+  an image is `clipboard.read()` → Blob (tests too); open / save dialogs
+  without `defaultPath` open in Downloads every time (43): file / folder /
+  attachment / Save As start in the last folder used
+  (`main/dialog-dir.js`, `userData/dialog-dir.json`), exports keep their
+  per-file folder; synchronous `safeStorage` is deprecated and
+  `isEncryptionAvailable()` answers false on macOS: `sync/credential-store.js`
+  uses the async methods (they read what the sync ones wrote). Test runs use
+  Chromium's mock keychain on macOS (`use-mock-keychain`): the login
+  keychain asked the new binary for access, which no test can answer.
 - **App version** is injected at build time via Vite `define` (`__APP_VERSION__`
   in `electron.vite.config.mjs`, from `package.json`); shown on the welcome page.
   Main has the same define: in an unpackaged run (dev, tests)

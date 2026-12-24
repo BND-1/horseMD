@@ -64,9 +64,9 @@ const key = async (key, code, keyCode, modifiers = 0, commands = []) => {
   await sleep(120)
 }
 const markdown = () => evaluate('globalThis.__hmSourceReprintHarness.serialize(globalThis.__hmSourceReprintHarness.liveDoc())')
-const setClipboard = (data) => mainEval(`(() => { const { clipboard } = require('electron'); globalThis.__hmPrevClip ??= clipboard.readText(); clipboard.write(${JSON.stringify(data)}); return true })()`)
+const setClipboard = (data) => mainEval(`(async () => { const { clipboard, ClipboardItem } = require('electron'); globalThis.__hmPrevClip ??= await clipboard.readText(); await clipboard.write([new ClipboardItem(Object.fromEntries(Object.entries(${JSON.stringify(data)}).map(([k, v]) => [({ text: 'text/plain', html: 'text/html', rtf: 'text/rtf' })[k] || k, v])))]); return true })()`)
 const clipboardText = () => mainEval(`require('electron').clipboard.readText()`)
-const restoreClipboard = () => mainEval(`(() => { const { clipboard } = require('electron'); if (globalThis.__hmPrevClip != null) clipboard.writeText(globalThis.__hmPrevClip); return true })()`).catch(() => {})
+const restoreClipboard = () => mainEval(`(async () => { const { clipboard } = require('electron'); if (globalThis.__hmPrevClip != null) await clipboard.writeText(globalThis.__hmPrevClip); return true })()`).catch(() => {})
 
 // The text `text` in the rich editor: { mid, after } points; `select` puts the
 // DOM selection on it (ProseMirror follows).

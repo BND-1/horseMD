@@ -47,10 +47,10 @@ async function session(name, run, doc = DOC) {
   // What Ctrl/Cmd+V does: the OS clipboard (only the given flavors), a
   // trusted paste. The previous clipboard text is put back afterwards.
   const systemPaste = async (data) => {
-    await mainEval(`(() => { const { clipboard, BrowserWindow } = require('electron'); globalThis.__hmPrevClip ??= clipboard.readText(); clipboard.write(${JSON.stringify(data)}); BrowserWindow.getAllWindows().find((w) => !w.isDestroyed()).webContents.paste(); return true })()`)
+    await mainEval(`(async () => { const { clipboard, ClipboardItem, BrowserWindow } = require('electron'); globalThis.__hmPrevClip ??= await clipboard.readText(); await clipboard.write([new ClipboardItem(Object.fromEntries(Object.entries(${JSON.stringify(data)}).map(([k, v]) => [({ text: 'text/plain', html: 'text/html', rtf: 'text/rtf' })[k] || k, v])))]); BrowserWindow.getAllWindows().find((w) => !w.isDestroyed()).webContents.paste(); return true })()`)
     await sleep(500)
   }
-  const restoreClipboard = () => mainEval(`(() => { const { clipboard } = require('electron'); if (globalThis.__hmPrevClip != null) clipboard.writeText(globalThis.__hmPrevClip); return true })()`).catch(() => {})
+  const restoreClipboard = () => mainEval(`(async () => { const { clipboard } = require('electron'); if (globalThis.__hmPrevClip != null) await clipboard.writeText(globalThis.__hmPrevClip); return true })()`).catch(() => {})
   try {
     for (let i = 0; i < 80; i += 1) {
       if (await evaluate(`Boolean((${pm})?.pmViewDesc) && Boolean(globalThis.__hmSourceReprintHarness)`)) break

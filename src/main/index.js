@@ -66,6 +66,11 @@ if (backgroundTestMode || process.env.HORSEMD_TEST_RUN === '1') {
   shell.openExternal = record('url', undefined)
   shell.openPath = record('path', '')
   shell.showItemInFolder = (target) => { globalThis.__hmTestShellCalls.push(`reveal:${target}`) }
+  // Nor the user's keychain: sync credentials (safeStorage) go to Chromium's
+  // mock keychain. With Electron 45 the login keychain's「Electron Safe
+  // Storage」item answered errSecInteractionNotAllowed to the new binary (a
+  // test cannot answer the access prompt), and every sync test failed.
+  if (process.platform === 'darwin') app.commandLine.appendSwitch('use-mock-keychain')
 }
 const inputTraceEnabled = process.argv.includes('--horsemd-input-trace')
 
@@ -854,9 +859,10 @@ ipcMain.handle('shell:openFileUrl', async (event, url, options = {}) => {
   }
 })
 ipcMain.handle('shell:showInFolder', async (_e, path) => shell.showItemInFolder(path))
-ipcMain.handle('clipboard:writeText', (event, text) => {
+// Electron 44+: the clipboard's methods return promises (W3C Clipboard API).
+ipcMain.handle('clipboard:writeText', async (event, text) => {
   if (!isAppSender(event)) return false
-  clipboard.writeText(String(text ?? ''))
+  await clipboard.writeText(String(text ?? ''))
   return true
 })
 
@@ -952,7 +958,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 async function waitForClipboardUrl(beforeText, timeoutMs = 6000, intervalMs = 250) {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
-    const clip = clipboard.readText()
+    const clip = await clipboard.readText().catch(() => '')
     if (clip && clip !== beforeText) {
       const url = extractClipboardUrl(clip)
       if (url) return url
@@ -1033,7 +1039,7 @@ async function uploadImageBytes(command, name, bytes) {
   // writes `![](url)` to the clipboard instead of stdout, so if stdout has no URL
   // we read the clipboard + only trust it if it CHANGED during the upload (avoids
   // returning stale clipboard content for uploaders that don't touch it).
-  const beforeClip = clipboard.readText()
+  const beforeClip = await clipboard.readText().catch(() => '')
   let dir
   try {
     dir = await fs.mkdtemp(join(tmpdir(), 'horsemd-img-'))

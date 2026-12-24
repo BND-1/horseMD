@@ -12,10 +12,32 @@ export class CredentialStore {
     this.safeStorage = safeStorage
   }
 
-  assertAvailable() {
-    if (!this.safeStorage?.isEncryptionAvailable?.()) {
+  // Electron 45 deprecates the synchronous safeStorage methods (removed in 46,
+  // Chromium dropped the synchronous OSCrypt backend) and its synchronous
+  // isEncryptionAvailable() answers false on macOS: every sync connection
+  // failed with the message below. The asynchronous methods use the same key
+  // stores; what encryptString() wrote, decryptStringAsync() reads.
+  get asyncApi() {
+    return typeof this.safeStorage?.isAsyncEncryptionAvailable === 'function'
+  }
+
+  async assertAvailable() {
+    const available = this.asyncApi
+      ? await this.safeStorage.isAsyncEncryptionAvailable()
+      : this.safeStorage?.isEncryptionAvailable?.()
+    if (!available) {
       throw new Error('当前系统无法安全保存同步密码，请先启用系统钥匙串或凭据服务。')
     }
+  }
+
+  async encrypt(text) {
+    return this.asyncApi ? this.safeStorage.encryptStringAsync(text) : this.safeStorage.encryptString(text)
+  }
+
+  async decrypt(buffer) {
+    if (!this.asyncApi) return this.safeStorage.decryptString(buffer)
+    const { result } = await this.safeStorage.decryptStringAsync(buffer)
+    return result
   }
 
   async readAll() {
@@ -39,18 +61,18 @@ export class CredentialStore {
   }
 
   async set(id, value) {
-    this.assertAvailable()
+    await this.assertAvailable()
     const items = await this.readAll()
-    items[id] = this.safeStorage.encryptString(JSON.stringify(value)).toString('base64')
+    items[id] = Buffer.from(await this.encrypt(JSON.stringify(value))).toString('base64')
     await this.writeAll(items)
   }
 
   async get(id) {
-    this.assertAvailable()
+    await this.assertAvailable()
     const encrypted = (await this.readAll())[id]
     if (!encrypted) return null
     try {
-      return JSON.parse(this.safeStorage.decryptString(Buffer.from(encrypted, 'base64')))
+      return JSON.parse(await this.decrypt(Buffer.from(encrypted, 'base64')))
     } catch {
       throw new Error('同步凭据无法解密，请重新连接云端。')
     }

@@ -20,6 +20,8 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { connectCdp } from './lib/cdp.mjs'
+// Electron 44+: the clipboard's methods return promises; an image is read as a Blob.
+const CLIP_IMAGE_SIZE = `(async () => { const { nativeImage } = require('electron'); const items = await clipboard.read(); const item = items.find((i) => i.types.some((t) => t.startsWith('image/'))); if (!item) return { width: 0, height: 0 }; const blob = await item.getType(item.types.find((t) => t.startsWith('image/'))); return nativeImage.createFromBuffer(Buffer.from(await blob.arrayBuffer())).getSize() })()`
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const SHOTS = process.env.SHOTS || ''
@@ -180,7 +182,7 @@ try {
   assert.ok(corner.picture && !corner.unscaled, `a point only right when scaled: ${JSON.stringify(corner)}`)
   await sleep(300)
   await app.evaluate(`window.api.imageCopyAt(${corner.x}, ${corner.y})`)
-  await waitFor(() => app.inWindow('main', 'return clipboard.readImage().getSize().width > 0'), '复制图片 at 150 %')
+  await waitFor(() => app.inWindow('main', 'return ' + CLIP_IMAGE_SIZE.replace(/\.getSize\(\) \}\)\(\)$/, '.getSize().width > 0 })()')), '复制图片 at 150 %')
 
   const strip = await app.evaluate('({ inner: innerWidth, outer: outerWidth })')
   assert.ok(Math.abs(strip.outer / strip.inner - 1.5) < 0.02, `tab-transfer reads the zoom: ${JSON.stringify(strip)}`)

@@ -69,7 +69,7 @@ async function session(name, run, doc = DOC) {
     ws.close()
     return reply.result?.result?.value
   }
-  const systemPaste = (text) => mainEval(`(() => { const { clipboard, BrowserWindow } = require('electron'); const previous = clipboard.readText(); clipboard.writeText(${JSON.stringify(text)}); const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed()); win.webContents.paste(); setTimeout(() => clipboard.writeText(previous), 800); return true })()`)
+  const systemPaste = (text) => mainEval(`(async () => { const { clipboard, BrowserWindow } = require('electron'); const previous = await clipboard.readText(); await clipboard.writeText(${JSON.stringify(text)}); const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed()); win.webContents.paste(); setTimeout(() => clipboard.writeText(previous), 800); return true })()`)
   try {
     for (let i = 0; i < 80; i += 1) {
       if (await evaluate(`Boolean((${pm})?.pmViewDesc) && Boolean(globalThis.__hmSourceReprintHarness)`)) break

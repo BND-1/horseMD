@@ -138,7 +138,9 @@ const pick = async (action) => {
   await waitFor(() => app.evaluate(`!document.querySelector('.block-ctxmenu')`), `${action}: menu closed`)
 }
 const toasts = () => app.evaluate('window.__hmToasts.splice(0)')
-const clipboard = (expr) => mainEval(`(() => { const { clipboard } = require('electron'); return ${expr} })()`)
+// Electron 44+: the clipboard's methods return promises; an image is read as a Blob.
+const CLIP_IMAGE_SIZE = `(async () => { const { nativeImage } = require('electron'); const items = await clipboard.read(); const item = items.find((i) => i.types.some((t) => t.startsWith('image/'))); if (!item) return { width: 0, height: 0 }; const blob = await item.getType(item.types.find((t) => t.startsWith('image/'))); return nativeImage.createFromBuffer(Buffer.from(await blob.arrayBuffer())).getSize() })()`
+const clipboard = (expr) => mainEval(`(async () => { const { clipboard } = require('electron'); return await ${expr} })()`)
 const shellCalls = () => mainEval('globalThis.__hmTestShellCalls.splice(0)')
 
 let saveTarget = ''
@@ -166,7 +168,7 @@ try {
   assert.ok(await app.evaluate(`Boolean(document.querySelector('.block-ctxmenu [data-context-copy]'))`), '复制 still there')
   await clipboard('(clipboard.clear(), true)')
   await pick('copy')
-  const localSize = await waitFor(async () => { const s = await clipboard('clipboard.readImage().getSize()'); return s.width ? s : null }, 'image on the clipboard')
+  const localSize = await waitFor(async () => { const s = await clipboard(CLIP_IMAGE_SIZE); return s.width ? s : null }, 'image on the clipboard')
   assert.deepEqual(localSize, { width: 160, height: 90 }, 'the picture at its own size')
   assert.ok((await toasts()).includes('已复制图片'))
   console.log('  ✓ local: 复制图片 → clipboard 160×90')
@@ -213,7 +215,7 @@ try {
   await shellCalls()
   await clipboard('(clipboard.clear(), true)')
   await openMenu('网络'); await pick('copy')
-  const webSize = await waitFor(async () => { const s = await clipboard('clipboard.readImage().getSize()'); return s.width ? s : null }, 'web image on the clipboard')
+  const webSize = await waitFor(async () => { const s = await clipboard(CLIP_IMAGE_SIZE); return s.width ? s : null }, 'web image on the clipboard')
   assert.deepEqual(webSize, { width: 120, height: 80 })
   await setSaveTarget('web.png')
   await openMenu('网络'); await pick('saveAs')
@@ -226,7 +228,7 @@ try {
   assert.equal(items.find((i) => i.action === 'copyPath').disabled, true, 'no path for a data: image')
   await clipboard('(clipboard.clear(), true)')
   await pick('copy')
-  await waitFor(async () => (await clipboard('clipboard.readImage().getSize()')).width > 0, 'svg on the clipboard')
+  await waitFor(async () => (await clipboard(CLIP_IMAGE_SIZE)).width > 0, 'svg on the clipboard')
   await setSaveTarget('inline.svg')
   await openMenu('svg'); await pick('saveAs')
   const svgText = await waitFor(async () => (await fs.readFile(saveTarget, 'utf8').catch(() => '')).includes('<svg') && fs.readFile(saveTarget, 'utf8'), 'svg saved')

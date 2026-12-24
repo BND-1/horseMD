@@ -3,6 +3,7 @@ import { createPdfExportService } from './pdf-export.js'
 import { createPandocExportService } from './pandoc-export.js'
 import { createHtmlExportService } from './html-export.js'
 import { createImageExportService } from './image-export.js'
+import { lastDialogDir, rememberDialogDir, savePathIn } from './dialog-dir.js'
 
 export function registerDocumentIpc(ipcMain, { getMainWindow, getUserDataPath, getThemesDir, markdownExtensions, isTrustedSender }) {
   // Dialogs belong to the window that asked (main or a secondary window).
@@ -18,34 +19,44 @@ export function registerDocumentIpc(ipcMain, { getMainWindow, getUserDataPath, g
   const trusted = (event) => !isTrustedSender || isTrustedSender(event)
   ipcMain.handle('dialog:openFiles', async (event) => {
     const res = await dialog.showOpenDialog(getParentWindow(event), {
+      defaultPath: lastDialogDir(),
       properties: ['openFile', 'multiSelections'],
       filters: [
         { name: 'Markdown', extensions: markdownExtensions },
         { name: 'All Files', extensions: ['*'] }
       ]
     })
-    return res.canceled ? [] : res.filePaths
+    if (res.canceled) return []
+    rememberDialogDir(res.filePaths)
+    return res.filePaths
   })
 
   ipcMain.handle('dialog:openAttachments', async () => {
     const res = await dialog.showOpenDialog({
+      defaultPath: lastDialogDir(),
       properties: ['openFile', 'multiSelections'],
       title: 'Attach Files'
     })
-    return res.canceled ? [] : res.filePaths
+    if (res.canceled) return []
+    rememberDialogDir(res.filePaths)
+    return res.filePaths
   })
 
   ipcMain.handle('dialog:openFolder', async (event) => {
-    const res = await dialog.showOpenDialog(getParentWindow(event), { properties: ['openDirectory'] })
-    return res.canceled ? null : res.filePaths[0]
+    const res = await dialog.showOpenDialog(getParentWindow(event), { defaultPath: lastDialogDir(), properties: ['openDirectory'] })
+    if (res.canceled) return null
+    rememberDialogDir(res.filePaths, { folder: true })
+    return res.filePaths[0]
   })
 
   ipcMain.handle('dialog:saveAs', async (event, defaultName) => {
     const res = await dialog.showSaveDialog(getParentWindow(event), {
-      defaultPath: defaultName || 'Untitled.md',
+      defaultPath: savePathIn(defaultName || 'Untitled.md'),
       filters: [{ name: 'Markdown', extensions: ['md', 'markdown'] }]
     })
-    return res.canceled ? null : res.filePath
+    if (res.canceled) return null
+    rememberDialogDir(res.filePath)
+    return res.filePath
   })
 
   ipcMain.handle('pdf:preview', (event, payload) => trusted(event)
