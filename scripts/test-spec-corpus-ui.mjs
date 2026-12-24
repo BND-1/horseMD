@@ -1,6 +1,7 @@
 // The CommonMark 0.31.2 spec examples (652) and the GFM extension examples
 // (24) as a corpus for the real Crepe editor (`__hmSourceReprintHarness`):
 //
+//   0. a table has the cells per row the spec's HTML has;
 //   1. an unchanged document reprints to its exact bytes;
 //   2. one character typed or deleted at the start / middle / end of every
 //      text block reprints, verifies against the editor document, and
@@ -59,9 +60,9 @@ const FOOTNOTES = [
 ].flatMap((markdown, i) => [{ id: `footnote-${i + 1}`, section: 'footnotes', markdown }, { id: `footnote-${i + 1}-crlf`, section: 'footnotes', markdown: markdown.replace(/\n/g, '\r\n') }])
 const only = process.env.ONLY ? Number(process.env.ONLY) : null
 const examples = [
-  ...commonmark.filter((e) => only == null || e.example === only).map((e) => ({ id: `cm${e.example}`, section: e.section, markdown: e.markdown })),
+  ...commonmark.filter((e) => only == null || e.example === only).map((e) => ({ id: `cm${e.example}`, section: e.section, markdown: e.markdown, html: e.html })),
   ...(only == null ? FOOTNOTES : []),
-  ...(only == null ? gfm.map((e, i) => ({ id: `gfm-${e.extension}-${i + 1}`, section: e.section, markdown: e.markdown })) : [])
+  ...(only == null ? gfm.map((e, i) => ({ id: `gfm-${e.extension}-${i + 1}`, section: e.section, markdown: e.markdown, html: e.html })) : [])
 ]
 
 const root = await mkdtemp(join(tmpdir(), 'horsemd-spec-corpus-'))
@@ -86,6 +87,25 @@ const PAGE = String.raw`(examples) => {
     const result = { id: example.id, section: example.section, fails: [], canonical: null }
     let base
     try { base = H.parse(source) } catch (e) { result.fails.push({ what: 'parse threw', why: String(e.message) }); out.push(result); continue }
+    // 0. Tables mean what the spec says: as many cells per row as its HTML
+    //    (a row's excess cells ignored, missing ones empty; GFM example 7).
+    //    Before 2026-12-23 the editor kept every cell, and only file ↔ editor
+    //    agreement was checked here, so a ragged table passed.
+    //    A raw HTML <table> in the source is HTML, not a Markdown table.
+    if (typeof example.html === 'string' && example.html.includes('<table') && !/<table/i.test(source)) {
+      const shape = (rows) => JSON.stringify(rows)
+      const html = new DOMParser().parseFromString(example.html, 'text/html')
+      const expected = [...html.querySelectorAll('table')].map((t) => [...t.querySelectorAll('tr')].map((tr) => tr.children.length))
+      const actual = []
+      base.descendants((node) => {
+        if (node.type.name !== 'table') return true
+        const rows = []
+        node.forEach((row) => { if (row.childCount) rows.push(row.childCount) })
+        actual.push(rows)
+        return false
+      })
+      if (shape(actual) !== shape(expected)) result.fails.push({ what: 'table shape', why: 'editor ' + shape(actual) + ' vs spec ' + shape(expected) })
+    }
     // 1. Unchanged.
     try {
       const r = H.reprint(source, base)

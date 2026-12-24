@@ -380,7 +380,16 @@ const nearestMdBlockIndex = (blocks, rawOffset) => {
   if (!blocks.length) return -1
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i]
-    if (rawOffset >= b.start && rawOffset <= b.end) return i
+    if (rawOffset >= b.start && rawOffset <= b.end) {
+      // A block with no bytes right here (a cell a short table row is padded
+      // with, remark-table-columns.js: at the row's end, where the cell before
+      // it ends too) has no other offset: this one is its — unless the text
+      // of the block before ends here as well (a row without a closing pipe).
+      const next = blocks[i + 1]
+      const textEnd = b.items?.length ? b.items[b.items.length - 1].rawEnd : null
+      if (rawOffset === b.end && next && next.start === rawOffset && next.end === rawOffset && textEnd !== rawOffset) return i + 1
+      return i
+    }
     if (rawOffset < b.start) {
       if (i === 0) return 0
       const prev = blocks[i - 1]

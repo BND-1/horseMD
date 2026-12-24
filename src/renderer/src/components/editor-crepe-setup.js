@@ -37,6 +37,7 @@ import {
 } from './editor-tablebreak.js'
 import { mathPreviewPlugin } from './editor-math-preview.js'
 import { inlineMathStringifyHandler, remarkTableMathPipes } from '../lib/remark-table-math-pipes.js'
+import { remarkTableColumns } from '../lib/remark-table-columns.js'
 import { oneLineBlocksPlugin } from './editor-one-line-blocks.js'
 import { alignedBlockJoin, blockAlignPlugin, blockAlignRemark, blockAlignSchemas } from './editor-block-align.js'
 import { listItemLeadPlugin } from './editor-list-item-lead.js'
@@ -455,6 +456,10 @@ export function createConfiguredCrepe({
       { plugin: remarkUnwrapNonAsciiAutolinks, options: undefined },
       { plugin: remarkFrontmatter, options: undefined },
       { plugin: brToBreakRemarkPlugin, options: undefined },
+      // A table has its header's width (GFM, Typora): extra cells are
+      // ignored, missing ones empty. A ragged table was padded by
+      // prosemirror-tables on the first edit and saved padded.
+      { plugin: remarkTableColumns, options: undefined },
       // `\|` in a formula in a table cell is a `|` (GitHub, markdown-it).
       { plugin: remarkTableMathPipes, options: undefined },
       { plugin: remarkMergeInlineHtml, options: undefined },

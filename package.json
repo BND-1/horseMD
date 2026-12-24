@@ -444,6 +444,7 @@
     "test:token-edit-ui": "node scripts/test-token-edit-ui.mjs",
     "test:table-add-ui": "node scripts/test-table-add-ui.mjs",
     "test:table-typed-ui": "node scripts/test-table-typed-ui.mjs",
+    "test:table-ragged-ui": "node scripts/test-table-ragged-ui.mjs",
     "test:typed-symbols-ui": "node scripts/test-typed-symbols-ui.mjs",
     "test:ime-delimiters-ui": "node scripts/test-ime-delimiters-ui.mjs",
     "test:multiline-input-ui": "node scripts/test-multiline-input-ui.mjs",

@@ -103,7 +103,10 @@ const runMap = async () => {
   // Where the two sides cannot agree: a tab that is several columns of an
   // indented code block (5-7), one entity of two characters (25), an item or a
   // quote that starts empty (its line is right), a link / definition without
-  // any text, a code span of a blank, a break right after a reference.
+  // any text, a code span of a blank, a break right after a reference; the
+  // empty cell a row without a closing pipe is padded with (GFM #5: `bar`
+  // under a two-column header) — it has no bytes, its place is the end of
+  // the text before it (remark-table-columns.js).
   const spec = (...numbers) => numbers.map((n) => `commonmark-spec-0.31.2 #${n}`)
   const allowed = new Set(spec(5, 6, 7, 25, 207, 239, 240, 273, 274, 280, 284, 292, 293, 298, 299, 300, 324, 334, 484, 487, 556, 587))
   const app = await openApp(basePort, file)
@@ -134,7 +137,7 @@ const runMap = async () => {
           return { total, wrong: wrong.slice(0, 200) }
         })()`)
         total += result.total
-        wrong.push(...result.wrong.filter(({ name }) => !allowed.has(name)).map((entry) => ({ variant, ...entry })))
+        wrong.push(...result.wrong.filter(({ name, size }) => !allowed.has(name) && !(name === 'gfm-spec-extensions #5' && size === 0)).map((entry) => ({ variant, ...entry })))
       }
     }
   } finally {

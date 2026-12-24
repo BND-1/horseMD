@@ -121,6 +121,10 @@ const standalone = [
     script: 'scripts/test-table-typed-ui.mjs'
   },
   {
+    name: 'Ragged tables: rows cut / padded to the header (GFM, Typora), a key changes only its cell, ignored cells stay in the file, cells saved without needless escapes, LF + CRLF',
+    script: 'scripts/test-table-ragged-ui.mjs'
+  },
+  {
     name: 'Typed symbols: a new line is saved as typed (no needless backslashes), needed escapes kept, LF + CRLF',
     script: 'scripts/test-typed-symbols-ui.mjs'
   },

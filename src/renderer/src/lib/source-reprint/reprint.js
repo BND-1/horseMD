@@ -746,7 +746,7 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
     if (table && headerRow && header) {
       const cell = table.create(null, headerRow.create(null, header.create(null, paragraph.create(null, fragment))))
       const line = serializeNodes([cell], { trimBreaks: false }).split('\n')[0]
-      if (/^\|.*\|$/.test(line)) return trimCell(line.slice(1, -1))
+      if (/^\|.*\|$/.test(line)) return withFewerCellEscapes(trimCell(line.slice(1, -1)))
     }
     return printCellSegment(fragment)
   }
@@ -927,23 +927,12 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
     }
     return at
   }
-  const withFewerEscapes = (printed, node) => {
-    if (escape !== 'minimal' || typeof parse !== 'function') return printed
-    if (node.type.name !== 'paragraph' && node.type.name !== 'heading') return printed
-    if (printed.length > FEWER_ESCAPES_MAX_LENGTH || !printed.includes('\\')) return printed
-    const target = textblockMeaning(node)
-    if (target == null) return printed
-    const meaningOf = (text) => {
-      let doc
-      try { doc = parse(text) } catch { return null }
-      if (!doc || doc.childCount !== 1 || doc.firstChild.type !== node.type) return null
-      return textblockMeaning(doc.firstChild)
-    }
+  // Every escape of `printed` that `meaningOf` does not need taken out: all
+  // at once, else one by one, each kept only when the text still means what
+  // the serializer's spelling means.
+  const fewerEscapes = (printed, meaningOf, target) => {
     const at = escapeAt(printed)
     if (!at.length || at.length > FEWER_ESCAPES_MAX_TRIES) return printed
-    // The serializer's own spelling must read as the block (a footnote or a
-    // reference link means something else alone): else nothing is tried.
-    if (meaningOf(printed) !== target) return printed
     const without = (drop) => {
       let out = ''
       let from = 0
@@ -958,6 +947,47 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
       if (meaningOf(without(trial)) === target) dropped = trial
     }
     return dropped.length ? without(dropped) : printed
+  }
+  const withFewerEscapes = (printed, node) => {
+    if (escape !== 'minimal' || typeof parse !== 'function') return printed
+    if (node.type.name !== 'paragraph' && node.type.name !== 'heading') return printed
+    if (printed.length > FEWER_ESCAPES_MAX_LENGTH || !printed.includes('\\')) return printed
+    const target = textblockMeaning(node)
+    if (target == null) return printed
+    const meaningOf = (text) => {
+      let doc
+      try { doc = parse(text) } catch { return null }
+      if (!doc || doc.childCount !== 1 || doc.firstChild.type !== node.type) return null
+      return textblockMeaning(doc.firstChild)
+    }
+    // The serializer's own spelling must read as the block (a footnote or a
+    // reference link means something else alone): else nothing is tried.
+    if (meaningOf(printed) !== target) return printed
+    return fewerEscapes(printed, meaningOf, target)
+  }
+  // The same for a table cell printed again (a whole table: a column added,
+  // a ragged row; user report 2026-12-23: `HAL_NAND_Reset` in a cell was
+  // written `HAL\_NAND\_Reset`; Typora writes it as typed). The cell is read
+  // alone, in a one-cell table: an escape it needs (`\|`) stays. Bounded per
+  // reprint: each try is one parse.
+  let cellEscapeBudget = 400
+  const withFewerCellEscapes = (text) => {
+    if (escape !== 'minimal' || typeof parse !== 'function' || cellEscapeBudget <= 0) return text
+    if (!text.includes('\\') || text.length > FEWER_ESCAPES_MAX_LENGTH) return text
+    const meaningOf = (cellText) => {
+      cellEscapeBudget -= 1
+      if (cellEscapeBudget < 0) return null
+      let doc
+      try { doc = parse(`| ${cellText} |\n| --- |`) } catch { return null }
+      const table = doc?.childCount === 1 ? doc.firstChild : null
+      // A header-only table reads as its header + a body row without cells.
+      const row = table?.type.name === 'table' ? table.firstChild : null
+      const cell = row?.childCount === 1 ? row.firstChild : null
+      return cell?.childCount === 1 ? textblockMeaning(cell.firstChild) : null
+    }
+    const target = meaningOf(text)
+    if (target == null) return text
+    return fewerEscapes(text, meaningOf, target)
   }
   const leafText = (node) => withSentinels(withFewerEscapes(serializeNodes([node]), node))
   const printNode = (node, oldMd = null) => {

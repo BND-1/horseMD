@@ -15,6 +15,7 @@ import { convertAlignedBlocks } from './aligned-block.js'
 import { remarkLatexDelimiters } from './latex-delimiters.js'
 import { remarkMathFlow } from './math-flow.js'
 import { addCounts, countText, EMPTY_COUNTS, htmlVisibleText, isPictureLanguage } from './text-stats.js'
+import { remarkTableColumns } from './remark-table-columns.js'
 
 const CHUNK = 12000
 const SLICE_MS = 12
@@ -30,6 +31,7 @@ const build = (frontmatter) => {
     .use(remarkLatexDelimiters)
     .use(remarkCjkFriendly)
     .use(remarkCjkFriendlyGfmStrikethrough)
+    .use(remarkTableColumns)
     .freeze()
 }
 const processors = new Map()

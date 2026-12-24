@@ -1396,6 +1396,23 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   while composing. Not handled: `\|` typed in the line splits too (the
   editor's text cannot tell it from `|`). Locked by `test:typed-table-row`,
   `test:table-typed-ui` (saved bytes, cold reopen, LF + CRLF).
+- **A table has its header's width** (`lib/remark-table-columns.js`,
+  2026-12-23; user report: rows an AI joined with a literal `\n`, one row of
+  19 cells under a 3-column header). GFM (example 7), GitHub and Typora
+  ignore a row's excess cells and pad a short row; micromark's HTML does,
+  mdast-util-gfm-table kept every cell. The editor drew 19 squeezed columns,
+  and the first keystroke anywhere let prosemirror-tables' `fixTables`
+  (appendTransaction, traced `fix-tables$`) pad every row and the header to
+  19 — the save wrote 27 changed lines for one character and no check
+  complained: the file matched the (wrong) editor table. Rows are cut /
+  padded in the parse (editor, text stats); a row's bytes stay as written
+  (ignored cells kept in the file), a key in a cell patches that cell, a
+  padded cell rewrites only its row. A cell printed again (whole table)
+  takes out escapes it does not need (`withFewerCellEscapes`, read in a
+  one-cell table: `HAL_NAND_Reset`, not `HAL\_NAND\_Reset`). The spec
+  corpus now also compares every table's cells per row with the spec's
+  HTML (it had example 7 and passed: it only checked file ↔ editor).
+  Locked by `test:table-ragged-ui`, `test:spec-corpus-ui`.
 - **Mouse cell selection** (`editor-table-cell-drag.js`, Windows): a drag
   across cells left the first cell over Crepe's row handle, prosemirror-
   tables set a one-cell CellSelection whose DOM selection covered the press
