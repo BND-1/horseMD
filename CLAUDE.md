@@ -778,6 +778,18 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   is rendered, else the RenameModal. Tree renames/moves call `onPathMoved` →
   `retargetTabs` (exact path or folder prefix; recents too). Locked by
   `test:rename-f2-ui`.
+- **Every shortcut runs its command** (user report 2026-12-24: 高亮加评论 set
+  to ⌘D on the Air did nothing): a binding set in Settings › 快捷键 reaches a
+  command by ONE of: the app menu (`electronAccelerator`), the OS
+  (`globalAccelerator`), the editor's keymap (`editorOwned`), a listener of its
+  own (`ownKeyListener: true` — the listener reads `keybindings['id']`), or the
+  generic dispatcher in `useGlobalKeys` (capture phase, the command's handler
+  as from the palette; not while an IME composes or on the Settings tab; a
+  non-`app` command is not taken from an input / select / non-source
+  textarea). 12 commands (history, 最近删除, upload all images, show files /
+  批注, every review command) had none: saved, never run. A new own listener
+  must set `ownKeyListener` or the command runs twice. Locked by
+  `test:keybindings` (scans the listeners), `test:keybindings-generic-ui`.
 - **Outline in source mode** (`useOutline.js` + `scrollAnchor.parseSourceHeadings`,
   #40): the outline used to blank in source mode. Now `mode-source-headings.js`
   parses CommonMark/GFM headings from the textarea (also used by caret fallback),

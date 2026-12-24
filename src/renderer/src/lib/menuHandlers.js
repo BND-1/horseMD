@@ -464,6 +464,35 @@ export function useGlobalKeys({
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [handlers, keybindings, platform, activeTabKind])
+  // Every other command a shortcut can be set for (Settings › 快捷键) runs
+  // here, as from the command palette (user report 2026-12-24: 高亮加评论 set
+  // to ⌘D on the Air did nothing — 12 commands had no key path at all:
+  // history, 最近删除, upload all images, show files / 批注, every review
+  // command). Commands the menu, the OS or the editor own, or with a listener
+  // of their own (`ownKeyListener`), are not run a second time.
+  useEffect(() => {
+    const caps = window.api.capabilities || {}
+    const bound = COMMAND_DEFINITIONS.filter((command) => command.handler &&
+      !command.electronAccelerator && !command.globalAccelerator && !command.editorOwned && !command.ownKeyListener &&
+      keybindings[command.id]?.length && isCommandAvailable(command, caps))
+    if (!bound.length) return undefined
+    const onKey = (e) => {
+      if (e.isComposing || e.keyCode === 229 || activeTabKind === 'settings') return
+      const hit = bound.find((command) => keybindings[command.id].some((binding) => keybindingMatchesEvent(binding, e, platform)))
+      if (!hit) return
+      // A document command is not taken from a text field (find bar, rename,
+      // dialogs); the source textarea is the document.
+      const target = e.target
+      const field = target?.tagName === 'INPUT' || target?.tagName === 'SELECT' ||
+        (target?.tagName === 'TEXTAREA' && !target.classList?.contains('source-editor'))
+      if (field && hit.context !== 'app') return
+      e.preventDefault()
+      e.stopPropagation()
+      handlers.current[hit.handler]?.()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [handlers, keybindings, platform, activeTabKind])
   // Heading folds in the document: capture phase too (works in reading mode).
   useEffect(() => {
     const bindings = [

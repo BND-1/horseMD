@@ -394,4 +394,30 @@ assert.equal(menuAcceleratorFor({ 'file.save': 'CmdOrCtrl+Alt+S' }, 'file.save',
 assert.equal(menuAcceleratorFor({ 'file.save': null }, 'file.save', 'CmdOrCtrl+S'), undefined)
 assert.equal(menuAcceleratorFor({}, 'file.save', 'CmdOrCtrl+S'), 'CmdOrCtrl+S')
 
+// Every shortcut a user can set does something (user report 2026-12-24: 高亮加
+// 评论 bound to ⌘D did nothing; 12 commands had no key path). A command is run
+// by the menu, the OS, the editor, its own listener, or useGlobalKeys' generic
+// dispatcher. A command read by a listener of its own must say so
+// (`ownKeyListener`), or the generic dispatcher runs it a second time.
+{
+  const sources = [
+    'src/renderer/src/lib/menuHandlers.js', 'src/renderer/src/hooks/useImmersiveMode.js',
+    'src/renderer/src/hooks/useAlwaysOnTop.js', 'src/renderer/src/hooks/useReadingMode.js'
+  ].map((file) => readFileSync(file, 'utf8'))
+  const globalKeys = sources[0].slice(sources[0].indexOf('export function useGlobalKeys'), sources[0].indexOf('export function useCommands'))
+  const listened = new Set()
+  for (const text of [globalKeys, ...sources.slice(1)]) {
+    for (const [, id] of text.matchAll(/(?:keybindings|effectiveKeybindings)\??\.?\[['"]([a-zA-Z.]+)['"]\]/g)) listened.add(id)
+    for (const [, id] of text.matchAll(/\[['"]([a-z]+\.[a-zA-Z.]+)['"], ['"][a-zA-Z]+['"]\]/g)) listened.add(id)
+    for (const [, id] of text.matchAll(/(?:commandId|COMMAND_ID)\s*=\s*['"]([a-zA-Z.]+)['"]/g)) listened.add(id)
+  }
+  for (const command of COMMAND_DEFINITIONS) {
+    const elsewhere = command.electronAccelerator || command.globalAccelerator || command.editorOwned
+    if (listened.has(command.id) && !elsewhere) assert.ok(command.ownKeyListener, `${command.id} has its own key listener: mark it ownKeyListener`)
+    if (command.ownKeyListener) assert.ok(listened.has(command.id), `${command.id} is ownKeyListener but no listener reads its binding`)
+    if (!elsewhere && !command.ownKeyListener) assert.ok(command.handler, `${command.id}: the generic key dispatcher needs a handler`)
+  }
+  assert.ok(!COMMAND_DEFINITIONS.find((command) => command.id === 'review.highlight').ownKeyListener)
+}
+
 console.log('keybinding tests passed')

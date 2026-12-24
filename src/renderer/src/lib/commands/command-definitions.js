@@ -130,6 +130,8 @@ export const COMMAND_DEFINITIONS = [
     // document — inline in the file tree when its row is showing, otherwise
     // the rename dialog. Renderer-only, like view.toggleSidebar.
     id: 'file.rename',
+    // Its key is handled by its own listener (lib/menuHandlers.js useGlobalKeys, a hook).
+    ownKeyListener: true,
     handler: 'renameFile',
     titleKey: 'cmd.renameFile',
     category: COMMAND_CATEGORIES.FILE,
@@ -278,6 +280,8 @@ export const COMMAND_DEFINITIONS = [
   },
   {
     id: 'tab.next',
+    // Its key is handled by its own listener (lib/menuHandlers.js useGlobalKeys, a hook).
+    ownKeyListener: true,
     handler: 'nextTab',
     titleKey: 'cmd.nextTab',
     fallbackTitle: 'Next Tab',
@@ -287,6 +291,8 @@ export const COMMAND_DEFINITIONS = [
   },
   {
     id: 'tab.previous',
+    // Its key is handled by its own listener (lib/menuHandlers.js useGlobalKeys, a hook).
+    ownKeyListener: true,
     handler: 'previousTab',
     titleKey: 'cmd.previousTab',
     fallbackTitle: 'Previous Tab',
@@ -319,6 +325,8 @@ export const COMMAND_DEFINITIONS = [
   },
   {
     id: 'view.toggleSidebar',
+    // Its key is handled by its own listener (lib/menuHandlers.js useGlobalKeys, a hook).
+    ownKeyListener: true,
     handler: 'toggleSidebar',
     titleKey: 'cmd.sidebar',
     category: COMMAND_CATEGORIES.VIEW,
@@ -331,6 +339,8 @@ export const COMMAND_DEFINITIONS = [
     // and leaves only the document. Renderer-only (no menu accelerator), like
     // the sidebar toggle, so the shortcut cannot double-fire.
     id: 'view.immersive',
+    // Its key is handled by its own listener (lib/menuHandlers.js useGlobalKeys, a hook).
+    ownKeyListener: true,
     handler: 'toggleImmersive',
     titleKey: 'cmd.immersive',
     category: COMMAND_CATEGORIES.VIEW,
@@ -342,6 +352,8 @@ export const COMMAND_DEFINITIONS = [
     // Reading mode (#163): documents become read-only so selecting and
     // copying can never edit them. Renderer-only, like view.immersive.
     id: 'view.readingMode',
+    // Its key is handled by its own listener (lib/menuHandlers.js useGlobalKeys, a hook).
+    ownKeyListener: true,
     handler: 'toggleReadingMode',
     capability: 'readingMode',
     titleKey: 'cmd.readingMode',
@@ -387,6 +399,8 @@ export const COMMAND_DEFINITIONS = [
     // memory, so they also work while the outline panel is hidden.
     // ProseMirror owns Mod+[ / Mod+] (list lift/sink), not Mod+Alt+[ / ].
     id: 'outline.expandAll',
+    // Its key is handled by its own listener (lib/menuHandlers.js useGlobalKeys, a hook).
+    ownKeyListener: true,
     handler: 'outlineExpandAll',
     titleKey: 'cmd.outlineExpandAll',
     category: COMMAND_CATEGORIES.VIEW,
@@ -396,6 +410,8 @@ export const COMMAND_DEFINITIONS = [
   },
   {
     id: 'outline.collapseAll',
+    // Its key is handled by its own listener (lib/menuHandlers.js useGlobalKeys, a hook).
+    ownKeyListener: true,
     handler: 'outlineCollapseAll',
     titleKey: 'cmd.outlineCollapseAll',
     category: COMMAND_CATEGORIES.VIEW,
@@ -408,6 +424,8 @@ export const COMMAND_DEFINITIONS = [
     // listeners like the outline ones, so they also work in reading mode
     // (focus leaves the read-only editor, ProseMirror keymaps never run).
     id: 'editor.fold.toggle',
+    // Its key is handled by its own listener (lib/menuHandlers.js useGlobalKeys, a hook).
+    ownKeyListener: true,
     handler: 'headingFoldToggle',
     titleKey: 'cmd.foldHeading',
     fallbackTitle: 'Fold / Unfold Heading',
@@ -418,6 +436,8 @@ export const COMMAND_DEFINITIONS = [
   },
   {
     id: 'editor.fold.all',
+    // Its key is handled by its own listener (lib/menuHandlers.js useGlobalKeys, a hook).
+    ownKeyListener: true,
     handler: 'headingFoldAll',
     titleKey: 'cmd.foldAllHeadings',
     fallbackTitle: 'Fold All Headings',
@@ -428,6 +448,8 @@ export const COMMAND_DEFINITIONS = [
   },
   {
     id: 'editor.fold.none',
+    // Its key is handled by its own listener (lib/menuHandlers.js useGlobalKeys, a hook).
+    ownKeyListener: true,
     handler: 'headingUnfoldAll',
     titleKey: 'cmd.unfoldAllHeadings',
     fallbackTitle: 'Unfold All Headings',
@@ -494,6 +516,8 @@ export const COMMAND_DEFINITIONS = [
     // view.immersive / view.readingMode (useAlwaysOnTop.js listens in every
     // document window); the View menu checkbox acts in main directly.
     id: 'window.alwaysOnTop',
+    // Its key is handled by its own listener (lib/menuHandlers.js useGlobalKeys, a hook).
+    ownKeyListener: true,
     handler: 'toggleAlwaysOnTop',
     titleKey: 'cmd.alwaysOnTop',
     fallbackTitle: 'Keep Window on Top',
@@ -515,6 +539,8 @@ export const COMMAND_DEFINITIONS = [
   },
   {
     id: 'editor.replace',
+    // Its key is handled by its own listener (lib/menuHandlers.js useGlobalKeys, a hook).
+    ownKeyListener: true,
     handler: 'replace',
     titleKey: 'cmd.replace',
     category: COMMAND_CATEGORIES.EDITOR,

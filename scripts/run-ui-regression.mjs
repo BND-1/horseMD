@@ -436,6 +436,10 @@ const standalone = [
     script: 'scripts/test-ui-zoom-document-ui.mjs'
   },
   {
+    name: 'A shortcut set for any command runs it: 高亮加评论 on Mod+D once, not from a text field; 显示批注 from the find input; own listeners once',
+    script: 'scripts/test-keybindings-generic-ui.mjs'
+  },
+  {
     name: 'Mermaid colours follow the theme (pure): contrast, readable ink, light / dark look, sections / charts, Typora --mermaid-theme, own-theme diagrams',
     script: 'scripts/test-mermaid-palette.mjs'
   },
