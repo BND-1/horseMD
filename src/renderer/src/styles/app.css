@@ -4460,6 +4460,23 @@ body.hm-full-width .source-editor {
 /* Reading mode on (#163): the status-bar switch stays visibly lit so a
    read-only document never looks like a frozen editor. */
 .status-btn.hm-reading-btn.active { color: var(--accent); }
+/* A newer release (the GitHub icon's place): the accent says "new", and a
+   red badge dot at the icon's top right (VS Code's update badge, an app
+   icon's badge; user request 2026-12-24: "more visible, a small red dot").
+   The ring in the bar's colour keeps it apart from the icon. */
+.status-btn.hm-update-available { position: relative; color: var(--accent-strong); }
+.status-btn.hm-update-available::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 1.5px var(--bg-elevated);
+  pointer-events: none;
+}
 /* Cloud sync status (StatusBar SyncStatusItem). */
 .status-btn.hm-sync-status.busy { color: var(--accent-strong); }
 .status-btn.hm-sync-status.busy svg { animation: sync-state-spin .9s linear infinite; }

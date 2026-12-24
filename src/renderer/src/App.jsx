@@ -1223,7 +1223,7 @@ export default function App() {
   // flushSession is also used by the window-close guard; update/toast/
   // dismissUpdate/setToast feed the JSX. These are read only inside effect/event
   // closures, so defining them here is safe (resolved at commit/call time).
-  const { update, quietUpdate, dismissUpdate, hideUpdate, showUpdate, toast, setToast, flushSession, stopWindowSession } = useAppLifecycle({
+  const { update, quietUpdate, availableUpdate, dismissUpdate, hideUpdate, showUpdate, toast, setToast, flushSession, stopWindowSession } = useAppLifecycle({
     session,
     isSecondary,
     tabs,
@@ -1268,6 +1268,16 @@ export default function App() {
   useEffect(() => {
     if (updateDl.state.status === 'ready' && !update && lastUpdateRef.current) showUpdate(lastUpdateRef.current)
   }, [updateDl.state.status]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The status bar's update icon: show the prompt and start the download
+  // (the prompt shows its progress and can cancel it). A download running or
+  // done for that version is only shown.
+  const updateNow = useCallback(() => {
+    if (!availableUpdate) return
+    showUpdate(availableUpdate)
+    const st = updateDl.state
+    const busy = (st.status === 'downloading' || st.status === 'ready') && (!st.version || st.version === availableUpdate.latest)
+    if (!busy && availableUpdate.download) updateDl.start()
+  }, [availableUpdate, showUpdate, updateDl.state, updateDl.start]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const onStart = (event) => {
       if (event.detail?.latest) showUpdate(event.detail)
@@ -2026,6 +2036,8 @@ export default function App() {
         showSync={!isSecondary}
         updateReady={isSecondary ? null : quietUpdateReady}
         onOpenUpdate={() => quietUpdateReady && showUpdate(quietUpdateReady)}
+        updateAvailable={isSecondary || quietUpdateReady ? null : availableUpdate}
+        onUpdateNow={updateNow}
         theme={effectiveTheme}
         setTheme={pickBuiltinTheme}
         cycleTheme={cycleTheme}

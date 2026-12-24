@@ -383,6 +383,8 @@ export default function StatusBar({
   // A secondary window (tab tear-off) shows no sync status: main owns sync.
   showSync = true,
   updateReady = null,
+  updateAvailable = null,
+  onUpdateNow,
   onOpenUpdate,
   theme,
   setTheme,
@@ -538,13 +540,31 @@ export default function StatusBar({
             />
             {/* Language lives in Settings › 通用 (user report 2026-11-23: set
                 once, it took status-bar room; VS Code / Typora). */}
-            <button
-              className="status-btn"
-              onClick={() => window.api.openExternal('https://github.com/BND-1/horseMD')}
-              title="GitHub — github.com/BND-1/horseMD"
-            >
-              <Icon name="github" size={14} />
-            </button>
+            {/* A newer release: the GitHub icon becomes the update icon
+                until it is installed, also after the prompt was closed
+                (VS Code's gear badge, Obsidian). A click updates; GitHub is
+                still in Settings › 关于. */}
+            {updateAvailable ? (
+              <button
+                key="update"
+                className="status-btn hm-update-available"
+                data-update-available={updateAvailable.latest}
+                onClick={onUpdateNow}
+                title={t('update.iconTip', { v: updateAvailable.latest })}
+                aria-label={t('update.iconTip', { v: updateAvailable.latest })}
+              >
+                <Icon name="circle-arrow-up" size={14} />
+              </button>
+            ) : (
+              <button
+                key="github"
+                className="status-btn"
+                onClick={() => window.api.openExternal('https://github.com/BND-1/horseMD')}
+                title="GitHub — github.com/BND-1/horseMD"
+              >
+                <Icon name="github" size={14} />
+              </button>
+            )}
           </>
         )}
       </div>

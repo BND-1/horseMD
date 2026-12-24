@@ -80,6 +80,10 @@ export function useAppLifecycle({
   // Update mode 'auto' (#170): the release downloaded quietly, waiting to be
   // installed when HorseMD quits (status-bar item; no prompt).
   const [quietUpdate, setQuietUpdate] = useState(null)
+  // Any newer release the start-up check found, also one whose prompt was
+  // dismissed: the status bar's update icon (it takes the GitHub icon's
+  // place until the update is installed).
+  const [availableUpdate, setAvailableUpdate] = useState(null)
   // Transient bottom-center toast (e.g. "Copied"), fired via a `hm:toast` event.
   const [toast, setToast] = useState(null)
   // Latest session snapshot, kept in a ref so the close/flush path can persist it
@@ -298,6 +302,7 @@ export function useAppLifecycle({
     window.api.checkUpdate?.().then(async (r) => {
       if (!alive || !r?.ok || !r.latest || !isNewerVersion(r.latest, r.current)) return
       const info = { latest: r.latest, current: r.current, url: r.url, notes: r.notes, name: r.name, download: r.download || null }
+      setAvailableUpdate(info)
       if (updateMode === 'auto' && r.download?.mode === 'install' && window.api.updateDownload) {
         const state = await window.api.updateDownload().catch(() => null)
         if (!alive) return
@@ -397,5 +402,5 @@ export function useAppLifecycle({
   const hideUpdate = useCallback(() => setUpdate(null), [])
   const showUpdate = useCallback((info) => { if (info?.latest) setUpdate(info) }, [])
 
-  return { update, quietUpdate, dismissUpdate, hideUpdate, showUpdate, toast, setToast, flushSession, stopWindowSession }
+  return { update, quietUpdate, availableUpdate, dismissUpdate, hideUpdate, showUpdate, toast, setToast, flushSession, stopWindowSession }
 }

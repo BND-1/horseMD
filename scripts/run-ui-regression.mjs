@@ -125,6 +125,10 @@ const standalone = [
     script: 'scripts/test-table-ragged-ui.mjs'
   },
   {
+    name: 'Update icon: the GitHub icon becomes an update icon while a newer release exists, stays after the prompt is closed, a click shows the prompt and starts the download',
+    script: 'scripts/test-update-icon-ui.mjs'
+  },
+  {
     name: 'Typed symbols: a new line is saved as typed (no needless backslashes), needed escapes kept, LF + CRLF',
     script: 'scripts/test-typed-symbols-ui.mjs'
   },

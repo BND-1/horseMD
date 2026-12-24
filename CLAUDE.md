@@ -338,7 +338,15 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `!app.isPackaged`. `HORSEMD_TEST_UPDATE_FEED` points the feed at a local
   server (http://127.0.0.1 assets allowed then). Locked by `test:update-core`,
   `test:update-ui`; end-to-end checked on a packaged app (mini 2026-10-26:
-  0.13.256 → 0.13.999 swapped and reopened).
+  0.13.256 → 0.13.999 swapped and reopened). While a newer release exists
+  the status bar's GitHub icon is an update icon (`.hm-update-available`,
+  `circle-arrow-up`, accent, a red `--danger` badge dot; user request
+  2026-12-24, VS Code's gear badge),
+  also after its prompt was dismissed (`availableUpdate` in
+  useAppLifecycle); a click shows the prompt and starts the download unless
+  one for that version runs / is done (`updateNow` in App.jsx). Not in
+  secondary windows, not while the 'auto' item shows. Locked by
+  `test:update-icon-ui` (any OS).
 - **Update mode + default app** (#170). `settings.updateMode`
   (Settings › 关于 › 更新方式; `useAppLifecycle` reads it once at start):
   - `notify` (default): the prompt.
