@@ -198,10 +198,17 @@ const main = async () => {
   if (!(landscape.width > landscape.height)) throw new Error(`Landscape preview ratio is wrong: ${JSON.stringify(landscape)}`)
 
   if (!(await clickSwitch(send, evaluate, `/目录页|contents page/i`))) throw new Error('TOC switch not found')
-  const tocFeedback = await evaluate(`(() => {
-    const toggle = [...document.querySelectorAll('.hm-pdf-switch')].find((node) => /目录页|contents page/i.test(node.textContent || ''))
-    return { enabled: toggle?.getAttribute('aria-checked') === 'true', updating: !!document.querySelector('.hm-pdf-preview-progress') }
-  })()`)
+  // Feedback within 300 ms (Electron 45 draws it one frame after the click,
+  // ~50 ms; Electron 34 in the same task).
+  const tocFeedback = await evaluate(`new Promise((done) => {
+    const t0 = performance.now()
+    const read = () => {
+      const toggle = [...document.querySelectorAll('.hm-pdf-switch')].find((node) => /目录页|contents page/i.test(node.textContent || ''))
+      const state = { enabled: toggle?.getAttribute('aria-checked') === 'true', updating: !!document.querySelector('.hm-pdf-preview-progress') }
+      if ((state.enabled && state.updating) || performance.now() - t0 > 300) done(state); else setTimeout(read, 10)
+    }
+    read()
+  })`)
   if (!tocFeedback.enabled || !tocFeedback.updating) throw new Error(`TOC switch gave no immediate feedback: ${JSON.stringify(tocFeedback)}`)
   await waitPreview(evaluate, landscape.token)
   const toc = await snapshot(evaluate)

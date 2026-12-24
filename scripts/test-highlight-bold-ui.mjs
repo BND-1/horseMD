@@ -102,6 +102,15 @@ const highlightWith = async (context, text, color, hold = 0) => {
     await select(context, text, false, hold)
     let item = null
     for (let i = 0; i < 15 && !item; i += 1) { item = await visibleCenter('.hm-highlight-item'); if (!item) await sleep(100) }
+    // The toolbar moves once more in the frame after it shows (Milkdown places
+    // it again, 16 px here); Electron 45 shows it sooner, and the pointer went
+    // where the button had been. Go there once it stays put.
+    for (let i = 0; i < 10 && item; i += 1) {
+      await sleep(80)
+      const again = await visibleCenter('.hm-highlight-item')
+      if (again && again.x === item.x && again.y === item.y) break
+      item = again
+    }
     if (item) {
       await mouse('mouseMoved', item)
       let sw = null

@@ -164,15 +164,31 @@ async function inspectPdf(pdfBytes) {
   try {
     const page = await document.getPage(1)
     const text = await page.getTextContent()
+    // The first text item of `label`: Chromium 156 (Electron 45) writes a
+    // phrase as one item per word ("Project", " ", "name"), 132 as one item;
+    // same positions. Items on the same line are joined to find it.
+    const itemOf = (label) => {
+      const items = text.items
+      for (let i = 0; i < items.length; i += 1) {
+        if (!items[i].str?.trim() || !label.startsWith(items[i].str.trim())) continue
+        let joined = ''
+        for (let j = i; j < items.length && items[j].transform[5] === items[i].transform[5]; j += 1) {
+          joined += items[j].str
+          if (joined.trim() === label) return items[i]
+          if (!label.startsWith(joined.trimStart())) break
+        }
+      }
+      return null
+    }
     const xOf = (label) => {
-      const item = text.items.find((candidate) => candidate.str?.trim() === label)
+      const item = itemOf(label)
       assert.ok(item, `PDF text item was not found: ${label}`)
       return item.transform[4]
     }
     const starts = ['ID', 'Project name', 'Detailed explanation'].map(xOf)
     const startDeltas = [starts[1] - starts[0], starts[2] - starts[1]]
     const yOf = (label) => {
-      const item = text.items.find((candidate) => candidate.str?.trim() === label)
+      const item = itemOf(label)
       assert.ok(item, `PDF text item was not found: ${label}`)
       return item.transform[5]
     }
