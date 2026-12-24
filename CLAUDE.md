@@ -158,6 +158,12 @@ guide/                 VitePress user tutorial + versioned current-app screensho
     sync. Keep all three desktop paths working when touching the top bar, and always leave a
     draggable area even when tabs fill the strip.
   - shortcuts accept both `Ctrl` and `Cmd` (`metaKey`).
+  - resize cursors are `var(--hm-col-resize)` / `var(--hm-row-resize)`
+    (app.css): the system's `ew-resize` / `ns-resize` on Windows and Linux,
+    `col-resize` / `row-resize` on macOS (VS Code's sash). Chromium draws
+    `col-resize` on Windows as its own ◀‖▶ bitmap (user report 2026-12-23).
+    The platform is `data-hm-platform` on `<html>` (`main.jsx`): the
+    body-level drag classes are outside `.app`. Locked by `test:table-add-ui`.
   - launch args: `extractArgs()` in `main/index.js` splits argv into markdown
     **files** (→ `open-paths`, tabs) and **folders** (→ `open-folder`, workspace
     — from the Explorer "Open with HorseMD" folder entry). Keep both handled.

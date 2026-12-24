@@ -22,6 +22,9 @@ installPlatformBridge()
     /* a failed mobile bridge still renders — features degrade, the shell lives */
   })
   .then(async () => {
+    // Resize cursors follow the system (app.css --hm-col-resize): the platform
+    // has to be on <html>, body-level drag classes are outside .app.
+    document.documentElement.dataset.hmPlatform = window.api?.platform || ''
     if (window.api?.platform === 'ios') (await import('./lib/ios-long-press-menu.js')).installIosLongPressMenu()
     // The settings window (main/windows.js) shows only Settings.
     const Root = window.api?.windowRole === 'settings' ? (await import('./SettingsWindowApp.jsx')).default : App

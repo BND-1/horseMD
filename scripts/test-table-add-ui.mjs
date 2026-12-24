@@ -13,7 +13,7 @@
 //   4b. right-click › 表格: insert row above / below, column left / right,
 //      delete row / column (header row: no row above, not deletable); no
 //      「+」on a hovered grid line (Crepe's, half hidden — removed);
-//   5. a column edge shows col-resize; pressing it and moving sideways resizes
+//   5. a column edge shows the system's resize cursor; pressing it and moving sideways resizes
 //      at once (no hold), one colwidth transaction; a click there changes
 //      nothing;
 //   6. reading mode: no insert buttons;
@@ -274,7 +274,16 @@ try {
   await move(edge)
   await sleep(150)
   assert.equal(await ev(`Boolean((${pm}).querySelector('.milkdown-table-block.hm-col-edge'))`), true, 'a column edge shows the resize cursor')
-  assert.equal(await ev(`getComputedStyle((${pm}).querySelector('.milkdown-table-block td')).cursor`), 'col-resize')
+  // The system's own resize cursor (VS Code's sashes): Chromium draws its own
+  // col-resize bitmap on Windows / Linux, ◀‖▶ blurred at 156 % (user report
+  // 2026-12-23). The other resize controls use the same variables.
+  const mac = await ev(`window.api.platform === 'darwin'`)
+  assert.equal(await ev(`document.documentElement.dataset.hmPlatform`), await ev(`window.api.platform`), 'platform on <html>')
+  assert.equal(await ev(`getComputedStyle((${pm}).querySelector('.milkdown-table-block td')).cursor`), mac ? 'col-resize' : 'ew-resize')
+  for (const [selector, col] of [['.pane-left-resizer', true], ['.sidebar-panes-split', false]]) {
+    const cursor = await ev(`(() => { const n = document.querySelector(${JSON.stringify(selector)}); return n ? getComputedStyle(n).cursor : null })()`)
+    if (cursor != null) assert.equal(cursor, col ? (mac ? 'col-resize' : 'ew-resize') : (mac ? 'row-resize' : 'ns-resize'), selector)
+  }
   await move(inside(c))
   await sleep(100)
   assert.equal(await ev(`Boolean((${pm}).querySelector('.milkdown-table-block.hm-col-edge'))`), false, 'away from an edge: the text cursor')

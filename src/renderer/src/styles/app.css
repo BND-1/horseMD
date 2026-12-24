@@ -24,6 +24,20 @@ html {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Resize cursors (user report 2026-12-23, Windows: the table column edge
+   showed Chromium's own col-resize bitmap, ◀‖▶, blurred at 156 %). Windows and
+   Linux have no column-resize cursor, so Chromium draws one; their own
+   left-right / up-down cursors are ew- / ns-resize. macOS has real column /
+   row cursors. VS Code's sashes: col-resize on mac, ew-resize elsewhere. */
+:root {
+  --hm-col-resize: ew-resize;
+  --hm-row-resize: ns-resize;
+}
+:root[data-hm-platform='darwin'] {
+  --hm-col-resize: col-resize;
+  --hm-row-resize: row-resize;
+}
+
 :root {
   /* Dimensions */
   --topbar-h: 40px;
@@ -1801,7 +1815,7 @@ button:focus-visible,
   width: 7px;
   margin-left: -4px;
   z-index: 5;
-  cursor: col-resize;
+  cursor: var(--hm-col-resize);
   background: transparent;
 }
 .pane-left-resizer::before {
@@ -1820,7 +1834,7 @@ button:focus-visible,
 }
 /* While dragging: freeze the width transition (so it tracks the cursor 1:1) and
    kill text selection / the iframe-ish caret so the drag stays smooth. */
-body.resizing-pane { user-select: none; cursor: col-resize; }
+body.resizing-pane { user-select: none; cursor: var(--hm-col-resize); }
 body.resizing-pane .pane-left,
 body.resizing-pane .pane-left-resizer {
   transition: none;
@@ -2058,11 +2072,11 @@ body.resizing-pane .pane-left-resizer::before {
   margin: -2px 0 -3px;
   position: relative;
   z-index: 2;
-  cursor: row-resize;
+  cursor: var(--hm-row-resize);
 }
 .sidebar-panes-split:hover,
 body.hm-row-resizing .sidebar-panes-split { background: color-mix(in srgb, var(--accent) 35%, transparent); }
-body.hm-row-resizing { cursor: row-resize; user-select: none; }
+body.hm-row-resizing { cursor: var(--hm-row-resize); user-select: none; }
 .sidebar-pane-cloud .sidebar-head { padding-top: 8px; }
 .sidebar.collapsed .sidebar-head { padding-bottom: 8px; }
 .sidebar-section-toggle {
@@ -2856,7 +2870,7 @@ body.dark .review-tag[data-kind='substitution'] { --rv-bg: #574313; --rv-ink: #f
   align-self: stretch;
   position: relative;
   z-index: 10;
-  cursor: col-resize;
+  cursor: var(--hm-col-resize);
 }
 .hm-split-divider::before {
   content: '';
@@ -2876,7 +2890,7 @@ body.dark .review-tag[data-kind='substitution'] { --rv-bg: #574313; --rv-ink: #f
 /* While dragging the divider, force the resize cursor and kill selection. */
 body.hm-col-resizing,
 body.hm-col-resizing * {
-  cursor: col-resize !important;
+  cursor: var(--hm-col-resize) !important;
   user-select: none !important;
 }
 /* Close-split: a bare ✕ at the right pane's top-right (no filename label). The
@@ -7400,7 +7414,7 @@ body.hm-table-auto-wrap .milkdown .ProseMirror .milkdown-table-block td {
 .milkdown .milkdown-table-block.hm-col-edge .line-handle[data-role='y-line-drag-handle'],
 body.hm-table-resizing,
 body.hm-table-resizing * {
-  cursor: col-resize !important;
+  cursor: var(--hm-col-resize) !important;
 }
 
 /* Selected-node indicator. ProseMirror's default is a hard light-blue (#8cf) 2px
