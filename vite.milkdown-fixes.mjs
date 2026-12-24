@@ -141,6 +141,21 @@ function hmTakesWholeTables($from, $to) {
     this.nodeRef.value = node;`
   },
   {
+    // 界面缩放 enlarges the interface, not the document (settings.js
+    // applyUiZoom): the page zoom draws a picture's natural pixels larger, so
+    // the image block counts them divided by the zoom (the inline style: no
+    // style recalculation). editor-image-resize.js measures the same way and
+    // sizes every block again when the zoom changes.
+    file: /[\\/]@milkdown[\\/]components[\\/]lib[\\/]image-block[\\/]index\.js$/,
+    find: `      const height = image.naturalHeight;
+      const width = image.naturalWidth;
+      let transformedHeight`,
+    replace: `      const hmZoom = Number(document.documentElement.style.getPropertyValue("--hm-ui-zoom")) || 1;
+      const height = image.naturalHeight / hmZoom;
+      const width = image.naturalWidth / hmZoom;
+      let transformedHeight`
+  },
+  {
     // A code block whose language is loaded already is created with its
     // highlighting, not drawn plain first and drawn again (two microtasks
     // later, so nobody saw it) — see lib/code-languages.js.

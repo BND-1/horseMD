@@ -25,6 +25,11 @@ installPlatformBridge()
     // Resize cursors follow the system (app.css --hm-col-resize): the platform
     // has to be on <html>, body-level drag classes are outside .app.
     document.documentElement.dataset.hmPlatform = window.api?.platform || ''
+    // 界面缩放 before the first paint (settings.js docPx: the document's sizes
+    // are divided by it; set later, an opening document would change size).
+    if (window.api?.capabilities?.uiZoom && Number.isFinite(window.api.uiZoomAtStart)) {
+      document.documentElement.style.setProperty('--hm-ui-zoom', String(window.api.uiZoomAtStart / 100))
+    }
     if (window.api?.platform === 'ios') (await import('./lib/ios-long-press-menu.js')).installIosLongPressMenu()
     // The settings window (main/windows.js) shows only Settings.
     const Root = window.api?.windowRole === 'settings' ? (await import('./SettingsWindowApp.jsx')).default : App

@@ -488,7 +488,22 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `window:uiZoom`): the preload sets it before the first paint, each window's
   `useSharedPrefs` on every change. View › Zoom In / Out / Actual Size (were
   Electron roles: one window, unknown to Settings) step that setting
-  (`window:uiZoomStep`). The document font size stays its own. An install
+  (`window:uiZoomStep`). It enlarges the interface, NOT the document (user
+  request 2026-12-24, a 4K screen at 150 %: the document set to 24 px drew
+  at 36 px): app.css divides the document's font size, source offset, text
+  column (`(--editor-max-width - 120px) / zoom + 120px`: the 60 px gutters
+  hold the block handle and grow), Crepe's 4 px paragraph padding, the list
+  label box and an image block's 100 px floor by `--hm-ui-zoom` (set in
+  `main.jsx` before the first paint); spacing is em and follows. Pictures:
+  an image block's natural size counts divided by the zoom (Milkdown's
+  ImageViewer, `vite.milkdown-fixes.mjs`; `ensureOriginHeight` in
+  editor-image-resize.js, which sizes every block again on the `hm-ui-zoom`
+  window event), other `<img>` in the text get `zoom: 1 / zoom` (a % max-width
+  is not zoomed). Custom themes: px / rem in their `#write` rules are divided
+  too (`customThemes.js` `documentLengths`; html / body / :root rules reach
+  the interface and stay). Interface controls drawn on the page (handles,
+  toggles, a textarea's scrollbar) stay interface. Locked by
+  `test:ui-zoom-document-ui`. An install
   without the setting keeps the zoom its window had (Chromium stores one per
   page URL). `event.returnValue` is assigned ONCE: the assignment sends the
   reply. Not scaled by the zoom: macOS's traffic lights (moved to the bar's
@@ -496,7 +511,7 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   are CSS px (`image:copyAt` multiplies; `tabStripScreenRect` reads the zoom
   itself) — a new one must convert. Export windows have their own URL, so
   their own zoom. Settings narrower than 480 CSS px show the sections as
-  icons. Locked by `test:ui-zoom-ui`.
+  icons. Locked by `test:ui-zoom-ui`, `test:ui-zoom-document-ui`.
 - **Window position memory** (`main/window-state.js`, pure
   `window-state-core.js`; Windows 10 report 2026-11-22 — the main window was
   never remembered, on any OS: every start was 1280×820 centred): the main

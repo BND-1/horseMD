@@ -149,6 +149,24 @@ const paintsPage = (selector) => {
   return ROOT_SELECTOR_RE.test(subject) || WRITE_HOOK_RE.test(subject)
 }
 
+// 界面缩放 enlarges the interface, not the document (settings.js applyUiZoom;
+// app.css divides our own document sizes by --hm-ui-zoom). A theme's sizes in
+// the document — its px and rem (Typora themes set the page's font, width,
+// margins in them) — are divided the same way, in the rules for the document
+// only: html / body / :root rules also reach the interface and stay as written.
+// A value with url() is left alone (a file name may hold "16px").
+const LENGTH_RE = /(^|[^\w.-])(-?(?:\d+\.?\d*|\.\d+))(px|rem)\b/g
+export const documentLengths = (value) =>
+  /url\(/i.test(value) ? value : value.replace(LENGTH_RE, (_, lead, n, unit) => `${lead}calc(${n}${unit} / var(--hm-ui-zoom, 1))`)
+const keepDocumentSize = (style) => {
+  for (const name of [...style]) {
+    const value = style.getPropertyValue(name)
+    if (!/\d(px|rem)\b/.test(value)) continue
+    const next = documentLengths(value)
+    if (next !== value) style.setProperty(name, next, style.getPropertyPriority(name))
+  }
+}
+
 const scopeRules = (rules, meta, mapSelector, print = false) => {
   for (const rule of rules) {
     if (rule.type === 1 /* STYLE_RULE */) {
@@ -159,6 +177,7 @@ const scopeRules = (rules, meta, mapSelector, print = false) => {
       }
       const scoped = splitSelectorList(rule.selectorText).map(mapSelector).join(', ')
       if (scoped !== rule.selectorText) rule.selectorText = scoped
+      if (!print && meta.documentSizes && /#write\b/.test(scoped)) keepDocumentSize(rule.style)
     } else if (rule.cssRules && rule.type !== 7 /* KEYFRAMES */) {
       // @media / @supports / @layer / @container blocks.
       const mediaText = rule.media?.mediaText || ''
@@ -172,9 +191,9 @@ const scopeRules = (rules, meta, mapSelector, print = false) => {
 // Typora's default white page (`hm-theme-default-bg`). `font`: whether it
 // sets the page's font there — then the document takes it, as in Typora
 // (`hm-theme-font`; our own document font would hide it).
-const rewriteCss = (css, mapSelector) => {
+const rewriteCss = (css, mapSelector, documentSizes = false) => {
   if (typeof CSSStyleSheet === 'undefined') return { css, background: true, font: false }
-  const meta = { background: false, font: false }
+  const meta = { background: false, font: false, documentSizes }
   try {
     // Constructed sheets ignore @import; local theme imports were inlined by
     // the main process, remote ones are kept in front (they must lead).
@@ -188,7 +207,7 @@ const rewriteCss = (css, mapSelector) => {
   }
 }
 
-export const scopeThemeCss = (css) => rewriteCss(css, scopeThemeSelector)
+export const scopeThemeCss = (css) => rewriteCss(css, scopeThemeSelector, true)
 export const boostUserCss = (css) => rewriteCss(css, boostUserSelector).css
 
 // The page's text colour under the theme, for the controls drawn on the page

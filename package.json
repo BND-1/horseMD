@@ -433,6 +433,7 @@
     "test:multi-window-ui": "node scripts/test-multi-window-ui.mjs",
     "test:settings-window-ui": "node scripts/test-settings-window-ui.mjs",
     "test:ui-zoom-ui": "node scripts/test-ui-zoom-ui.mjs",
+    "test:ui-zoom-document-ui": "node scripts/test-ui-zoom-document-ui.mjs",
     "test:always-on-top-ui": "node scripts/test-always-on-top-ui.mjs",
     "test:text-stats": "node scripts/test-text-stats.mjs",
     "test:text-stats-ui": "node scripts/test-text-stats-ui.mjs",

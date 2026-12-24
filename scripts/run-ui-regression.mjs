@@ -428,6 +428,10 @@ const standalone = [
     script: 'scripts/test-ui-zoom-ui.mjs'
   },
   {
+    name: '界面缩放 leaves the document its size: fonts, lines, column, pictures, source mode, three Typora theme styles at 100 / 150 / 200 %; real clicks, a drag and Ctrl + wheel at 150 %',
+    script: 'scripts/test-ui-zoom-document-ui.mjs'
+  },
+  {
     name: 'Mermaid colours follow the theme (pure): contrast, readable ink, light / dark look, sections / charts, Typora --mermaid-theme, own-theme diagrams',
     script: 'scripts/test-mermaid-palette.mjs'
   },

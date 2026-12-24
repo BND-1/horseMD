@@ -3240,7 +3240,10 @@ body.hm-col-resizing * {
   top: 0;
   left: 0;
   right: 0;
-  max-width: var(--editor-max-width, 800px);
+  /* 界面缩放: the text column keeps its width (the page width setting less
+     the 60 px gutters), the gutters — block handle, heading level — are
+     interface and grow with it. */
+  max-width: calc((var(--editor-max-width, 800px) - 120px) / var(--hm-ui-zoom, 1) + 120px);
   margin: 0 auto;
   padding: 24px 60px;
   pointer-events: none;
@@ -3268,7 +3271,10 @@ body.hm-col-resizing * {
   50% { opacity: 0.9; }
 }
 .editor-host {
-  max-width: var(--editor-max-width, 800px);
+  /* 界面缩放: the text column keeps its width (the page width setting less
+     the 60 px gutters), the gutters — block handle, heading level — are
+     interface and grow with it. */
+  max-width: calc((var(--editor-max-width, 800px) - 120px) / var(--hm-ui-zoom, 1) + 120px);
   margin: 0 auto;
   /* 20vh bottom = "scroll past end" affordance (last line can scroll up a bit
      for comfortable writing, Typora/IDE-style). Was 60vh — too much blank. */
@@ -4231,9 +4237,9 @@ body.dark .hm-hl-swatch.hm-hl-blue { background: #4a78b8; }
   /* Track the editor font size + a user-adjustable offset (issue #78). Default
      offset is 0 (source = same size as the document body); the source-font
      control in Settings lets it grow up to +8px or shrink to -4px. */
-  font-size: calc(var(--editor-font-size, 16px) + var(--source-font-offset, 0px));
+  font-size: calc((var(--editor-font-size, 16px) + var(--source-font-offset, 0px)) / var(--hm-ui-zoom, 1));
   line-height: 1.75;
-  padding: 40px max(60px, calc((100% - var(--editor-max-width, 800px)) / 2)) 60vh;
+  padding: 40px max(60px, calc((100% - var(--editor-max-width, 800px) / var(--hm-ui-zoom, 1)) / 2)) 60vh;
   user-select: text;
   /* Visible caret (matches the rich editor's .ProseMirror caret-color) so the
      blinking cursor is easy to spot after switching to source mode — the
@@ -5051,7 +5057,7 @@ body.hm-full-width .source-editor {
 }
 .settings-preview {
   font-family: var(--font-write);
-  font-size: var(--editor-font-size, 16px);
+  font-size: calc(var(--editor-font-size, 16px) / var(--hm-ui-zoom, 1));
   line-height: var(--editor-line-height, 1.85);
   width: 100%;
   height: calc(100% - 34px);
@@ -6672,7 +6678,7 @@ body.dark .milkdown {
 .milkdown .ProseMirror {
   /* Body font size is user-adjustable (status bar). Headings/code use em, so the
      whole document scales from this one value. Falls back to 16px. */
-  font-size: var(--editor-font-size, 16px);
+  font-size: calc(var(--editor-font-size, 16px) / var(--hm-ui-zoom, 1));
   /* Line height + paragraph spacing are user-adjustable too. */
   line-height: var(--editor-line-height, 1.8);
   position: relative;
@@ -6758,7 +6764,21 @@ body.dark .milkdown {
 .milkdown .ProseMirror p {
   margin: var(--editor-para-spacing, 0.8em) 0;
   line-height: inherit;
-  font-size: var(--editor-font-size, 16px);
+  font-size: calc(var(--editor-font-size, 16px) / var(--hm-ui-zoom, 1));
+  /* Crepe's 4 px, kept at the document's size under 界面缩放. */
+  padding: calc(4px / var(--hm-ui-zoom, 1)) 0;
+}
+/* 界面缩放 enlarges the interface, not the document: a picture in the text
+   (inline image, raw <img>, inline SVG) keeps its own size. The page zoom
+   draws natural pixels larger; this zoom takes that back (a percentage
+   max-width is not zoomed, so wide pictures still fit the column). Image
+   blocks are sized in JS (editor-image-resize.js, vite.milkdown-fixes.mjs). */
+.milkdown .ProseMirror img:not(.milkdown-image-block img):not(.ProseMirror-separator) {
+  zoom: calc(1 / var(--hm-ui-zoom, 1));
+}
+/* Crepe's 100 px floor of an image block, at the document's size. */
+.milkdown .milkdown-image-block > .image-wrapper img {
+  min-height: calc(100px / var(--hm-ui-zoom, 1));
 }
 .milkdown .ProseMirror > p:first-child {
   margin-top: 0;
@@ -7064,7 +7084,7 @@ body.dark .milkdown .hm-pair-highlight { background: #7a6c12; }
 .milkdown .ProseMirror .milkdown-list-item-block li .label-wrapper {
   width: 20px;
   flex: 0 0 20px;
-  height: calc(1lh + 8px);
+  height: calc(1lh + 8px / var(--hm-ui-zoom, 1));
   color: var(--hm-list-marker-color);
 }
 .milkdown .ProseMirror .milkdown-list-item-block li .label-wrapper svg {

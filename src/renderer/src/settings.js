@@ -462,12 +462,17 @@ export function saveSettings(s) {
   flushTimer = setTimeout(() => { try { window.api.flushStorage() } catch { /* ignore */ } }, 400)
 }
 
-// 界面缩放 of this window. `--hm-ui-zoom` is for the one thing in the page that
-// does not scale: the room for macOS's traffic lights.
+// 界面缩放 of this window. `--hm-ui-zoom` is for what the page zoom must not
+// scale: the room for macOS's traffic lights, and the document's own sizes
+// (app.css divides the font size, source offset and page width by it).
 export function applyUiZoom(percent) {
   if (!window.api?.capabilities?.uiZoom) return
-  document.documentElement.style.setProperty('--hm-ui-zoom', String(percent / 100))
+  const root = document.documentElement
+  const before = root.style.getPropertyValue('--hm-ui-zoom')
+  root.style.setProperty('--hm-ui-zoom', String(percent / 100))
   window.api.setUiZoom(percent)
+  // Pictures are sized from their natural pixels in JS (editor-image-resize.js).
+  if (before && before !== root.style.getPropertyValue('--hm-ui-zoom')) window.dispatchEvent(new Event('hm-ui-zoom'))
 }
 
 // Apply the page width to the document. The width is a CSS variable read by the

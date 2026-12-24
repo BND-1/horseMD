@@ -2,7 +2,7 @@
 // 32-inch 4K screen). Covers:
 //   1. 100 % by default: the page is as wide as the window, as before;
 //   2. the list in Settings zooms every window at once (main, settings, a
-//      secondary one), the document font size stays what it was;
+//      secondary one), the document stays the size it was on screen;
 //   3. View › Zoom In / Zoom Out / Actual Size change the same setting in
 //      whatever window they are chosen, and stop at the ends;
 //   4. what does not scale by itself: macOS's traffic lights stay centred in
@@ -92,7 +92,12 @@ async function waitZoom(app, role, cdp, percent) {
     .catch((error) => { throw new Error(`${error.message}, is at ${now} %`) })
 }
 const saved = (cdp) => cdp.evaluate(`JSON.parse(localStorage.getItem('horsemd.settings.v1')).uiZoom`)
-const fontSize = (cdp) => cdp.evaluate(`getComputedStyle([...document.querySelectorAll('.ProseMirror p')].find((n) => n.offsetParent)).fontSize`)
+// The paragraph's size ON SCREEN (CSS px × zoom): 界面缩放 leaves the document
+// at its own size (test:ui-zoom-document-ui measures the rest).
+const fontSize = (cdp) => cdp.evaluate(`(() => {
+  const z = Number(getComputedStyle(document.documentElement).getPropertyValue('--hm-ui-zoom')) || 1
+  return Math.round(parseFloat(getComputedStyle([...document.querySelectorAll('.ProseMirror p')].find((n) => n.offsetParent)).fontSize) * z * 100) / 100
+})()`)
 const pick = (cdp, percent) => cdp.evaluate(`(() => {
   const select = document.querySelector('.settings-ui-zoom')
   Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, '${percent}')
@@ -157,7 +162,7 @@ try {
     await waitZoom(app, role, cdp, 150)
     await checkTopBar(app, role, cdp, 150)
   }
-  assert.equal(await fontSize(app), docFont, 'the document font size setting is its own')
+  assert.equal(await fontSize(app), docFont, 'the document keeps its size on screen')
   await shot(app, 'main-150')
   await shot(settings, 'settings-150')
   await shot(second, 'secondary-150')

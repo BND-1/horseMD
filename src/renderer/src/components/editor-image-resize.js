@@ -21,13 +21,21 @@ export const IMAGE_RESIZE_PRESETS = [0.25, 0.5, 0.75, 1]
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 const roundRatio = (value) => Math.round(clamp(value, MIN_RATIO, MAX_RATIO) * 100) / 100
 
+// 界面缩放 (settings.js applyUiZoom): the page zoom would draw a picture's own
+// pixels larger, but the document keeps its size (app.css divides the font and
+// width by the zoom), so a picture's natural size counts divided by it too —
+// the same as vite.milkdown-fixes.mjs does in Crepe's ImageViewer. The inline
+// style is read: no style recalculation.
+export const documentZoom = () =>
+  Number(globalThis.document?.documentElement?.style.getPropertyValue('--hm-ui-zoom')) || 1
+
 // Compute the baseline height Crepe's ImageViewer uses for ratio === 1.
 function ensureOriginHeight(img) {
   const existing = Number(img?.dataset?.origin)
   if (Number.isFinite(existing) && existing > 0) return existing
   const block = img?.closest?.('.milkdown-image-block')
-  const naturalWidth = img?.naturalWidth || 0
-  const naturalHeight = img?.naturalHeight || 0
+  const naturalWidth = (img?.naturalWidth || 0) / documentZoom()
+  const naturalHeight = (img?.naturalHeight || 0) / documentZoom()
   if (!block || !naturalWidth || !naturalHeight) return null
   const maxWidth = block.getBoundingClientRect().width
   if (!maxWidth) return null
@@ -226,7 +234,9 @@ export function mountImageResizeEnhancer({ view, markUserEdit, isReadOnly, clean
     const badge = wrapper?.querySelector?.('.hm-image-resize-badge')
     if (!badge || !img) return
     const rect = img.getBoundingClientRect()
-    badge.textContent = formatBadgeText(ratio, rect.width, rect.height)
+    // The size the picture has in the document (at 100 %), as the font size
+    // setting counts it.
+    badge.textContent = formatBadgeText(ratio, rect.width * documentZoom(), rect.height * documentZoom())
     badge.classList.add('is-visible')
   }
 
@@ -424,7 +434,7 @@ export function collectImageRatioTargets(tr) {
   return positions.length || ranges.length ? { positions, ranges } : EMPTY_SYNC_TARGETS
 }
 
-function syncImageBlockAt(view, node, pos, seen) {
+function syncImageBlockAt(view, node, pos, seen, fresh = false) {
   if (node?.type?.name !== 'image-block' || seen.has(pos)) return
   seen.add(pos)
   const domNode = view.nodeDOM(pos)
@@ -435,6 +445,7 @@ function syncImageBlockAt(view, node, pos, seen) {
   if (!wrapper || wrapper.classList.contains('is-resizing')) return
   const img = wrapper.querySelector('img')
   if (!img) return
+  if (fresh) delete img.dataset.origin
   const origin = ensureOriginHeight(img)
   if (!origin) return
   const ratio = Number(node.attrs.ratio ?? 1)
@@ -460,7 +471,22 @@ export function createImageResizeSyncPlugin() {
         return mergeSyncTargets(base, collectImageRatioTargets(tr))
       }
     },
-    view: () => ({
+    view: (editorView) => {
+      // A new 界面缩放 changes what a picture's natural size is in the
+      // document: every image block is measured again.
+      const onZoom = () => {
+        const seen = new Set()
+        editorView.state.doc.descendants((node, pos) => {
+          if (node.type.name === 'image-block') {
+            syncImageBlockAt(editorView, node, pos, seen, true)
+            return false
+          }
+          return !node.isTextblock
+        })
+      }
+      globalThis.addEventListener?.('hm-ui-zoom', onZoom)
+      return {
+      destroy() { globalThis.removeEventListener?.('hm-ui-zoom', onZoom) },
       update(view, prevState) {
         if (prevState.doc === view.state.doc) return
         const targets = IMAGE_RESIZE_SYNC_KEY.getState(view.state)
@@ -485,6 +511,7 @@ export function createImageResizeSyncPlugin() {
           })
         }
       }
-    })
+      }
+    }
   })
 }
