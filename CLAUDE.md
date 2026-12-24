@@ -327,7 +327,10 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   (NSIS `--updated /S --force-run`, what electron-updater runs); macOS
   `install` (zip unpacked + Info.plist version checked; a detached script
   swaps `/Applications/HorseMD.app` after exit and opens it — Squirrel.Mac
-  needs a signed app) or `open` (the dmg, when the bundle is not replaceable:
+  needs a signed app; a bundle whose `LSMinimumSystemVersion` is above this
+  Mac's system is refused with both versions named and deleted — Electron 44
+  dropped macOS 12, and a swapped-in app that cannot start would leave the
+  user with none; `HORSEMD_TEST_SYSTEM_VERSION` in tests) or `open` (the dmg, when the bundle is not replaceable:
   read-only, /Volumes, AppTranslocation); Linux `reveal` (deb / pacman to
   Downloads — installing needs root). 「重启并安装」 quits through `quitApp`
   (the unsaved-changes confirm can cancel; `app:cancel-close` drops the

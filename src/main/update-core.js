@@ -120,6 +120,25 @@ export function plistVersion(xml) {
   return m ? m[1].trim() : null
 }
 
+// LSMinimumSystemVersion of an Info.plist (XML), or null.
+export function plistMinimumSystem(xml) {
+  const m = String(xml || '').match(/<key>LSMinimumSystemVersion<\/key>\s*<string>([^<]+)<\/string>/)
+  return m ? m[1].trim() : null
+}
+
+// True when the system version `system` ('12.7.4') is below `minimum`
+// ('13.0'); false when either is unreadable (never refuse on a guess).
+export function systemBelow(system, minimum) {
+  const parse = (v) => /^\d+(\.\d+)*$/.test(String(v || '').trim()) ? String(v).trim().split('.').map(Number) : null
+  const a = parse(system), b = parse(minimum)
+  if (!a || !b) return false
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    const x = a[i] || 0, y = b[i] || 0
+    if (x !== y) return x < y
+  }
+  return false
+}
+
 // Download sources for a release asset: GitHub itself, then public GitHub
 // download mirrors. From mainland China github.com often runs at ~10–50 KB/s
 // (a 130 MB installer: hours) while a mirror gives ~0.3–0.9 MB/s (measured

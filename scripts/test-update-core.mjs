@@ -12,6 +12,8 @@ import {
   parseChecksums,
   pickUpdateAsset,
   plistVersion,
+  plistMinimumSystem,
+  systemBelow,
   windowsInstallerArgs,
   windowsInstallerSpawnOptions
 } from '../src/main/update-core.js'
@@ -95,6 +97,17 @@ assert.equal(windowsInstallerSpawnOptions().stdio, 'ignore')
 
 assert.equal(plistVersion('<dict><key>CFBundleShortVersionString</key>\n\t<string>0.13.257</string></dict>'), '0.13.257')
 assert.equal(plistVersion('<dict></dict>'), null)
+// Minimum macOS of the new app (Electron 44+ needs macOS 13).
+assert.equal(plistMinimumSystem('<dict><key>LSMinimumSystemVersion</key>\n\t<string>13.0</string></dict>'), '13.0')
+assert.equal(plistMinimumSystem('<dict></dict>'), null)
+assert.equal(systemBelow('12.7.4', '13.0'), true)
+assert.equal(systemBelow('11.0', '13.0'), true)
+assert.equal(systemBelow('13.0', '13.0'), false)
+assert.equal(systemBelow('13', '13.0'), false)
+assert.equal(systemBelow('26.5', '13.0'), false)
+assert.equal(systemBelow('13.0.1', '13.1'), true)
+assert.equal(systemBelow('', '13.0'), false, 'unreadable: never refuse')
+assert.equal(systemBelow('12.6', 'abc'), false)
 
 // Download sources: GitHub first, then the mirrors — only for GitHub release
 // downloads (any other URL is used as is).

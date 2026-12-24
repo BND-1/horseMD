@@ -29,13 +29,19 @@ const root = await mkdtemp(join(tmpdir(), 'horsemd-update-ui-'))
 // the download takes a few seconds at the throttled rate.
 const appDir = join(root, 'build', 'HorseMD.app', 'Contents')
 await mkdir(join(appDir, 'MacOS'), { recursive: true })
-await writeFile(join(appDir, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleShortVersionString</key>\n<string>${VERSION}</string></dict></plist>\n`)
 await writeFile(join(appDir, 'MacOS', 'HorseMD'), randomBytes(3 * 1024 * 1024))
 const zipName = `HorseMD-${VERSION}${process.arch === 'arm64' ? '-arm64' : ''}-mac.zip`
 const zipPath = join(root, zipName)
-execFileSync('/usr/bin/ditto', ['-c', '-k', '--keepParent', join(root, 'build', 'HorseMD.app'), zipPath])
-const zip = await readFile(zipPath)
-const sha = createHash('sha256').update(zip).digest('hex')
+// `minimum`: the new app's LSMinimumSystemVersion (§9).
+const makeZip = async (minimum = '') => {
+  await writeFile(join(appDir, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleShortVersionString</key>\n<string>${VERSION}</string>${minimum ? `<key>LSMinimumSystemVersion</key>\n<string>${minimum}</string>` : ''}</dict></plist>\n`)
+  await rm(zipPath, { force: true })
+  execFileSync('/usr/bin/ditto', ['-c', '-k', '--keepParent', join(root, 'build', 'HorseMD.app'), zipPath])
+  zip = await readFile(zipPath)
+  sha = createHash('sha256').update(zip).digest('hex')
+}
+let zip, sha
+await makeZip('11.0')
 
 let corrupt = false
 let slow = true
@@ -234,7 +240,27 @@ try {
   assert.ok(order.length >= 2 && order[order.length - 1] !== 'm1', `another source finished it: ${JSON.stringify(hits)}`)
   assert.equal(createHash('sha256').update(await readFile(join(updateDir, zipName))).digest('hex'), sha)
   assert.match(await readFile(join(updateDir, 'app', 'HorseMD.app', 'Contents', 'Info.plist'), 'utf8'), new RegExp(VERSION.replace(/\./g, '\\.')))
-  console.log('PASS update UI: two choices, checksum rejected + deleted, progress + cancel, hide while downloading and back when ready, zip unpacked + version checked, no install unpackaged, Settings offers both; mirrors probed with Range, fastest used and named, a corrupt mirror rejected by the GitHub digest and the next source used')
+
+  // 9. The new app needs a newer macOS than this Mac (Electron 45: macOS 13;
+  // a Mac on 12 would be left with an app that does not open): refused after
+  // the download with the reason, nothing kept, nothing swapped.
+  await stopBuiltElectron(app, { removeProfile: true })
+  await rm(updateDir, { recursive: true, force: true })
+  await makeZip('13.0')
+  Object.assign(behave, { direct: 'ok', m1: 'fail', m2: 'fail' })
+  slow = false
+  app = await launchBuiltElectron({
+    profileDir: join(root, 'profile'), port: 29720 + process.pid % 50,
+    appArgs: ['--horsemd-input-trace'],
+    env: { ...process.env, HORSEMD_TEST_UPDATE_FEED: `${feed}?digest=1`, HORSEMD_TEST_UPDATE_MIRRORS: `http://127.0.0.1:${server.address().port}/m1/,http://127.0.0.1:${server.address().port}/m2/`, HORSEMD_TEST_SYSTEM_VERSION: '12.7.6' }
+  })
+  await waitFor((s) => s?.buttons.some((b) => /直接下载/.test(b)), 'no prompt (old macOS)')
+  assert.ok(await click('直接下载'))
+  const old = await waitFor((s) => s?.error, 'a release needing a newer macOS was not refused', 30000)
+  assert.match(old.error, /需要 macOS 13\.0 或更高.*macOS 12\.7\.6/)
+  assert.ok(!old.buttons.some((b) => /重启并安装/.test(b)), 'no install offered')
+  assert.ok(!existsSync(updateDir), `download kept on an old macOS: ${existsSync(updateDir) && readdirSync(updateDir)}`)
+  console.log('PASS update UI: two choices, checksum rejected + deleted, progress + cancel, hide while downloading and back when ready, zip unpacked + version checked, no install unpackaged, Settings offers both; mirrors probed with Range, fastest used and named, a corrupt mirror rejected by the GitHub digest and the next source used; a release needing a newer macOS refused with the reason, nothing kept')
 } finally {
   if (app) await stopBuiltElectron(app, { removeProfile: true })
   server.close()

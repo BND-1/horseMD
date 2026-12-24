@@ -35,6 +35,8 @@ import {
   parseChecksums,
   pickUpdateAsset,
   plistVersion,
+  plistMinimumSystem,
+  systemBelow,
   rankSources,
   windowsInstallerArgs,
   windowsInstallerSpawnOptions
@@ -348,6 +350,18 @@ export function registerUpdater({ app, ipcMain, net, shell, sendToRenderer, requ
       installFrom = join(unpacked, name)
       const plist = await fsp.readFile(join(installFrom, 'Contents', 'Info.plist'), 'utf8')
       if (plistVersion(plist) !== version) throw new Error('更新包的版本号不对，已停止。')
+      // A release built on a newer Electron can need a newer macOS (Electron
+      // 44+: macOS 13). Swapped in, the app would not open again: keep this
+      // one and say why. (A dmg, mode 'open', is refused by macOS itself.)
+      const minimum = plistMinimumSystem(plist)
+      const system = process.env.HORSEMD_TEST_RUN === '1' && process.env.HORSEMD_TEST_SYSTEM_VERSION
+        ? process.env.HORSEMD_TEST_SYSTEM_VERSION
+        : process.getSystemVersion()
+      if (minimum && systemBelow(system, minimum)) {
+        trace({ step: 'system-too-old', version, minimum, system })
+        await fsp.rm(dir, { recursive: true, force: true }).catch(() => {})
+        throw new Error(`HorseMD ${version} 需要 macOS ${minimum} 或更高，这台 Mac 是 macOS ${system}。现在的版本可以继续使用。`)
+      }
     }
     controller = null
     trace({ step: 'ready', version, asset: asset.name, via })
