@@ -1,7 +1,8 @@
 // Saving a document that changed on disk while it had unsaved edits
 // (docs/cloud-sync-review.md R1 — usually the sync writing another device's
 // version). It used to overwrite that version after one alert. Now:
-//   1. edits in different places → merged, saved, shown in the editor;
+//   1. edits in different places → merged in the editor as soon as the file
+//      changes (2026-12-26), saved with the next save;
 //   2. edits in the same place → the file keeps the disk version, the
 //      editor's text goes to "名 (冲突副本 <设备> <时间>).md" and the tab moves
 //      there; nothing is lost.
@@ -60,22 +61,22 @@ try {
   await typeAtEnd('第一段', ' A改')
   await waitFor(() => evaluate("Boolean(document.querySelector('.hm-save-fab'))"), 'dirty')
   await externalWrite(original.replace('第三段', '第三段 B改'))
-  await waitFor(() => dialogs.length > 0, 'external-change notice')
-  assert.match(dialogs[0], /自动合并/, `notice explains the merge: ${dialogs[0]}`)
-  assert.deepEqual(await paragraphs(), ['第一段 A改', '第二段', '第三段'], 'unsaved edits kept, disk not shown yet')
+  // Merged in place, without a question; the tab stays unsaved until it is saved.
+  await waitFor(async () => JSON.stringify(await paragraphs()) === JSON.stringify(['第一段 A改', '第二段', '第三段 B改']), 'merged text shown in the editor')
+  assert.equal(dialogs.length, 0, 'different places: nothing to ask')
+  assert.equal(await evaluate("Boolean(document.querySelector('.hm-save-fab'))"), true, 'still unsaved')
   await save()
   await waitFor(async () => (await readFile(file, 'utf8')).includes('A改'), 'merged save')
   assert.equal(await readFile(file, 'utf8'), original.replace('第一段', '第一段 A改').replace('第三段', '第三段 B改'))
-  await waitFor(async () => JSON.stringify(await paragraphs()) === JSON.stringify(['第一段 A改', '第二段', '第三段 B改']), 'merged text shown in the editor')
-  await waitFor(() => evaluate("!document.querySelector('.hm-save-fab')"), 'clean after the merge')
-  assert.match(await toasts(), /自动合并/)
+  await waitFor(() => evaluate("!document.querySelector('.hm-save-fab')"), 'clean after the save')
 
   // 2. Same place: the file keeps the other version, ours goes to a copy.
   const before = await readFile(file, 'utf8')
   await typeAtEnd('第二段', ' A2')
   await waitFor(() => evaluate("Boolean(document.querySelector('.hm-save-fab'))"), 'dirty (2)')
   await externalWrite(before.replace('第二段', '第二段 B2'))
-  await waitFor(() => dialogs.length > 1, 'external-change notice (2)')
+  await waitFor(() => dialogs.length > 0, 'external-change notice (2)')
+  assert.match(dialogs[0], /同一处/, `notice says why: ${dialogs[0]}`)
   await save()
   const copy = await waitFor(async () => (await readdir(root)).find((n) => /^笔记 \(冲突副本 .+ \d{4}-\d{2}-\d{2} \d{4}\)\.md$/.test(n)), 'conflict copy written')
   assert.equal(await readFile(file, 'utf8'), before.replace('第二段', '第二段 B2'), 'the file keeps the other version')

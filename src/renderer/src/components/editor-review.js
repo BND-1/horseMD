@@ -6,16 +6,14 @@ import {
   normalizeReviewPluginState
 } from './editor-review-model.js'
 import { collectReviewDecorations } from './editor-review-decorations.js'
+import { reviewBlockText } from './editor-review-model.js'
 import {
   renderReviewCard,
   reviewText,
   stopReviewWidgetEvent,
   stopReviewWidgetMouseDown
 } from './editor-review-card.js'
-import {
-  REVIEW_KINDS,
-  wrapReviewSelection
-} from '../reviewMarkup.js'
+import { REVIEW_DELIMITERS, REVIEW_KINDS } from '../reviewMarkup.js'
 
 export { REVIEW_KINDS }
 export {
@@ -202,13 +200,12 @@ function createReviewWidget(part, options = {}, view) {
 function addActiveAnnotationDecoration(decorations, annotation) {
   if (!annotation?.text) return
   const from = annotation.source === 'raw' ? annotation.from + 3 : annotation.from + 1
-  const to = from + annotation.text.length
-  if (to <= from) return
-  decorations.push(
-    Decoration.inline(from, to, {
-      class: 'hm-review-mark-active'
-    })
-  )
+  // One character per position; not over the line breaks (an empty box there).
+  let start = from
+  for (const line of annotation.text.split('\n')) {
+    if (line) decorations.push(Decoration.inline(start, start + line.length, { class: 'hm-review-mark-active' }))
+    start += line.length + 1
+  }
 }
 
 // Open the card of the highlight comment that covers `pos` (the 批注 sidebar,
@@ -367,22 +364,82 @@ export function createReviewDecorationPlugin(options = {}) {
   })
 }
 
+// Where a marker can go for the selection: { from, to } inside ONE text block,
+// blanks and line breaks at its ends left out (a selection dragged to the end
+// of a line often reaches the start of the next block). Line breaks inside a
+// paragraph are part of it. null: several blocks, code, a picture.
+function reviewRange(state) {
+  const { doc, selection } = state
+  const { $from, from, to } = selection
+  if (selection.empty) return $from.parent.inlineContent && !$from.parent.type.spec.code ? { from, to } : null
+  const found = []
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (!node.isTextblock) {
+      if (node.isBlock && node.isAtom) found.push(null)
+      return !node.isAtom
+    }
+    const start = pos + 1
+    const a = Math.max(from, start)
+    const b = Math.min(to, start + node.content.size)
+    if (b <= a) return false
+    const text = reviewBlockText(node).slice(a - start, b - start)
+    const lead = text.length - text.trimStart().length
+    if (lead < text.length) {
+      found.push(node.type.spec.code ? null : { from: a + lead, to: b - (text.length - text.trimEnd().length) })
+    }
+    return false
+  })
+  return found.length === 1 ? found[0] : null
+}
+
+const isCode = (mark) => /^inline_?code$/i.test(mark.type.name)
+
+// The marker goes AROUND the selected text, which stays what it is (bold,
+// links, formulas, line breaks). A mark is on the delimiters too only where it
+// goes on at both sides, so that a link or bold text is not cut in three.
+function delimiterMarks(doc, from, to) {
+  const before = doc.resolve(from).nodeBefore
+  const after = doc.resolve(to).nodeAfter
+  if (!before || !after) return []
+  const all = [before, after]
+  doc.nodesBetween(from, to, (node) => { if (node.isInline) all.push(node) })
+  return before.marks.filter((mark) => !/^(highlight|strike.*)$/i.test(mark.type.name) && all.every((node) => mark.isInSet(node.marks)))
+}
+
 export function applyReviewMarkupInView(view, kind) {
   if (!view) return { ok: false, reason: 'no-view' }
+  const delimiters = REVIEW_DELIMITERS[kind]
+  if (!delimiters) return { ok: false, reason: 'kind' }
+  const range = reviewRange(view.state)
+  if (!range) return { ok: false, reason: 'multiline' }
 
-  const { from, to } = view.state.selection
-  const selected = view.state.doc.textBetween(from, to, '\n')
-  const result = wrapReviewSelection(selected, 0, selected.length, kind)
-  if (result.error) return { ok: false, reason: result.error }
+  const [open, close] = delimiters
+  const { doc, schema } = view.state
+  let { from, to } = range
+  // Inside inline code a marker is literal text: around the whole code.
+  const whole = (pos, side) => {
+    const $pos = doc.resolve(pos)
+    const { nodeBefore, nodeAfter } = $pos
+    if (!nodeBefore?.marks.some(isCode) || !nodeAfter?.marks.some(isCode)) return pos
+    return side < 0 ? pos - nodeBefore.nodeSize : pos + nodeAfter.nodeSize
+  }
+  if (from === to) from = to = whole(to, 1)
+  else [from, to] = [whole(from, -1), whole(to, 1)]
 
-  let tr = view.state.tr.insertText(result.text, from, to)
-  tr = tr.setSelection(
-    TextSelection.create(
-      tr.doc,
-      from + result.selectionStart,
-      from + result.selectionEnd
-    )
-  )
+  const tr = view.state.tr
+  if (from === to) {
+    tr.insert(from, schema.text(open + close, doc.resolve(from).marks().filter((mark) => !isCode(mark))))
+  } else {
+    const marks = delimiterMarks(doc, from, to)
+    // These would be read together with the marker's own characters.
+    const clash = kind === REVIEW_KINDS.highlight ? /^highlight$/ : kind === REVIEW_KINDS.substitution ? /^strike/i : null
+    if (clash) for (const type of Object.values(schema.marks)) if (clash.test(type.name)) tr.removeMark(from, to, type)
+    tr.insert(to, schema.text(close, marks)).insert(from, schema.text(open, marks))
+  }
+  const start = from + open.length
+  const end = start + (to - from)
+  const at = kind === REVIEW_KINDS.highlight ? end + '==}{>>'.length : kind === REVIEW_KINDS.substitution ? end + '~>'.length : null
+  tr.setSelection(TextSelection.create(tr.doc, at ?? start, at ?? end))
   view.dispatch(tr.scrollIntoView())
   view.focus()
   return { ok: true }

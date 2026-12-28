@@ -142,7 +142,13 @@ assert.deepEqual(listReviewItems(null), [])
   ].join('\n')
   const items = listReviewItems(text)
   sliceBack(text, items)
-  assert.deepEqual(kinds(items), ['highlight', 'substitution', 'substitution', 'addition'])
+  assert.deepEqual(kinds(items), ['highlight', 'addition', 'substitution', 'substitution', 'addition'])
+  assert.equal(items[1].raw, '{++第一行\n第二行++}')
+  assert.equal(items.splice(1, 1)[0].quote, '第一行 第二行')
+  // Over the lines of a quote; not into another block or table row.
+  const quoted = '> 甲{==乙\r\n> 丙==}{>>丁<<}\r\n'
+  assert.deepEqual(listReviewItems(quoted).map((item) => [item.quote, item.comment, item.raw]), [['乙 丙', '丁', '{==乙\r\n> 丙==}{>>丁<<}']])
+  for (const apart of ['甲{++乙\n\n丙++}', '- 甲{++乙\n- 丙++}', '| 甲 | {++乙 |\n| --- | --- |\n| 丙++} | 丁 |', '# 甲{++乙\n丙++}']) assert.deepEqual(listReviewItems(apart), [], apart)
   assert.equal(items[0].quote, '选中')
   assert.equal(items[0].comment, '')
   assert.equal(items[1].oldText, 'old')
@@ -260,4 +266,4 @@ assert.deepEqual(listReviewItems(null), [])
   assert.ok(performance.now() - started < 50)
 }
 
-console.log('PASS review items: every kind in order under its heading, code / inline code / math / HTML comments / front matter left out, empty contents and cross-line markers as the editor shows them, escaped substitutions, CRLF + BOM offsets, 400 000 characters fast')
+console.log('PASS review items: every kind in order under its heading, code / inline code / math / HTML comments / front matter left out, empty contents and markers over line breaks as the editor shows them, escaped substitutions, CRLF + BOM offsets, 400 000 characters fast')

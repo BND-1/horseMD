@@ -158,7 +158,10 @@ export function resolveMod(binding, platform = 'darwin') {
   return normalizeKeybinding(normalized.split('+').map((part) => part === 'Mod' ? mod : part).join('+'))
 }
 
-export function keybindingMatchesEvent(binding, event, platform = 'darwin') {
+// Keys pressed in the terminal panel belong to the program there (Ctrl+W, Ctrl+J,
+// Ctrl+B …); only ⌘ keys and the panel's own shortcut (`inTerminal`) stay ours.
+export function keybindingMatchesEvent(binding, event, platform = 'darwin', { inTerminal = false } = {}) {
+  if (!inTerminal && !(platform === 'darwin' && event.metaKey) && event.target?.closest?.('.hm-terminal')) return false
   const expected = resolveMod(binding, platform)
   const actual = eventToKeybinding(event)
   return !!expected && !!actual && expected === actual

@@ -97,3 +97,28 @@ export const textareaOffsetsY = (textarea, offsets) => {
     mirror.remove()
   }
 }
+
+// The boxes of the text from one offset to another (a caret's line when they
+// are the same), from the corner of the textarea's content.
+export const textareaRangeRects = (textarea, from, to) => {
+  const mirror = createMirror(textarea)
+  try {
+    const value = textarea.value || ''
+    const text = textarea.ownerDocument.createTextNode(value + '\u200b')
+    mirror.appendChild(text)
+    const range = textarea.ownerDocument.createRange()
+    const base = mirror.getBoundingClientRect()
+    let rects
+    if (to > from) {
+      range.setStart(text, from)
+      range.setEnd(text, Math.min(to, value.length))
+      rects = [...range.getClientRects()]
+    } else {
+      const { top, bottom, left } = mirrorCharRect(range, text, Math.min(from, value.length))
+      rects = [{ top, bottom, left, right: left }]
+    }
+    return rects.map(({ top, bottom, left, right }) => ({ top: top - base.top, bottom: bottom - base.top, left: left - base.left, right: right - base.left }))
+  } finally {
+    mirror.remove()
+  }
+}

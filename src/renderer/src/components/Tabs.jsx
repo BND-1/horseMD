@@ -5,7 +5,7 @@ import { displayPath, isMarkdownName } from '../paths.js'
 import { copyToClipboard } from '../ui.js'
 import { labelWithShortcut } from '../lib/commands/shortcut-labels.js'
 import ExportContextSubmenu from './ExportContextSubmenu.jsx'
-import { isTabDirty } from '../lib/tab-state.js'
+import { isTabDirty, isTabMissing } from '../lib/tab-state.js'
 import { TAB_DRAG_TYPE, hasTabDrag, tabStripScreenRect, setTabDragImage } from '../lib/tab-transfer.js'
 
 export default function Tabs({
@@ -233,9 +233,9 @@ export default function Tabs({
                   onClose(tab.id)
                 }
               }}
-              title={displayPath(tab.path) || tab.title}
+              title={isTabMissing(tab) ? t('fileNotice.tabTitle', { path: displayPath(tab.path) }) : displayPath(tab.path) || tab.title}
             >
-              <span className="tab-title">{tab.title}</span>
+              <span className={`tab-title${isTabMissing(tab) ? ' is-missing' : ''}`}>{tab.title}</span>
               <span
                 className={`tab-close${dirty ? ' dirty' : ''}`}
                 onClick={(e) => {

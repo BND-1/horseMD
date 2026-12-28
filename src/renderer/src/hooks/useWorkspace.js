@@ -22,7 +22,9 @@ const withLibrary = (roots) => {
 // workspace and its watchers.
 export function useWorkspace({ initialFolderRoots, setSidebarOpen, watchFolders = true }) {
   const [folderRoots, setFolderRoots] = useState(() => withLibrary(sanitizeFolderRoots(initialFolderRoots)))
-  const folderRootsKey = folderRoots.join('\n')
+  // Which folders, whatever their order: putting them in another order must
+  // not watch and list them all again (minutes over a share).
+  const folderRootsKey = [...folderRoots].sort().join('\n')
   const [files, setFiles] = useState([])
   const [refreshNonce, setRefreshNonce] = useState(0)
 
@@ -40,6 +42,13 @@ export function useWorkspace({ initialFolderRoots, setSidebarOpen, watchFolders 
   const removeFolder = useCallback((rootPath) => {
     const target = normalizePathKey(rootPath)
     setFolderRoots((prev) => withLibrary(prev.filter((root) => normalizePathKey(root) !== target)))
+  }, [])
+
+  // The folders dragged into another order in the tree.
+  const reorderFolders = useCallback((roots) => {
+    setFolderRoots((prev) => (
+      roots.length === prev.length && roots.every((root) => prev.includes(root)) ? [...roots] : prev
+    ))
   }, [])
 
   const openFolder = useCallback(async () => {
@@ -108,6 +117,7 @@ export function useWorkspace({ initialFolderRoots, setSidebarOpen, watchFolders 
     folderRoots,
     addFolder,
     removeFolder,
+    reorderFolders,
     files,
     refreshNonce,
     bumpRefresh,

@@ -1,3 +1,26 @@
+// The text of a text block with one character per document position: a line
+// break is '\n', what is no text for a marker (a formula, a picture, inline
+// code) U+FFFC. Markers are looked for in the whole block: a line break or a
+// piece of bold text cuts it into several text nodes. Nodes never change.
+const blockTexts = new WeakMap()
+export function reviewBlockText(node) {
+  let text = blockTexts.get(node)
+  if (text === undefined) {
+    text = ''
+    node.forEach((child) => {
+      if (child.isText && !child.marks.some((mark) => /^inline_?code$/i.test(mark.type.name))) text += child.text
+      else text += child.type.name === 'hardbreak' ? '\n' : '\uFFFC'.repeat(child.nodeSize)
+    })
+    blockTexts.set(node, text)
+  }
+  return text
+}
+
+// What a person reads there (a card, the clipboard).
+export function reviewRangeText(doc, from, to) {
+  return doc.textBetween(from, to, '\n', (leaf) => (leaf.type.name === 'hardbreak' ? '\n' : leaf.attrs?.alt || leaf.attrs?.value || ''))
+}
+
 export function closeReviewGroupState() {
   return { openGroupKey: null, activeKey: null, activeIndex: 0 }
 }

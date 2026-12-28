@@ -182,7 +182,8 @@ function assertSafeHighlightCommentField(name, value) {
   const stringValue = String(value)
 
   if (
-    hasLineBreak(stringValue) ||
+    // The marked text may hold the line breaks of its paragraph.
+    (name === 'text' ? /\n[ \t]*\n/.test(stringValue) : hasLineBreak(stringValue)) ||
     (name === 'text' && stringValue.includes('==}{>>')) ||
     (name === 'comment' && stringValue.includes('<<}'))
   ) {
@@ -208,19 +209,40 @@ export function makeHighlightCommentMarkup(text, comment) {
   return `{==${safeText}==}{>>${safeComment}<<}`
 }
 
-export function wrapReviewSelection(text, start, end, kind) {
-  const selected = text.slice(start, end)
+// What stands before and after the marked text.
+export const REVIEW_DELIMITERS = Object.freeze({
+  [REVIEW_KINDS.addition]: ['{++', '++}'],
+  [REVIEW_KINDS.deletion]: ['{--', '--}'],
+  [REVIEW_KINDS.substitution]: ['{~~', '~>~~}'],
+  [REVIEW_KINDS.highlight]: ['{==', '==}{>><<}']
+})
 
-  if (
-    [
-      REVIEW_KINDS.addition,
-      REVIEW_KINDS.deletion,
-      REVIEW_KINDS.substitution,
-      REVIEW_KINDS.highlight
-    ].includes(kind) &&
-    hasLineBreak(selected)
-  ) {
-    return { error: 'multiline' }
+// Lines of Markdown that are one paragraph's (a line break inside a paragraph
+// is only a line break: user report 2026-12-26). Not: a blank line, a line
+// that starts a block of its own, more than a heading's one line, table rows.
+const BLOCK_START = /^(?:#{1,6}(?:[ \t]|$)|[-+*](?:[ \t]|$)|\d{1,9}[.)](?:[ \t]|$)|`{3}|~{3}|\$\$|\||<|(?:=+|-{2,}|\*{3,}|_{3,})[ \t]*$)/
+function isOneParagraph(text, start, end) {
+  const lines = text.slice(start, end).split(/\r\n|\r|\n/)
+  if (lines.length === 1) return true
+  const first = text.slice(Math.max(text.lastIndexOf('\n', start - 1), text.lastIndexOf('\r', start - 1)) + 1, start) + lines[0]
+  if (/^[ \t>]*(?:#{1,6}[ \t]|\|)/.test(first)) return false
+  return lines.slice(1).every((line) => {
+    const body = line.replace(/^[ \t>]+/, '')
+    return body !== '' && !BLOCK_START.test(body)
+  })
+}
+
+export function wrapReviewSelection(text, start, end, kind) {
+  let selected = text.slice(start, end)
+
+  if (REVIEW_DELIMITERS[kind] && hasLineBreak(selected)) {
+    // A selection of whole lines ends with their line break.
+    const from = start + selected.match(/^\s*/)[0].length
+    const to = Math.max(from, end - selected.match(/\s*$/)[0].length)
+    if (from === to || !isOneParagraph(text, from, to)) return { error: 'multiline' }
+    start = from
+    end = to
+    selected = text.slice(start, end)
   }
 
   if (kind === REVIEW_KINDS.addition) {
@@ -359,30 +381,18 @@ export function normalizeReviewMarkupMarkdown(markdown) {
     .replace(/\{~~([\s\S]*?)\\~>([\s\S]*?)~~\}/g, '{~~$1~>$2~~}')
 }
 
-const REVIEW_AI_PROMPT_LEGEND = [
-  'Review marker meanings:',
-  '- {++new text++}: addition proposed by the reviewer.',
-  '- {--old text--}: deletion proposed by the reviewer.',
-  '- {~~old text~>new text~~}: substitution from old text to new text.',
-  '- {==highlighted text==}{>>comment<<}: highlighted text with a reviewer comment.',
-]
-
-export function buildReviewAiPrompt(markdown) {
-  return [
-    'You are reviewing Markdown that uses source-readable review markers.',
-    ...REVIEW_AI_PROMPT_LEGEND,
-    'Read the annotated Markdown and respond using these marker meanings.',
-    '--- Annotated Markdown ---',
-    markdown
-  ].join('\n')
-}
-
-export function buildReviewAiPromptForSnippet(snippet, scope) {
-  return [
-    'You are reviewing a scoped Markdown snippet that uses source-readable review markers.',
-    ...REVIEW_AI_PROMPT_LEGEND,
-    'Read the scoped snippet and respond using these marker meanings.',
-    `--- Scoped Snippet (${scope}) ---`,
-    snippet
-  ].join('\n')
+// A heading as it reads, for a list of headings: marked text without its
+// markers, no notes, no deleted text. `{text}{>>note<<}` is what is left in the
+// editor of a highlight read from the file (its `==` became the mark).
+export function withoutReviewMarkup(value) {
+  const text = String(value || '')
+  if (!/\{(?:==|>>|\+\+|--|~~|\\~)/.test(text)) return text
+  const plain = text
+    .replace(/\{(?!==)([^{}]*)\}\{>>[\s\S]*?<<\}/g, '$1')
+    .replace(/\{>>[\s\S]*?<<\}/g, '')
+    .replace(/\{--[\s\S]*?--\}/g, '')
+    .replace(/\{(?:\\?~){2}[\s\S]*?\\?~>([\s\S]*?)(?:\\?~){2}\}/g, '$1')
+    .replace(/\{\+\+([\s\S]*?)\+\+\}/g, '$1')
+    .replace(/\{==([\s\S]*?)==\}/g, '$1')
+  return plain.trim() ? plain : text
 }

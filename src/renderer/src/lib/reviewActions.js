@@ -27,9 +27,9 @@ import { fireToast, copyToClipboard } from '../ui.js'
 import { isHeavyDoc } from '../paths.js'
 import {
   wrapReviewSelection,
-  applyReviewDecision,
-  buildReviewAiPrompt
+  applyReviewDecision
 } from '../reviewMarkup.js'
+import { reviewPrompt } from './assistant/prompts.js'
 import { applyTextareaSourceEdit } from '../source-text-fidelity.js'
 
 export function createReviewActions({ pickEditableId, tabsRef, sourceTextareas, editorApis, setHome, updateContent, setTabs, tRef }) {
@@ -59,11 +59,16 @@ export function createReviewActions({ pickEditableId, tabsRef, sourceTextareas, 
       // rewrites unrelated legacy review markers and violates source fidelity.
       const next = applyTextareaSourceEdit(editedEl, result.text)
       updateContent(tab.id, next, false)
+      // At once: what is typed before the next frame belongs in the note too.
+      const place = () => {
+        editedEl.focus()
+        editedEl.setSelectionRange(result.selectionStart, result.selectionEnd)
+      }
+      const written = editedEl.value
+      place()
+      // The command palette gives the focus back when it closes.
       requestAnimationFrame(() => {
-        if (sourceTextareas.current[tab.id] === editedEl) {
-          editedEl.focus()
-          editedEl.setSelectionRange(result.selectionStart, result.selectionEnd)
-        }
+        if (sourceTextareas.current[tab.id] === editedEl && editedEl.value === written) place()
       })
       return
     }
@@ -102,7 +107,7 @@ export function createReviewActions({ pickEditableId, tabsRef, sourceTextareas, 
       fireToast(tRef.current('review.noDocument'))
       return
     }
-    copyToClipboard(buildReviewAiPrompt(tab.content), tRef.current('review.promptCopied'))
+    copyToClipboard(reviewPrompt(tab.content, tRef.current), tRef.current('review.promptCopied'))
   }
 
   return { applyReviewMarkupToActive, applyReviewDecisionToActive, copyReviewPrompt, getEditableTab }

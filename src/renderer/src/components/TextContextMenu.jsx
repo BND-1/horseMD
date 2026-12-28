@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isFeatureOn } from '../lib/commands/command-definitions.js'
 
 // Right-click menu of the source / plain-text editor (#200: a right-click
 // there showed nothing — Electron has no menu of its own for a textarea).
@@ -37,6 +38,7 @@ export default function TextContextMenu({ menu, onClose, t }) {
     ['copy', '⧉', t('editor.copy'), mac ? '⌘C' : 'Ctrl+C', hasSelection, () => document.execCommand('copy')],
     editable && typeof window.api?.editCommand === 'function' &&
       ['paste', '⎘', t('editor.paste'), mac ? '⌘V' : 'Ctrl+V', true, () => window.api.editCommand('paste')],
+    editable && isFeatureOn('ai') && ['ai-rewrite', 'AI', t('assistant.cmd.rewrite'), '', hasSelection, () => window.dispatchEvent(new CustomEvent('hm:ai-rewrite', { detail: { action: null } }))],
     ['select-all', '▣', t('editor.selectAll'), mac ? '⌘A' : 'Ctrl+A', true, () => textarea.select()]
   ].filter(Boolean)
   return (

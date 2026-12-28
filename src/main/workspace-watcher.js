@@ -17,6 +17,16 @@ const workerUrl = new URL(workerModuleUrl.href.replace('/app.asar/', '/app.asar.
 export const watchHostModulePath = () =>
   fileURLToPath(new URL('./workspace-watcher-host.cjs', import.meta.url).href.replace('/app.asar/', '/app.asar.unpacked/'))
 
+// The terminal panel's process (terminal/terminal-host.js), unpacked too:
+// node-pty is native code. NOT on macOS: node-pty turns 'app.asar' in its own
+// path into 'app.asar.unpacked' to find its spawn-helper, and from the
+// unpacked folder that gave 'app.asar.unpacked.unpacked' ("posix_spawnp
+// failed" in every packaged app).
+export const terminalHostModulePath = (platform = process.platform) => {
+  const { href } = new URL('./terminal-host.cjs', import.meta.url)
+  return fileURLToPath(platform === 'darwin' ? href : href.replace('/app.asar/', '/app.asar.unpacked/'))
+}
+
 // native: one recursive fs.watch instead of chokidar (default on Windows;
 // tests force either mode).
 export function createWorkspaceWatcher(dir, extensions = DEFAULT_WATCH_EXTENSIONS, { native } = {}) {

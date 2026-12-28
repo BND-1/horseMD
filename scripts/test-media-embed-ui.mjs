@@ -2,6 +2,7 @@
 // as a playable player (relative src resolved against the document folder),
 // editing next to it keeps every authored byte, and dropping a video file
 // inserts `<video src="…" controls></video>`.
+import { copyFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
@@ -17,7 +18,7 @@ const root = await mkdtemp(join(tmpdir(), 'horsemd-media-embed-'))
 // Two tiny real files so the players can load metadata.
 execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=160x90:rate=10', '-t', '1', '-pix_fmt', 'yuv420p', join(root, 'clip.mp4')])
 execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440', '-t', '1', join(root, 'tone.mp3')])
-execFileSync('cp', [join(root, 'clip.mp4'), join(root, 'dropped clip.mp4')])
+copyFileSync(join(root, 'clip.mp4'), join(root, 'dropped clip.mp4'))
 const source = [
   '# 视频', '',
   '第一段文字。', '',

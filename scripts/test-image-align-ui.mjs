@@ -37,7 +37,7 @@ const waitFor = async (check, message, attempts = 100) => {
 }
 const editor = "[...document.querySelectorAll('.ProseMirror')].find((e) => e.offsetParent)"
 const block = (src) => `[...(${editor}).querySelectorAll('.milkdown-image-block')].find((n) => decodeURIComponent(n.querySelector('img')?.src || '').includes(${JSON.stringify(src)}))`
-const loaded = (src) => app.evaluate(`(() => { const img = (${block(src)})?.querySelector('img'); return Boolean(img?.naturalWidth && img.dataset.origin) })()`)
+const loaded = (src) => app.evaluate(`(() => { const img = (${block(src)})?.querySelector('img'); return Boolean(img?.naturalWidth && img.parentElement.style.getPropertyValue('--hm-img-w')) })()`)
 const mouse = (type, p, extra = {}) => app.send('Input.dispatchMouseEvent', { type, button: 'none', ...p, ...extra })
 const click = async (p, button = 'left') => {
   await mouse('mouseMoved', p)

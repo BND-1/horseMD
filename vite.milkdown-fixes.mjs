@@ -141,19 +141,63 @@ function hmTakesWholeTables($from, $to) {
     this.nodeRef.value = node;`
   },
   {
-    // 界面缩放 enlarges the interface, not the document (settings.js
-    // applyUiZoom): the page zoom draws a picture's natural pixels larger, so
-    // the image block counts them divided by the zoom (the inline style: no
-    // style recalculation). editor-image-resize.js measures the same way and
-    // sizes every block again when the zoom changes.
+    // An image block got its height in pixels once, when the picture loaded:
+    // in a column made narrower afterwards the width gave way, the height did
+    // not, and `object-fit: cover` cut the sides off (user report 2026-12-25);
+    // one opened in a narrow column stayed small. Now the block only says how
+    // wide the picture is and its ratio, and app.css does the rest at every
+    // width (and 界面缩放).
     file: /[\\/]@milkdown[\\/]components[\\/]lib[\\/]image-block[\\/]index\.js$/,
-    find: `      const height = image.naturalHeight;
+    find: `      let maxWidth = host.getBoundingClientRect().width;
+      if (!maxWidth) return;
+      if (config.maxWidth && config.maxWidth < maxWidth)
+        maxWidth = config.maxWidth;
+      const height = image.naturalHeight;
       const width = image.naturalWidth;
-      let transformedHeight`,
-    replace: `      const hmZoom = Number(document.documentElement.style.getPropertyValue("--hm-ui-zoom")) || 1;
-      const height = image.naturalHeight / hmZoom;
-      const width = image.naturalWidth / hmZoom;
-      let transformedHeight`
+      let transformedHeight = width < maxWidth ? height : maxWidth * (height / width);
+      if (config.maxHeight && transformedHeight > config.maxHeight)
+        transformedHeight = config.maxHeight;
+      const h2 = (transformedHeight * ((_a2 = ratio.value) != null ? _a2 : 1)).toFixed(2);
+      image.dataset.origin = transformedHeight.toFixed(2);
+      image.dataset.height = h2;
+      image.style.height = \`\${h2}px\`;
+      if (config.maxWidth) image.style.maxWidth = \`\${config.maxWidth}px\`;`,
+    replace: `      if (image.naturalWidth) image.parentElement.style.setProperty("--hm-img-w", image.naturalWidth + "px");`
+  },
+  {
+    // The same ratio on every change of the node (undo, a preset, source mode).
+    file: /[\\/]@milkdown[\\/]components[\\/]lib[\\/]image-block[\\/]index\.js$/,
+    find: `h("div", { class: "image-wrapper" },`,
+    replace: `h("div", { class: "image-wrapper", style: { "--hm-img-r": ratio.value || 1 } },`
+  },
+  {
+    // The bottom handle: a ratio, never wider than the column.
+    file: /[\\/]@milkdown[\\/]components[\\/]lib[\\/]image-block[\\/]index\.js$/,
+    find: `      let height = e.clientY - top;
+      if (height < 100) height = 100;
+      if (config.maxHeight && height > config.maxHeight)
+        height = config.maxHeight;
+      const h2 = Number(height).toFixed(2);
+      image.dataset.height = h2;
+      image.style.height = \`\${h2}px\`;`,
+    replace: `      const hmColumn = image.closest(".milkdown-image-block").getBoundingClientRect().width;
+      const hmZoom = Number(document.documentElement.style.getPropertyValue("--hm-ui-zoom")) || 1;
+      const hmWidth = Math.min(image.naturalWidth / hmZoom, hmColumn);
+      const hmFull = hmWidth * image.naturalHeight / image.naturalWidth;
+      if (!hmFull) return;
+      const hmHeight = Math.max(e.clientY - top, Math.min(100, hmFull));
+      image.parentElement.style.setProperty("--hm-img-r", Math.min(hmHeight / hmFull, hmColumn / hmWidth));`
+  },
+  {
+    file: /[\\/]@milkdown[\\/]components[\\/]lib[\\/]image-block[\\/]index\.js$/,
+    find: `      const originHeight = Number(image.dataset.origin);
+      const currentHeight = Number(image.dataset.height);
+      const ratio2 = Number.parseFloat(
+        Number(currentHeight / originHeight).toFixed(2)
+      );`,
+    replace: `      const ratio2 = Number.parseFloat(
+        Number(image.parentElement.style.getPropertyValue("--hm-img-r") || NaN).toFixed(2)
+      );`
   },
   {
     // A code block whose language is loaded already is created with its

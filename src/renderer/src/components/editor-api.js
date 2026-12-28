@@ -29,7 +29,9 @@ import { docCounts, selectionCounts } from '../lib/text-stats.js'
 // read back as `{~~a~>b~~}`); a highlight comment Milkdown parsed into a
 // highlight mark (`{` + highlighted text + `}{>>note<<}`). Last, the opener
 // alone (formatting inside the marker changes the rest of its text).
-function reviewMarkerSpellings(raw) {
+function reviewMarkerSpellings(source) {
+  // Over a line break: without what the next line starts with (`> `, an indent).
+  const raw = source.replace(/[ \t]*(?:\r\n|\r|\n)[ \t>]*/g, '\n')
   const spellings = [raw]
   const unescaped = raw.replace(/\\~/g, '~')
   if (unescaped !== raw) spellings.push(unescaped)
@@ -37,15 +39,16 @@ function reviewMarkerSpellings(raw) {
   if (parsedHighlight !== raw) spellings.push(parsedHighlight)
   const opener = unescaped.slice(0, 3)
   if (/^\{(?:\+\+|--|~~|==|>>)$/.test(opener)) spellings.push(opener)
+  if (opener === '{==') spellings.push('{')
   return spellings
 }
 
-// Text of a textblock with one U+FFFC per inline atom: index i = position
-// start + i.
+// Text of a textblock with one U+FFFC per inline atom, '\n' for a line break:
+// index i = position start + i.
 function textblockText(node) {
   let text = ''
   node.forEach((child) => {
-    text += child.isText ? child.text : '\uFFFC'.repeat(child.nodeSize)
+    text += child.isText ? child.text : child.type.name === 'hardbreak' ? '\n' : '\uFFFC'.repeat(child.nodeSize)
   })
   return text
 }
@@ -542,6 +545,11 @@ export function createEditorApi({
     getSelectionCounts: () => {
       const v = viewRef.current
       return isDestroyed?.() || !v ? null : selectionCounts(v.state.doc, v.state.selection)
+    },
+    // Which place is selected (the side panel: something else than before?).
+    getSelectionPlace: () => {
+      const v = viewRef.current
+      return isDestroyed?.() || !v ? '' : `${v.state.selection.from}-${v.state.selection.to}`
     }
   }
 }

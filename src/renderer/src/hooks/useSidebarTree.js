@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { dirName as parentDir, normalizePathKey } from '../paths.js'
 import { withoutImageFolders } from '../lib/tree-image-folders.js'
+import { collapsedToRoots, openWholeTree, treeFoldAction } from '../lib/tree-fold.js'
 
 // Folders on a network share (user report 2026-12-10: the Air shows the
 // mini's folder through its SMB share while an agent on the mini writes
@@ -68,6 +69,54 @@ export function useSidebarTree({ folderRoots, activePath, refreshNonce, onDirRel
     return true
   }, [readListing])
 
+  // 全部展开 / 全部折叠 (lib/tree-fold.js). The tree opens while the rest is
+  // still being read; `expanding` = a run is under way, and a click then
+  // stops it and folds what it opened. A folder the user folds meanwhile
+  // stays folded.
+  const expandRunRef = useRef(null)
+  const [expanding, setExpanding] = useState(false)
+  const stopExpanding = useCallback(() => {
+    if (!expandRunRef.current) return
+    expandRunRef.current = null
+    setExpanding(false)
+  }, [])
+  useEffect(() => () => { expandRunRef.current = null }, [])
+  const foldAction = expanding ? 'collapse' : treeFoldAction(folderRoots, expanded, childrenMap)
+
+  // Answers how many folders it opened when it had to stop at the limit.
+  const toggleAll = useCallback(async () => {
+    const roots = folderRootsKey ? folderRootsKey.split('\n') : []
+    const action = expandRunRef.current ? 'collapse' : treeFoldAction(roots, expandedRef.current, childrenRef.current)
+    if (action === 'collapse' || action === 'fold-roots') {
+      stopExpanding()
+      setExpanded((current) => (action === 'collapse' ? collapsedToRoots(roots, current) : new Set()))
+      return 0
+    }
+    if (action !== 'expand') return 0
+    const run = { folded: new Set() }
+    expandRunRef.current = run
+    setExpanding(true)
+    const stopped = () => expandRunRef.current !== run
+    const { opened, limited } = await openWholeTree({
+      roots,
+      known: (dir) => childrenRef.current[dir],
+      read: (dir) => readListing(dir),
+      show: (lists) => {
+        setChildrenMap((current) => ({ ...lists, ...current }))
+        setExpanded((current) => {
+          const next = new Set(current)
+          Object.keys(lists).forEach((dir) => { if (!run.folded.has(dir)) next.add(dir) })
+          return next
+        })
+      },
+      stopped,
+      skip: (dir) => run.folded.has(dir)
+    })
+    if (stopped()) return 0
+    stopExpanding()
+    return limited ? opened : 0
+  }, [folderRootsKey, readListing, stopExpanding])
+
   // Roots added or removed (user report 2026-12-15: adding a folder opened
   // every folder the user had folded, and closed the subfolders that were
   // open): a new root opens and is read, the others keep what they show;
@@ -75,6 +124,7 @@ export function useSidebarTree({ folderRoots, activePath, refreshNonce, onDirRel
   // explorer's state the same way.
   const shownRootsRef = useRef([])
   useEffect(() => {
+    stopExpanding()
     const roots = folderRootsKey ? folderRootsKey.split('\n') : []
     const before = new Set(shownRootsRef.current)
     shownRootsRef.current = roots
@@ -90,7 +140,7 @@ export function useSidebarTree({ folderRoots, activePath, refreshNonce, onDirRel
       return next
     })
     roots.forEach((root) => { if (!before.has(root) || !childrenRef.current[root]) loadDir(root) })
-  }, [folderRootsKey, loadDir])
+  }, [folderRootsKey, loadDir, stopExpanding])
 
   useEffect(() => {
     if (refreshNonce === 0) return
@@ -230,6 +280,7 @@ export function useSidebarTree({ folderRoots, activePath, refreshNonce, onDirRel
 
   const toggle = useCallback(async (node) => {
     if (expanded.has(node.path)) {
+      expandRunRef.current?.folded.add(node.path)
       setExpanded((current) => {
         const next = new Set(current)
         next.delete(node.path)
@@ -249,6 +300,9 @@ export function useSidebarTree({ folderRoots, activePath, refreshNonce, onDirRel
     setExpanded,
     loadDir,
     toggle,
+    toggleAll,
+    foldAction,
+    expanding,
     activeRowRef
   }
 }

@@ -9,7 +9,9 @@ const file = join(dir, 'watched.md')
 const port = Number(process.env.CDP_PORT || 9485)
 const original = '# Watcher\n\n本地初始内容'
 const externalClean = '# Watcher\n\n外部编辑器保存的内容'
-const externalConflict = '# Watcher\n\n第二次外部编辑器保存的内容'
+// The edit typed below is at the end of the heading: this changes the same
+// line. (Different places are merged, see test-external-edits-ui.mjs.)
+const externalConflict = '# Watcher 二\n\n第二次外部编辑器保存的内容'
 
 async function waitFor(check, message, attempts = 50) {
   for (let index = 0; index < attempts; index += 1) {

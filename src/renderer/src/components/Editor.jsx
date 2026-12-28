@@ -36,6 +36,9 @@ import { setBlockAlign } from './editor-block-align.js'
 import { removeHtmlSpanAtSelection } from './editor-html-span-commands.js'
 import { pickCustomTextColor } from './editor-text-color.js'
 import TextColorMenu from './TextColorMenu.jsx'
+import AiRewriteMenu from './assistant/AiRewriteMenu.jsx'
+import { copiedMarkdownContent } from './editor-copy.js'
+import { isFeatureOn } from '../lib/commands/command-definitions.js'
 import { settleHtmlBlocks } from './editor-html-block.js'
 import { splitMarkdown, CHUNK_THRESHOLD, CHUNK_SIZE, loadWholeDocument } from './editor-chunked-parse.js'
 import { createBlockControls } from './editor-block-controls.js'
@@ -43,6 +46,8 @@ import { convertListAtSelection, getListConversionContext } from './editor-list-
 import { normalizeReviewMarkupMarkdown } from '../reviewMarkup.js'
 import { REVIEW_KINDS } from './editor-review.js'
 import { createEditorApi } from './editor-api.js'
+import { aiRangeAnchor, clearAiRange, replaceAiRange, startAiRange } from './editor-ai-range.js'
+import { clearInsertSpot, insertAnswer, previewInsert, revealInserted, undoInserted } from './editor-insert-spot.js'
 import { useEditorLightboxControls } from './editor-lightbox.js'
 import { imageMenuItems, runImageMenuAction } from './editor-image-menu.js'
 import { uploadLocalImages } from './editor-image-upload.js'
@@ -2028,6 +2033,49 @@ export default function Editor({
           if (done) publishReprintNow(v.state.doc)
           return done
         }
+        // AI rewrite and chat (editor-ai-range.js, components/assistant).
+        const aiParse = (markdown) => {
+          const parser = crepe.editor.ctx.get(parserCtx)
+          return (parser.unmemoized || parser)(markdown)
+        }
+        const aiEdit = (run) => {
+          const v = viewRef.current
+          if (!v || !v.editable) return 'changed'
+          markUserEdit()
+          const result = run(v)
+          if (result === 'ok' || result === true) {
+            publishReprintNow(v.state.doc)
+            v.focus()
+          }
+          return result
+        }
+        api.startAiRange = () => {
+          const v = viewRef.current
+          if (!v || !v.editable || v.composing) return { error: 'empty' }
+          return startAiRange(v, crepe.editor.ctx.get(serializerCtx))
+        }
+        api.getSelectionMarkdown = () => {
+          const v = viewRef.current
+          if (!v || v.state.selection.empty) return ''
+          try {
+            const doc = v.state.schema.topNodeType.createAndFill(undefined, copiedMarkdownContent(v.state.selection))
+            return doc ? crepe.editor.ctx.get(serializerCtx)(doc) : ''
+          } catch { return '' }
+        }
+        api.clearAiRange = () => { if (viewRef.current && !viewRef.current.isDestroyed) clearAiRange(viewRef.current) }
+        api.aiRangeAnchor = () => (viewRef.current && !viewRef.current.isDestroyed ? aiRangeAnchor(viewRef.current) : null)
+        api.replaceAiRange = (markdown) => aiEdit((v) => replaceAiRange(v, markdown, aiParse))
+        // 插入文档 (editor-insert-spot.js). `touched`: the user has put the
+        // caret somewhere in this document.
+        const insertable = () => Boolean(viewRef.current && !viewRef.current.isDestroyed && viewRef.current.editable && !viewRef.current.composing)
+        api.previewInsert = (markdown, options) => (insertable() ? previewInsert(viewRef.current, markdown, aiParse, options) : null)
+        api.clearInsertPreview = () => { if (viewRef.current) clearInsertSpot(viewRef.current, 'preview') }
+        api.insertMarkdown = (markdown, { onStale, ...options } = {}) => {
+          const onUndo = () => { if (aiEdit(undoInserted) !== true) onStale?.() }
+          const done = insertable() && aiEdit((v) => insertAnswer(v, markdown, aiParse, { ...options, onUndo })) === true
+          if (done) revealInserted(viewRef.current)
+          return done
+        }
         // 段落对齐 › 左对齐 / 居中 / 右对齐 (editor-block-align.js).
         api.setBlockAlign = (align) => {
           const v = viewRef.current
@@ -2144,6 +2192,17 @@ export default function Editor({
           getScrollAnchors: api.getScrollAnchors,
           getTextCounts: api.getTextCounts,
           getSelectionCounts: api.getSelectionCounts,
+          getSelectionPlace: api.getSelectionPlace,
+          getSelectionMarkdown: api.getSelectionMarkdown,
+          startAiRange: api.startAiRange,
+          clearAiRange: api.clearAiRange,
+          aiRangeAnchor: api.aiRangeAnchor,
+          replaceAiRange: api.replaceAiRange,
+          insertMarkdown: api.insertMarkdown,
+          previewInsert: api.previewInsert,
+          clearInsertPreview: api.clearInsertPreview,
+          isEditable: () => insertable(),
+          dom: () => viewRef.current?.dom || null,
           // 上传所有本地图片 (#196, command image.uploadAll).
           uploadLocalImages: (target) => api.uploadLocalImages(target)
         })
@@ -2784,6 +2843,16 @@ export default function Editor({
             )}
             {!ctxMenu.copyOnly && (<>
             <div className="block-menu-divider" />
+            {isFeatureOn('ai') && (
+              <AiRewriteMenu
+                t={t}
+                shortcut={getCommandShortcut('assistant.rewrite', effectiveKeybindings)}
+                onPick={(action) => {
+                  setCtxMenu(null)
+                  window.dispatchEvent(new CustomEvent('hm:ai-rewrite', { detail: { action } }))
+                }}
+              />
+            )}
             {ctxMenu.showTextFormatting && (
               <>
                 <div className="block-menu-submenu-parent">

@@ -40,6 +40,10 @@ export default function Topbar({
   onToggleImmersive,
   onToggleSplit,
   onOpenPalette,
+  // AI 对话 / 终端 (only the ones turned on), and the one that shows.
+  assistantTabs = [],
+  assistantTab = null,
+  onToggleAssistant,
   // Multi-window (tab tear-off), see Tabs.jsx.
   onBuildTransfer,
   onTransferred,
@@ -140,6 +144,19 @@ export default function Topbar({
           <Icon name="columns" size={16} />
         </button>
       )}
+      {assistantTabs.map((name) => (
+        <button
+          key={name}
+          className={`icon-btn drag-no${assistantTab === name ? ' active' : ''}`}
+          title={labelWithShortcut(t(`assistant.${name}`), `assistant.${name}`, effectiveKeybindings)}
+          aria-label={t(`assistant.${name}`)}
+          aria-pressed={assistantTab === name}
+          data-assistant-toggle={name}
+          onClick={() => onToggleAssistant(name)}
+        >
+          <Icon name={name === 'chat' ? 'sparkle' : 'terminal'} size={16} />
+        </button>
+      ))}
       {onToggleImmersive && (
         <button
           className="icon-btn drag-no hm-immersive-btn"

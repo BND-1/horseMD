@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { isMarkdownName } from '../paths.js'
+import { baseName, isMarkdownName } from '../paths.js'
 import { clampFloatingRect } from '../lib/menuPosition.js'
 import ExportContextSubmenu from './ExportContextSubmenu.jsx'
 
@@ -24,6 +24,10 @@ export default function SidebarContextMenu({
   onExportPandoc,
   onShowHistory,
   onDelete,
+  // Order by hand: one step up / down (phones, which have no drag), and back
+  // to the order by name.
+  onNudge,
+  onSortByName,
   // 云空间 roots: add the folder to the workspace, open its sync settings,
   // stop syncing it (= remove it from 云空间; asks first, deletes nothing).
   onAddToWorkspace,
@@ -56,6 +60,7 @@ export default function SidebarContextMenu({
 
   if (!menu) return null
   const { node, isRoot, syncRootPath, syncRootRegistered, variant, inWorkspace } = menu
+  const { place, handOrdered = [] } = menu
   const cloudRoot = variant === 'cloud' && isRoot
   const run = (action) => () => {
     action?.()
@@ -142,6 +147,16 @@ export default function SidebarContextMenu({
           onExportPandoc={onExportPandoc ? (format) => onExportPandoc(node.path, format) : undefined}
         />
       )}
+      {((onNudge && node && !place?.roots && place?.count > 1) || handOrdered.length > 0) && <div className="menu-sep" />}
+      {onNudge && node && !place?.roots && place?.count > 1 && (
+        <>
+          <button disabled={place.index === 0} onClick={run(() => onNudge(node, place, -1))}>{t('side.moveUp')}</button>
+          <button disabled={place.index === place.count - 1} onClick={run(() => onNudge(node, place, 1))}>{t('side.moveDown')}</button>
+        </>
+      )}
+      {handOrdered.map((dir) => (
+        <button key={dir} data-sort-by-name onClick={run(() => onSortByName?.(dir))}>{t('side.sortByName', { name: baseName(dir) })}</button>
+      ))}
       {node && !isRoot && <div className="menu-sep" />}
       {node && !isRoot && <button className="danger" onClick={run(() => onDelete(node))}>{t('side.delete')}</button>}
     </div>,

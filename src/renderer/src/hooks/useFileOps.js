@@ -19,7 +19,9 @@
 //     view of a tab about to close (App.jsx, plain data) and the window's
 //     closed-tab stack (hooks/useClosedTabs.js)
 import { useCallback, useEffect, useRef } from 'react'
-import { isTabDirty } from '../lib/tab-state.js'
+import { isTabDirty, isTabMissing } from '../lib/tab-state.js'
+import { externalEdits } from '../lib/external-edits.js'
+import { treeOrder } from '../lib/tree-order.js'
 import {
   baseName,
   dirName,
@@ -429,6 +431,7 @@ export function useFileOps({
     const newPath = joinPath(dirName(tab.path), name)
     try {
       await window.api.rename(tab.path, newPath)
+      treeOrder.moved(tab.path, newPath)
       setTabs((prev) => prev.map((t) => (t.id === id ? { ...t, path: newPath, title: name } : t)))
       bumpRefresh()
     } catch (e) {
@@ -445,6 +448,7 @@ export function useFileOps({
   // old path, so a later save recreated the file under its old name.
   const retargetTabs = useCallback((oldPath, newPath) => {
     if (!oldPath || !newPath) return
+    treeOrder.moved(oldPath, newPath)
     const from = oldPath.replace(/\\/g, '/').replace(/\/+$/, '')
     const apply = (list) => {
       let changed = false
@@ -538,20 +542,25 @@ export function useFileOps({
     })
   }, [commitAllLive, setTabs, setActiveId, setSplitId, liveTimersRef, liveContentRef, tRef, tabsRef, captureClosedTab, recordClosedTab])
 
+  const writingRef = useRef(new Map()) // path → saves of ours under way
+  const absorbRef = useRef(null)
+
   // Put `content` (what is on disk now, at `mtimeMs`) into tab `id`, whose
   // state was `current`: a mounted rich editor takes it in place (the
   // replaceMarkdown path a source-mode edit uses — unchanged blocks keep their
   // DOM, the caret is mapped through the change, the viewport stays); a
   // textarea or an unmounted tab is remounted with the caret mapped. `force`
-  // also replaces a dirty tab: the save-time merge has already folded its
-  // edits into `content`.
-  const adoptDiskContent = useCallback((id, current, content, mtimeMs, { force = false } = {}) => {
+  // also replaces a dirty tab: the merge has already folded its edits into
+  // `content`. `saved`: what the file holds, when that is not `content` (a
+  // merge that is not saved yet).
+  const adoptDiskContent = useCallback((id, current, content, mtimeMs, { force = false, saved = content } = {}) => {
     const adopt = (patch) => {
       const apply = (list) => list.map((t) => {
         if (t.id !== id || (!force && isTabDirty(t))) return t
-        if (t.content === content) return { ...t, mtimeMs }
+        const next = { ...t, content, savedContent: saved, mtimeMs, ...(force ? { pendingRichEdit: false } : {}) }
+        if (t.content === content) return next
         liveContentRef.current.delete(id)
-        return { ...t, content, savedContent: content, mtimeMs, ...patch(t) }
+        return { ...next, ...patch(t) }
       })
       tabsRef.current = apply(tabsRef.current)
       setTabs(apply)
@@ -598,11 +607,14 @@ export function useFileOps({
       restoreScrollTop = current.restoreScrollTop ?? null
     }
     const restoreOffset = mapOffsetThroughChange(current.content, content, offset)
+    // Typing goes on in the new textarea.
+    const restoreFocus = !!textarea && document.activeElement === textarea
     adopt((t) => ({
       reloadNonce: t.reloadNonce + 1,
       heavy: isHeavyDoc(content),
       restoreOffset,
       restoreScrollTop,
+      restoreFocus,
       restoreNonce: t.reloadNonce + 1
     }))
   }, [setTabs, tabsRef, liveContentRef, editorApis, sourceTextareas, editorHosts])
@@ -615,6 +627,9 @@ export function useFileOps({
   // written content as a history version, and the first two times the toast
   // says saving by hand is no longer needed.
   const writeTab = useCallback(async (tab, targetPath, { auto = false, expectedMtimeMs, keepVersion = false } = {}) => {
+    const writing = writingRef.current
+    const writingKey = targetPath.replace(/\\/g, '/')
+    writing.set(writingKey, (writing.get(writingKey) || 0) + 1)
     try {
       // Move pasted images (base64 blobs / global paste-folder files) into the
       // doc's image folder (./assets by default, lib/image-folder.js) and rewrite links to relative paths, so the saved file is
@@ -635,7 +650,7 @@ export function useFileOps({
       // watcher echo or close check in the same tick sees the new mtime.
       tabsRef.current = tabsRef.current.map((t) =>
         t.id === tab.id && !changed
-          ? { ...t, path: targetPath, title: baseName(targetPath), savedContent: written, mtimeMs }
+          ? { ...t, path: targetPath, title: baseName(targetPath), savedContent: written, mtimeMs, missingPath: null }
           : t
       )
       setTabs((prev) =>
@@ -654,7 +669,7 @@ export function useFileOps({
                   pendingRichEdit: false,
                   reloadNonce: t.reloadNonce + 1
                 }
-              : { ...t, path: targetPath, title: baseName(targetPath), savedContent: written, mtimeMs }
+              : { ...t, path: targetPath, title: baseName(targetPath), savedContent: written, mtimeMs, missingPath: null }
             : t
         )
       )
@@ -685,6 +700,10 @@ export function useFileOps({
       // Never fail silently — surface the real error so saving is debuggable.
       fireToast(tRef.current('save.failed', { msg: e?.message || String(e) }), { sticky: true })
       return { error: e?.message || String(e) }
+    } finally {
+      const left = writing.get(writingKey) - 1
+      if (left > 0) writing.set(writingKey, left)
+      else writing.delete(writingKey)
     }
   }, [isMobile, setTabs, bumpRefresh, tRef, tabsRef])
 
@@ -804,9 +823,21 @@ export function useFileOps({
         if (/(?:!\[[^\]]*\]\(|<p align="\w+"><img src=")(?:data:image\/|file:\/\/[^)\s"]*\/paste-images\/)/i.test(tab.content)) {
           return { skipped: 'pending-images' }
         }
-        return writeTab(tab, tab.path, { auto: true, expectedMtimeMs: tab.mtimeMs ?? undefined })
+        const result = await writeTab(tab, tab.path, { auto: true, expectedMtimeMs: tab.mtimeMs ?? undefined })
+        // Changed by another program meanwhile: taken in when both changed
+        // different places; the next round then saves the two together.
+        if (result?.conflict === 'modified' && await absorbRef.current?.(id, tab.path) === 'merged') return { skipped: 'merged' }
+        return result
       }
       let target = tab.path
+      // The file AND its folder are gone: there is no place to write it back to.
+      if (target && !forceDialog && isTabMissing(tab)) {
+        try {
+          await window.api.readDir(dirName(target), { strict: true })
+        } catch {
+          forceDialog = true
+        }
+      }
       if (!target || forceDialog) {
         // Mobile has no native save dialog: ask for a filename, then write into
         // the local library (see commitMobileSave). Desktop keeps the dialog.
@@ -958,24 +989,107 @@ export function useFileOps({
     commitAllLive()
     const current = tabsRef.current.find((t) => t.id === id)
     // Never clobber unsaved work (the user may have typed since it fired).
-    if (!current || isTabDirty(current)) return
+    if (!current) return
+    if (isTabDirty(current)) {
+      absorbRef.current?.(id, path)
+      return
+    }
+    const shown = current.content !== content
     adoptDiskContent(id, current, content, mtimeMs)
+    if (shown) externalEdits.changed(id)
   }, [commitAllLive, tabsRef, adoptDiskContent])
 
+  // When something was typed last, and whether an input method is composing:
+  // a document is not replaced under either.
+  const typingRef = useRef({ at: 0, composing: false })
   useEffect(() => {
-    const off = window.api.onFileChanged(({ path, mtimeMs }) => {
+    const typed = () => { typingRef.current.at = Date.now() }
+    const compose = (event) => {
+      typingRef.current.at = Date.now()
+      typingRef.current.composing = event.type !== 'compositionend'
+    }
+    const events = [['keydown', typed], ['input', typed], ['compositionstart', compose], ['compositionupdate', compose], ['compositionend', compose]]
+    for (const [name, listener] of events) window.addEventListener(name, listener, true)
+    return () => { for (const [name, listener] of events) window.removeEventListener(name, listener, true) }
+  }, [])
+
+  // The file of a tab with unsaved edits was changed by another program (an
+  // agent, the sync). It used to be only announced: the tab kept the old text
+  // until it was saved, and auto-save paused (user report 2026-12-26). Edits
+  // in different places are now merged in place — the tab stays unsaved, with
+  // the disk's text as its new base; the same place is a conflict, as before.
+  // → 'merged' | 'conflict' | 'gone'
+  const absorbingRef = useRef(new Map())
+  const absorbExternalChange = useCallback((id, path) => {
+    const running = absorbingRef.current.get(id)
+    if (running) return running
+    const norm = path.replace(/\\/g, '/')
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+    const find = () => tabsRef.current.find((t) => t.id === id && t.path === path)
+    const run = async () => {
+      for (;;) {
+        while (typingRef.current.composing || Date.now() - typingRef.current.at < 800 || writingRef.current.has(norm)) await sleep(150)
+        if (!find()) return 'gone'
+        const startedAt = Date.now()
+        let disk
+        try {
+          disk = await window.api.readFile(path)
+        } catch {
+          return 'gone'
+        }
+        commitAllLive()
+        const mine = await (getSettledMarkdownForTab ? getSettledMarkdownForTab(id) : getMarkdownForTab(id))
+        if (typingRef.current.composing || typingRef.current.at > startedAt || writingRef.current.has(norm)) continue
+        commitAllLive()
+        const current = find()
+        if (!current) return 'gone'
+        // The rich text has no safe source right now (its own warning shows).
+        if (typeof mine !== 'string') return 'conflict'
+        // Our own save, or the same text again: nothing to take in.
+        const merged = disk.content === current.savedContent
+          ? { ok: true, text: mine }
+          : mergeText(current.savedContent ?? '', mine, disk.content)
+        if (!merged.ok) return 'conflict'
+        const shown = merged.text !== mine
+        adoptDiskContent(id, { ...current, content: mine }, merged.text, disk.mtimeMs, { force: true, saved: disk.content })
+        externalWarningRef.current.delete(norm)
+        if (shown) externalEdits.changed(id)
+        return 'merged'
+      }
+    }
+    const promise = run().finally(() => absorbingRef.current.delete(id))
+    absorbingRef.current.set(id, promise)
+    return promise
+  }, [commitAllLive, tabsRef, adoptDiskContent, getSettledMarkdownForTab, getMarkdownForTab])
+  absorbRef.current = absorbExternalChange
+
+  const patchTab = useCallback((id, patch) => {
+    const apply = (list) => list.map((t) => (t.id === id ? { ...t, ...patch } : t))
+    tabsRef.current = apply(tabsRef.current)
+    setTabs(apply)
+  }, [setTabs, tabsRef])
+
+  useEffect(() => {
+    const byPath = (path) => {
+      const norm = (path || '').replace(/\\/g, '/')
+      return tabsRef.current.find((t) => (t.path || '').replace(/\\/g, '/') === norm)
+    }
+    const off = window.api.onFileChanged(async ({ path, mtimeMs }) => {
       // A source textarea can still be inside its debounce window when an
       // external editor saves. Commit it before deciding whether this tab is
       // dirty; otherwise its local change could be mistaken for a clean tab.
       commitAllLive()
       const norm = (path || '').replace(/\\/g, '/')
-      const tab = tabsRef.current.find((t) => (t.path || '').replace(/\\/g, '/') === norm)
+      const tab = byPath(path)
       if (!tab) return
-      // Ignore the echo from our own save (same or older mtime).
-      if (tab.mtimeMs && mtimeMs && mtimeMs <= tab.mtimeMs) return
-      // Don't overwrite unsaved local edits. Make the conflict explicit rather
-      // than silently leaving the user with an out-of-date on-disk version.
-      if (isTabDirty(tab)) {
+      // It is there (again).
+      if (tab.missingPath && mtimeMs) patchTab(tab.id, { missingPath: null })
+      // Ignore the echo from our own save. Only the very same time: a file
+      // replaced by an OLDER one (`mv`, `cp -p`, a restored version) is a
+      // change too, and was never shown.
+      if (tab.mtimeMs && mtimeMs && mtimeMs === tab.mtimeMs) return
+      if (isTabDirty(tab) || writingRef.current.has(norm)) {
+        if (await absorbExternalChange(tab.id, tab.path) !== 'conflict') return
         const warnedVersion = externalWarningRef.current.get(norm)
         if (warnedVersion === mtimeMs) return
         externalWarningRef.current.set(norm, mtimeMs)
@@ -984,8 +1098,40 @@ export function useFileOps({
       }
       reloadTabFromDisk(tab.id, tab.path)
     })
-    return off
-  }, [commitAllLive, reloadTabFromDisk, tabsRef, tRef])
+    const offMissing = window.api.onFileMissing?.(({ path }) => {
+      const tab = byPath(path)
+      if (!tab) return
+      externalEdits.drop(tab.id)
+      patchTab(tab.id, { missingPath: tab.path })
+    })
+    return () => {
+      off?.()
+      offMissing?.()
+    }
+  }, [commitAllLive, reloadTabFromDisk, absorbExternalChange, patchTab, tabsRef, tRef])
+
+  // 打开 in the notice of a file that moved: the tab follows it to `newPath`
+  // and shows what is there. Unsaved edits belong to the old text, so then
+  // (or when the place is open already) the new file gets its own tab.
+  const openMovedFile = useCallback(async (id, newPath) => {
+    commitAllLive()
+    const tab = tabsRef.current.find((t) => t.id === id)
+    if (!tab || !newPath) return
+    const norm = newPath.replace(/\\/g, '/')
+    const isOpen = tabsRef.current.some((t) => (t.path || '').replace(/\\/g, '/') === norm)
+    if (isOpen || isTabDirty(tab)) {
+      await openPaths([newPath])
+      if (!isTabDirty(tab)) closeTab(id)
+      return
+    }
+    try {
+      const own = await window.api.claimPaths?.([newPath])
+      // Open in another window, which now shows it.
+      if (Array.isArray(own) && !own.includes(newPath)) return
+    } catch { /* main unavailable: open here */ }
+    retargetTabs(tab.path, newPath)
+    await reloadTabFromDisk(id, newPath)
+  }, [commitAllLive, tabsRef, openPaths, closeTab, retargetTabs, reloadTabFromDisk])
 
   return {
     openPaths,
@@ -1000,6 +1146,7 @@ export function useFileOps({
     renameTabFile,
     commitTabRename,
     retargetTabs,
+    openMovedFile,
     duplicateTabFile,
     deleteTabFile,
     writeTab,

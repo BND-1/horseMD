@@ -7,6 +7,8 @@
 // `isSecondary`: any window other than the main one (a tab window or the
 // settings window) — it announces its appearance changes and follows the
 // main window's session.
+import { setPrompts } from '../lib/assistant/prompts.js'
+import { setFeature } from '../lib/commands/command-definitions.js'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { THEMES, DEFAULT_THEME, applyTheme } from '../themes.js'
 import { DEFAULT_LANG } from '../i18n.jsx'
@@ -121,6 +123,10 @@ export function useSharedPrefs({ session, isSecondary }) {
   setImageSavePrefs(settings.imageSaveMode, settings.imageSaveFolder)
   // The file tree leaves image folders out unless hidden files are shown (#194).
   setTreeShowsImageFolders(settings.showHiddenFiles)
+  // Commands of features the user has not turned on do not exist.
+  setFeature('ai', settings.aiEnabled)
+  setFeature('terminal', settings.terminalEnabled)
+  setPrompts(settings.aiPrompts)
   // Settings adopted from another window (storage event below) are already
   // saved: writing them back would only echo.
   const adoptedSettingsRef = useRef(null)

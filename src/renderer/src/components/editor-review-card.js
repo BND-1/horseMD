@@ -1,15 +1,15 @@
 import { iconMarkup } from './icons.jsx'
 import {
   getReviewGroupRemovalMeta,
-  resolveReviewGroupActiveIndex
+  resolveReviewGroupActiveIndex,
+  reviewRangeText
 } from './editor-review-model.js'
 import {
   REVIEW_KINDS,
-  buildReviewAiPromptForSnippet,
   makeHighlightCommentMarkup,
-  removeReviewMarker,
   replaceReviewMarker
 } from '../reviewMarkup.js'
+import { reviewPrompt } from '../lib/assistant/prompts.js'
 
 export function reviewText(options, key, fallback, vars) {
   const getT = options?.getT
@@ -30,6 +30,9 @@ function notify(options, key, fallback) {
 function copyText(options, text, doneKey = 'review.copied', doneFallback = 'Copied') {
   options?.copyText?.(text, doneKey, doneFallback)
 }
+
+// With what the user set to go along (Settings › 提示词).
+const forAi = (options, markdown) => reviewPrompt(markdown, (key) => reviewText(options, key, '{content}'))
 
 export function stopReviewWidgetMouseDown(event) {
   event.preventDefault()
@@ -53,20 +56,31 @@ function markerForAnnotation(annotation, start = 0) {
   }
 }
 
-function getCurrentRangeText(view, annotation) {
-  if (!view || !annotation) return null
-  const { doc } = view.state
-  if (annotation.from < 0 || annotation.to > doc.content.size || annotation.to <= annotation.from) {
-    return null
-  }
-  return doc.textBetween(annotation.from, annotation.to, '\n')
-}
-
 function validateAnnotationRange(view, annotation) {
-  const current = getCurrentRangeText(view, annotation)
-  if (current == null) return false
+  if (!view || !annotation) return false
+  const { doc } = view.state
+  if (annotation.from < 0 || annotation.to > doc.content.size || annotation.to <= annotation.from) return false
+  const current = reviewRangeText(doc, annotation.from, annotation.to)
   if (annotation.source === 'raw') return current === annotation.raw
   return current === `{${annotation.text}}{>>${annotation.comment}<<}`
+}
+
+// The marked text is plain: it can be typed again in the card. With a line
+// break, bold, a link … in it only the note is changed there.
+function isPlainContent(view, annotation) {
+  let plain = !/[\r\n]/.test(annotation.text)
+  view.state.doc.nodesBetween(annotation.contentFrom, annotation.contentTo, (node) => {
+    if (node.isInline && (!node.isText || node.marks.some((mark) => mark.type.name !== 'highlight'))) plain = false
+  })
+  return plain
+}
+
+function replaceAnnotationComment(view, annotation, comment) {
+  if (!validateAnnotationRange(view, annotation)) return false
+  const from = annotation.contentTo + (annotation.source === 'raw' ? '==}{>>' : '}{>>').length
+  view.dispatch(view.state.tr.insertText(comment, from, annotation.to - '<<}'.length).scrollIntoView())
+  view.focus()
+  return true
 }
 
 function replaceAnnotationRange(view, annotation, replacement, pluginKey, reviewMeta = null) {
@@ -85,17 +99,13 @@ function removeAnnotationMarkup(view, part, options, pluginKey) {
     return false
   }
 
-  const replacement =
-    annotation.source === 'raw'
-      ? removeReviewMarker(annotation.raw, markerForAnnotation(annotation))
-      : annotation.text
-  return replaceAnnotationRange(
-    view,
-    annotation,
-    replacement,
-    pluginKey,
-    getReviewGroupRemovalMeta(part)
-  )
+  // Only the marker goes; what it was put around stays as it is.
+  const { from, to, contentFrom, contentTo } = annotation
+  const tr = view.state.tr.delete(contentTo, to).delete(from, contentFrom)
+  if (annotation.source !== 'raw') tr.removeMark(from, from + contentTo - contentFrom, view.state.schema.marks.highlight)
+  view.dispatch(tr.setMeta(pluginKey, getReviewGroupRemovalMeta(part)).scrollIntoView())
+  view.focus()
+  return true
 }
 
 export function buildReviewParagraphSnippet(parentText, localFrom, localTo, markup) {
@@ -119,13 +129,11 @@ function buildParagraphSnippetFromAnnotation(view, annotation, markup) {
     const $from = view.state.doc.resolve(annotation.from)
     if (annotation.to > $from.end()) return null
 
-    const parentText = $from.parent.textBetween(0, $from.parent.content.size, '\n')
-    return buildReviewParagraphSnippet(
-      parentText,
-      annotation.from - $from.start(),
-      annotation.to - $from.start(),
-      markup
-    )
+    const { doc } = view.state
+    const before = reviewRangeText(doc, $from.start(), annotation.from)
+    const marked = reviewRangeText(doc, annotation.from, annotation.to)
+    const after = reviewRangeText(doc, annotation.to, $from.end())
+    return buildReviewParagraphSnippet(`${before}${marked}${after}`, before.length, before.length + marked.length, markup)
   } catch {
     return null
   }
@@ -287,7 +295,7 @@ function renderReadMode(card, view, part, options, pluginKey) {
       return
     }
     const markup = makeHighlightCommentMarkup(annotation.text, annotation.comment)
-    copyText(options, buildReviewAiPromptForSnippet(markup, 'markup'), 'review.promptCopied', 'Review prompt copied')
+    copyText(options, forAi(options, markup), 'review.promptCopied', 'Review prompt copied')
   })
   addButton('file', 'review.copyParagraphAi', 'Copy paragraph for AI', () => {
     if (!validateAnnotationRange(view, annotation)) {
@@ -302,7 +310,7 @@ function renderReadMode(card, view, part, options, pluginKey) {
     }
     copyText(
       options,
-      buildReviewAiPromptForSnippet(snippet, 'paragraph'),
+      forAi(options, snippet),
       'review.promptCopied',
       'Review prompt copied'
     )
@@ -331,6 +339,11 @@ function renderEditMode(card, view, part, options, pluginKey) {
   textInput.className = 'hm-review-card-input'
   textInput.type = 'text'
   textInput.value = annotation.text
+  const plain = isPlainContent(view, annotation)
+  if (!plain) {
+    textInput.readOnly = true
+    textInput.title = reviewText(options, 'review.textInDocument', 'Has line breaks or formatting: change it in the document')
+  }
   textLabel.appendChild(textInput)
   const commentLabel = document.createElement('label')
   commentLabel.className = 'hm-review-card-label'
@@ -361,6 +374,11 @@ function renderEditMode(card, view, part, options, pluginKey) {
     let replacement
     try {
       if (!textInput.value || !commentInput.value) throw new Error('empty')
+      if (!plain) {
+        makeHighlightCommentMarkup(annotation.text, commentInput.value) // refuses what a note cannot hold
+        if (!replaceAnnotationComment(view, annotation, commentInput.value)) notify(options, 'review.stale', 'Review note changed')
+        return
+      }
       replacement =
         annotation.source === 'raw'
           ? replaceReviewMarker(
@@ -395,8 +413,9 @@ function renderEditMode(card, view, part, options, pluginKey) {
 
   actions.append(save, cancel)
   card.append(header, textLabel, commentLabel, actions)
-  textInput.focus()
-  textInput.select()
+  const first = plain ? textInput : commentInput
+  first.focus()
+  first.select()
 }
 
 export function renderReviewCard(card, view, part, options, pluginKey) {

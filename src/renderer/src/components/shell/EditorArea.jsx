@@ -17,6 +17,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../icons.jsx'
 import { isPlainTextDoc, shouldUseRichContentVisibility } from '../../paths.js'
 import { attachSourceCaret } from '../editor-source-caret.js'
+import FileNotice from '../FileNotice.jsx'
 import TextContextMenu from '../TextContextMenu.jsx'
 import { copySourceSelection, pasteSourceWithImages } from '../editor-pasted-images.js'
 import { updateTextareaSourceFromDom } from '../../source-text-fidelity.js'
@@ -84,6 +85,9 @@ export default function EditorArea({
   onToggleSourceRichSplit,
   updateContent,
   markRichEditPending,
+  onOpenMoved,
+  onSaveTabAs,
+  onCloseTab,
   t
 }) {
   // One-shot restore of the persisted caret/viewport per tab (issue #111). The
@@ -411,6 +415,26 @@ export default function EditorArea({
         }
 
         return nodes.length ? nodes : null
+      })}
+
+      {/* Another program is changing the file / the file is gone: one notice per
+          pane in view, over the top of the text. */}
+      {!home && tabs.filter((tab) => tab.path && tab.kind !== 'settings' && (tab.id === activeId || (split && tab.id === splitId))).map((tab) => {
+        const right = split && tab.id === splitId
+        const share = split ? splitRatio * 100 : 100
+        return (
+          <FileNotice
+            key={tab.id}
+            tab={tab}
+            left={right ? share : 0}
+            width={right ? 100 - share : share}
+            below={right || sourceRichSplitMode || (tab.id === activeId && tab.heavy && !richForced.has(tab.id))}
+            onOpenMoved={onOpenMoved}
+            onSaveAs={onSaveTabAs}
+            onClose={onCloseTab}
+            t={t}
+          />
+        )
       })}
 
       {/* Heavy-doc notice: this Markdown file is shown as plain source to

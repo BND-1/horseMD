@@ -21,8 +21,11 @@ export default defineConfig({
         input: {
           index: resolve(__dirname, 'src/main/index.js'),
           'workspace-watcher-worker': resolve(__dirname, 'src/main/workspace-watcher-worker.js'),
-          'workspace-watcher-host': resolve(__dirname, 'src/main/workspace-watcher-host.js')
+          'workspace-watcher-host': resolve(__dirname, 'src/main/workspace-watcher-host.js'),
+          'terminal-host': resolve(__dirname, 'src/main/terminal/terminal-host.js')
         },
+        // Native code: required at run time from node_modules (asarUnpack).
+        external: ['node-pty'],
         output: {
           format: 'cjs',
           entryFileNames: '[name].cjs',

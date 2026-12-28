@@ -110,7 +110,7 @@ async function main() {
     try {
       await waitFor(
         app,
-        `(() => [...document.querySelectorAll('.tree-row')].some((node) => node.title === ${JSON.stringify(folder)}))()`,
+        `(() => [...document.querySelectorAll('.tree-row')].some((node) => node.title.replaceAll('\\\\', '/') === ${JSON.stringify(folder.replaceAll('\\', '/'))}))()`,
         'dropped folder workspace root'
       )
     } catch (error) {

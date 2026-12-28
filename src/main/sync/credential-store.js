@@ -4,11 +4,12 @@ import { randomUUID } from 'node:crypto'
 
 const STORE_VERSION = 1
 
-const storePathFor = (userDataPath) => join(userDataPath, 'sync', 'credentials.json')
-
 export class CredentialStore {
-  constructor({ userDataPath, safeStorage }) {
-    this.userDataPath = userDataPath
+  // `folder`: sync connections and AI services keep their secrets in separate
+  // files under userData; `purpose` names them in messages.
+  constructor({ userDataPath, safeStorage, folder = 'sync', purpose = '同步' }) {
+    this.path = join(userDataPath, folder, 'credentials.json')
+    this.purpose = purpose
     this.safeStorage = safeStorage
   }
 
@@ -26,7 +27,7 @@ export class CredentialStore {
       ? await this.safeStorage.isAsyncEncryptionAvailable()
       : this.safeStorage?.isEncryptionAvailable?.()
     if (!available) {
-      throw new Error('当前系统无法安全保存同步密码，请先启用系统钥匙串或凭据服务。')
+      throw new Error(`当前系统无法安全保存${this.purpose}密码，请先启用系统钥匙串或凭据服务。`)
     }
   }
 
@@ -42,16 +43,16 @@ export class CredentialStore {
 
   async readAll() {
     try {
-      const raw = JSON.parse(await fs.readFile(storePathFor(this.userDataPath), 'utf8'))
+      const raw = JSON.parse(await fs.readFile(this.path, 'utf8'))
       return raw?.version === STORE_VERSION && raw.items && typeof raw.items === 'object' ? raw.items : {}
     } catch (error) {
       if (error?.code === 'ENOENT') return {}
-      throw new Error(`无法读取同步凭据：${error?.message || error}`)
+      throw new Error(`无法读取${this.purpose}凭据：${error?.message || error}`)
     }
   }
 
   async writeAll(items) {
-    const path = storePathFor(this.userDataPath)
+    const { path } = this
     await fs.mkdir(dirname(path), { recursive: true, mode: 0o700 })
     const temp = `${path}.${process.pid}.${randomUUID()}.tmp`
     await fs.writeFile(temp, JSON.stringify({ version: STORE_VERSION, items }, null, 2) + '\n', {
@@ -74,7 +75,7 @@ export class CredentialStore {
     try {
       return JSON.parse(await this.decrypt(Buffer.from(encrypted, 'base64')))
     } catch {
-      throw new Error('同步凭据无法解密，请重新连接云端。')
+      throw new Error(this.purpose === '同步' ? '同步凭据无法解密，请重新连接云端。' : `${this.purpose}凭据无法解密，请重新填写。`)
     }
   }
 

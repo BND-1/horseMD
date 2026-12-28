@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 
 // Subscribe to a main→renderer channel; returns an unsubscribe function.
 const on = (channel) => (cb) => {
@@ -91,6 +91,7 @@ const api = {
   createDir: (path) => ipcRenderer.invoke('fs:createDir', path),
   duplicate: (path) => ipcRenderer.invoke('fs:duplicate', path),
   readDir: (dir, options) => ipcRenderer.invoke('fs:readDir', dir, options),
+  findMovedFile: (path, content) => ipcRenderer.invoke('fs:findMoved', path, content),
   networkPaths: (paths) => ipcRenderer.invoke('fs:networkPaths', paths),
   listFiles: (root) => ipcRenderer.invoke('fs:listFiles', root),
   openFolderTree: (dir) => ipcRenderer.invoke('fs:openFolderTree', dir),
@@ -127,6 +128,41 @@ const api = {
   // action: 'pause' | 'resume' | 'stop'
   syncControl: (rootPath, action) => ipcRenderer.invoke('sync:control', rootPath, action),
   syncStatus: () => ipcRenderer.invoke('sync:status'),
+  // AI services (main/ai/ai-service.js): keys go in, never out.
+  aiList: () => ipcRenderer.invoke('ai:list'),
+  aiSave: (draft) => ipcRenderer.invoke('ai:save', draft),
+  aiRemove: (id) => ipcRenderer.invoke('ai:remove', id),
+  aiSetDefault: (id) => ipcRenderer.invoke('ai:setDefault', id),
+  aiModels: (draft) => ipcRenderer.invoke('ai:models', draft),
+  aiRun: (requestId, payload) => ipcRenderer.invoke('ai:run', requestId, payload),
+  aiCancel: (requestId) => ipcRenderer.send('ai:cancel', requestId),
+  // Conversations kept on this computer (main/ai/chat-store.js), and the files
+  // and folders attached to a question (main/ai/attachments.js).
+  aiChats: () => ipcRenderer.invoke('ai:chats'),
+  aiChatRead: (id) => ipcRenderer.invoke('ai:chatRead', id),
+  aiChatSave: (chat) => ipcRenderer.invoke('ai:chatSave', chat),
+  aiChatRemove: (id) => ipcRenderer.invoke('ai:chatRemove', id),
+  aiCollect: (items, options) => ipcRenderer.invoke('ai:collect', items, options),
+  onAiEvent: on('ai:event'),
+  onAiChanged: on('ai:changed'),
+  // Terminal panel (main/terminal/terminal-service.js), main window only.
+  terminalOpen: (spec, dimensions) => ipcRenderer.invoke('terminal:open', spec, dimensions),
+  terminalWrite: (id, data) => ipcRenderer.send('terminal:write', id, data),
+  terminalResize: (id, cols, rows, width, height) => ipcRenderer.send('terminal:resize', id, cols, rows, width, height),
+  terminalDrawn: (id, length) => ipcRenderer.send('terminal:drawn', id, length),
+  terminalClose: (id) => ipcRenderer.send('terminal:close', id),
+  // Windows / Linux: menu shortcuts (Ctrl+W …) go to the terminal while it has the focus.
+  terminalFocus: (focused) => ipcRenderer.send('terminal:focus', focused === true),
+  terminalBusy: (id) => ipcRenderer.invoke('terminal:busy', id),
+  terminalSessions: (host) => ipcRenderer.invoke('terminal:sessions', host),
+  terminalFileExists: (host, path) => ipcRenderer.invoke('terminal:fileExists', host, path),
+  terminalFirstPath: (id, paths) => ipcRenderer.invoke('terminal:firstPath', id, paths),
+  terminalPutImage: (id, bytes, extension) => ipcRenderer.invoke('terminal:putImage', id, bytes, extension),
+  terminalSendFile: (id, path) => ipcRenderer.invoke('terminal:sendFile', id, path),
+  terminalClipboardImage: () => ipcRenderer.invoke('terminal:clipboardImage'),
+  terminalSshHosts: () => ipcRenderer.invoke('terminal:sshHosts'),
+  onTerminalData: on('terminal:data'),
+  onTerminalExit: on('terminal:exit'),
   syncListRemoteWorkspaces: (connectionId) => ipcRenderer.invoke('sync:remoteWorkspaceList', connectionId),
   syncJoinWorkspace: (rootPath, connectionId, workspaceId, options) => ipcRenderer.invoke('sync:workspaceJoin', rootPath, connectionId, workspaceId, options),
 
@@ -137,6 +173,10 @@ const api = {
   watchStop: (dir, owner) => ipcRenderer.invoke('watch:stop', dir, owner),
   watchFile: (path) => ipcRenderer.invoke('watch:file', path),
   unwatchFile: (path) => ipcRenderer.invoke('watch:unfile', path),
+  // Pictures that changed on disk (lib/changed-pictures.js): their versions,
+  // and Chromium's memory of loaded pictures emptied (shown ones stay).
+  pictureVersions: (urls) => ipcRenderer.invoke('image:versions', urls),
+  forgetPictures: () => webFrame.clearCache(),
 
   // shell
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
@@ -271,6 +311,7 @@ const api = {
   settingsWindowSection,
   onSettingsSection: on('settings:section'),
   // UI tests written for the Settings tab keep it (scripts/lib/electron-test-app.mjs).
+  testRun: process.env.HORSEMD_TEST_RUN === '1',
   testSettingsInTab: process.env.HORSEMD_TEST_SETTINGS_TAB === '1',
   // Before a sync run main asks every document window for its unsaved files
   // (handler() → absolute paths).
@@ -294,6 +335,7 @@ const api = {
   onMenu: on('menu'),
   onWatchChanged: on('watch:changed'),
   onFileChanged: on('file:changed'),
+  onFileMissing: on('file:missing'),
   onWindowMaximized: on('window:maximized'),
   // This window's always-on-top state changed (menu, shortcut, window manager).
   onWindowAlwaysOnTop: on('window:alwaysOnTop'),
@@ -334,7 +376,10 @@ const api = {
     // 窗口置顶: each document window can be kept above other windows.
     alwaysOnTop: true,
     // 界面缩放: the whole interface bigger or smaller (phones: no).
-    uiZoom: true
+    uiZoom: true,
+    // AI chat / rewrite and the terminal panel (docs/ai-and-agent-prd.md).
+    ai: true,
+    terminal: true
   }
 }
 

@@ -46,6 +46,10 @@
     "test:tree-image-folders-ui": "node scripts/test-tree-image-folders-ui.mjs",
     "test:workspace-add-folder-tree-ui": "node scripts/test-workspace-add-folder-tree-ui.mjs",
     "test:network-tree-ui": "node scripts/test-network-tree-ui.mjs",
+    "test:picture-changed-ui": "node scripts/test-picture-changed-ui.mjs",
+    "test:panel-drop-ui": "node scripts/test-panel-drop-ui.mjs",
+    "test:tree-fold": "node scripts/test-tree-fold.mjs",
+    "test:tree-fold-ui": "node scripts/test-tree-fold-ui.mjs",
     "test:image-upload-local": "node scripts/test-image-upload-local.mjs",
     "test:image-upload-local-ui": "node scripts/test-image-upload-local-ui.mjs",
     "test:md-paste-list-item": "node scripts/test-md-paste-list-item.mjs",
@@ -148,6 +152,7 @@
     "test:new-source-fidelity-ui": "node scripts/test-new-markdown-source-fidelity-ui.mjs",
     "test:soft-break-ui": "node scripts/test-soft-line-breaks-ui.mjs",
     "test:issue-84-ui": "node scripts/test-issue-84-image-alt-ui.mjs",
+    "test:image-column-width-ui": "node scripts/test-image-column-width-ui.mjs",
     "test:image-resize-ui": "node scripts/test-image-resize-ui.mjs",
     "test:image-paste-resize-ui": "node scripts/test-image-paste-resize-ui.mjs",
     "test:issues-105-106-ui": "node scripts/test-issues-105-106-save-fidelity-ui.mjs",
@@ -157,6 +162,10 @@
     "test:issue-86-ui": "node scripts/test-issue-86-table-save-ui.mjs",
     "test:clipboard-ipc-ui": "node scripts/test-clipboard-ipc-ui.mjs",
     "test:floating-outline-ui": "node scripts/test-floating-outline-ui.mjs",
+    "test:tree-order": "node scripts/test-tree-order.mjs",
+    "test:tree-order-ui": "node scripts/test-tree-order-ui.mjs",
+    "test:external-edits": "node scripts/test-external-edits.mjs",
+    "test:external-edits-ui": "node scripts/test-external-edits-ui.mjs",
     "test:external-change-warning-ui": "node scripts/test-external-change-warning-ui.mjs",
     "test:issue-79-ui": "node scripts/test-issue-79-list-spacing-ui.mjs",
     "test:rich-list-source-ui": "node scripts/test-rich-list-source-preservation-ui.mjs && RICH_LIST_MIDDLE=1 CDP_PORT=9804 node scripts/test-rich-list-source-preservation-ui.mjs",
@@ -253,6 +262,8 @@
     "test:lightbox-ui": "node scripts/test-lightbox-ui.mjs",
     "test:review": "node scripts/review-markup.test.mjs",
     "test:review-ui": "node scripts/test-review-ui.mjs",
+    "test:review-selection-ui": "node scripts/test-review-selection-ui.mjs",
+    "test:prompt-settings-ui": "node scripts/test-prompt-settings-ui.mjs",
     "test:review-items": "node scripts/test-review-items.mjs",
     "test:review-panel-ui": "node scripts/test-review-panel-ui.mjs",
     "test:security": "node scripts/test-main-security.mjs && node scripts/test-pdf-document.mjs",
@@ -287,7 +298,7 @@
     "test:s3-electron-sync": "node scripts/test-s3-electron-sync.mjs",
     "test:watchers": "node scripts/test-main-watchers.mjs",
     "test:criticmarkup": "node scripts/test-strike-guard.mjs && node scripts/test-substitution-headless.mjs",
-    "test:core": "npm run test:security && npm run test:pdf-export && npm run test:document-export && npm run test:ai-core && npm run test:editor-registry && npm run test:filesystem && npm run test:watchers && npm run test:network-volume && npm run test:source-map && npm run test:review && npm run test:criticmarkup && npm run test:editor-input && npm run test:ui-layout",
+    "test:core": "npm run test:security && npm run test:pdf-export && npm run test:document-export && npm run test:ai-core && npm run test:editor-registry && npm run test:filesystem && npm run test:watchers && npm run test:external-edits && npm run test:tree-order && npm run test:network-volume && npm run test:source-map && npm run test:review && npm run test:criticmarkup && npm run test:editor-input && npm run test:ui-layout",
     "cap:sync": "npm run build:mobile && cap sync",
     "cap:ios": "npm run build:mobile && cap sync ios && cap open ios",
     "cap:android": "npm run build:mobile && cap sync android && cap open android",
@@ -534,7 +545,17 @@
     "test:default-app-ui": "node scripts/test-default-app-ui.mjs",
     "test:sync-issue-161-ui": "node scripts/test-sync-issue-161-ui.mjs",
     "test:incremental-serialize-ui": "node scripts/test-incremental-serialize-ui.mjs",
-    "test:review-markup-open-ui": "node scripts/test-review-markup-open-ui.mjs"
+    "test:review-markup-open-ui": "node scripts/test-review-markup-open-ui.mjs",
+    "postinstall": "node scripts/fix-node-pty.mjs",
+    "test:assistant-core": "node scripts/test-assistant-core.mjs",
+    "test:ai-service": "node scripts/test-ai-service.mjs",
+    "test:ai-chats": "node scripts/test-ai-chats.mjs",
+    "test:ai-ui": "node scripts/test-ai-ui.mjs",
+    "test:ai-insert-ui": "node scripts/test-ai-insert-ui.mjs",
+    "test:terminal-commands": "node scripts/test-terminal-commands.mjs",
+    "test:terminal-wrapped": "node scripts/test-terminal-wrapped.mjs",
+    "test:terminal-wrapped-ui": "node scripts/test-terminal-wrapped-ui.mjs",
+    "test:terminal-ui": "node scripts/test-terminal-ui.mjs"
   },
   "dependencies": {
     "@aws-crypto/sha256-js": "^5.2.0",
@@ -556,6 +577,7 @@
     "mermaid": "^11.15.0",
     "micromark-extension-cjk-friendly-gfm-strikethrough": "2.0.1",
     "node-diff3": "3.2.1",
+    "node-pty": "1.1.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^4.10.38",
     "pele": "1.13.0",
@@ -566,10 +588,15 @@
     "unified": "^11.0.5"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@capacitor/android": "^8.4.0",
     "@capacitor/cli": "^8.4.0",
     "@capacitor/ios": "^8.4.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/addon-web-links": "0.12.0",
+    "@xterm/addon-webgl": "0.19.0",
+    "@xterm/xterm": "6.0.0",
     "cross-env": "^10.1.0",
     "electron": "^45.8.2",
     "electron-builder": "^25.1.8",
@@ -582,8 +609,12 @@
   "build": {
     "appId": "com.horsemd.app",
     "productName": "HorseMD",
+    "npmRebuild": false,
     "files": [
-      "out/**/*"
+      "out/**/*",
+      "!node_modules/node-pty/{src,deps,third_party,scripts,typings,binding.gyp}",
+      "!node_modules/node-pty/**/*.{pdb,map,test.js}",
+      "!node_modules/node-pty/build/Release/{obj.target,.deps}/**"
     ],
     "extraResources": [
       {
@@ -629,6 +660,10 @@
           "name": "Markdown Document",
           "role": "Editor"
         }
+      ],
+      "files": [
+        "out/**/*",
+        "!node_modules/node-pty/prebuilds/win32-*/**"
       ]
     },
     "win": {
@@ -649,6 +684,11 @@
           "role": "Editor",
           "icon": "build/icon.ico"
         }
+      ],
+      "files": [
+        "out/**/*",
+        "!node_modules/node-pty/prebuilds/darwin-*/**",
+        "!node_modules/node-pty/prebuilds/win32-arm64/**"
       ]
     },
     "linux": {
@@ -683,6 +723,11 @@
           "role": "Editor",
           "mimeType": "text/markdown"
         }
+      ],
+      "files": [
+        "out/**/*",
+        "!node_modules/node-pty/prebuilds/darwin-*/**",
+        "!node_modules/node-pty/prebuilds/win32-*/**"
       ]
     },
     "deb": {
@@ -718,7 +763,9 @@
     "asarUnpack": [
       "out/main/workspace-watcher-worker.cjs",
       "out/main/workspace-watcher-host.cjs",
-      "out/main/chunks/**"
+      "out/main/chunks/**",
+      "out/main/terminal-host.cjs",
+      "node_modules/node-pty/**"
     ]
   }
 }

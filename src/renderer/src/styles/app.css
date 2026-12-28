@@ -1754,6 +1754,7 @@ button:focus-visible,
   color: var(--icon);
   transition: all 0.2s var(--ease-out);
 }
+.icon-btn[data-assistant-toggle].active { background: var(--hover); color: var(--text-strong); }
 .icon-btn:hover {
   background: var(--hover-elevated);
   color: var(--text);
@@ -2028,6 +2029,21 @@ body.resizing-pane .pane-left-resizer::before {
   outline: none;
   box-shadow: var(--focus-ring);
 }
+/* 全部展开 under way: the icon breathes until every folder is open. */
+.sidebar-head-actions button.tree-fold-all.is-busy {
+  color: var(--accent);
+}
+.sidebar-head-actions button.tree-fold-all.is-busy svg {
+  animation: hm-tree-fold-busy 1.2s ease-in-out infinite;
+}
+.sidebar-head-actions button.tree-fold-all:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+@keyframes hm-tree-fold-busy {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
 .sidebar-head-actions button.workspace-add-root {
   color: var(--text);
   box-shadow: inset 0 0 0 1px var(--border-soft);
@@ -2186,9 +2202,31 @@ body.hm-row-resizing { cursor: var(--hm-row-resize); user-select: none; }
   box-shadow: inset 0 0 0 1.5px var(--accent);
   border-radius: var(--radius-sm);
 }
-.tree.drag-over-root {
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-  border-radius: var(--radius-sm);
+/* Between two rows: a line where the dragged entry would stand, starting at
+   the indent of the folder it would be in. */
+.tree-row.drop-before,
+.tree-row.drop-after {
+  position: relative;
+}
+.tree-row.drop-before::after,
+.tree-row.drop-after::after {
+  content: '';
+  position: absolute;
+  left: var(--drop-left, 8px);
+  right: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.tree-row.drop-before::after { top: 0; }
+.tree-row.drop-after::after { bottom: 0; }
+.tree-drop-end {
+  height: 2px;
+  margin: -2px 6px 0 8px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
 }
 .tree-row.active .tree-icon { color: var(--accent); }
 .tree-chevron {
@@ -2856,6 +2894,136 @@ body.dark .review-tag[data-kind='substitution'] { --rv-bg: #574313; --rv-ink: #f
 }
 .hm-heavy-banner button:hover {
   background: var(--accent-strong);
+}
+
+/* An agent (any other program) is changing the file: a dot that breathes in
+   the page's margin, without words, and fades when it is done (FileNotice.jsx). */
+.hm-file-pulse {
+  position: absolute;
+  top: 14px;
+  z-index: 27;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--accent);
+  animation: hm-file-notice-in 0.4s var(--ease-out);
+}
+.app.hm-immersive .hm-file-pulse {
+  top: 50px;
+}
+.hm-file-pulse::before,
+.hm-file-pulse::after {
+  content: '';
+  grid-area: 1 / 1;
+  border-radius: 50%;
+}
+.hm-file-pulse::before {
+  width: 30px;
+  height: 30px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 38%, transparent), transparent 68%);
+  animation: hm-file-breathe-glow 2.6s ease-in-out infinite;
+}
+.hm-file-pulse::after {
+  width: 9px;
+  height: 9px;
+  background: currentColor;
+  animation: hm-file-breathe 2.6s ease-in-out infinite;
+}
+.hm-file-pulse.is-done {
+  animation: hm-file-notice-out 0.9s var(--ease-out) forwards;
+}
+@keyframes hm-file-breathe {
+  0%, 100% { opacity: 0.5; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+@keyframes hm-file-breathe-glow {
+  0%, 100% { opacity: 0.1; transform: scale(0.6); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+
+/* The file is gone. Same look as the large-file notice. */
+.hm-file-notice {
+  position: absolute;
+  top: 10px;
+  transform: translateX(-50%);
+  z-index: 27;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  padding: 5px 13px;
+  background: var(--popover-bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--panel-muted);
+  animation: hm-file-notice-in 0.18s var(--ease-out);
+}
+.hm-file-notice.is-missing {
+  top: auto;
+  bottom: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 12px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 16px;
+  color: var(--text);
+}
+.hm-file-notice-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hm-file-notice-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.hm-file-notice button {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.hm-file-notice button:hover {
+  background: var(--hover-elevated);
+}
+.hm-file-notice button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.hm-file-notice button.primary:hover {
+  background: var(--accent-strong);
+}
+.hm-file-notice button.is-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--panel-muted);
+}
+@keyframes hm-file-notice-in {
+  from { opacity: 0; }
+}
+@keyframes hm-file-notice-out {
+  to { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hm-file-notice,
+  .hm-file-pulse.is-busy,
+  .hm-file-pulse::before,
+  .hm-file-pulse::after {
+    animation: none;
+  }
+}
+.tab-title.is-missing {
+  text-decoration: line-through;
 }
 
 /* Which pane is focused is shown by the tab underline (accent vs. muted) — see
@@ -6789,11 +6957,24 @@ body.dark .milkdown {
    (inline image, raw <img>, inline SVG) keeps its own size. The page zoom
    draws natural pixels larger; this zoom takes that back (a percentage
    max-width is not zoomed, so wide pictures still fit the column). Image
-   blocks are sized in JS (editor-image-resize.js, vite.milkdown-fixes.mjs). */
+   blocks: below. */
 .milkdown .ProseMirror img:not(.milkdown-image-block img):not(.ProseMirror-separator) {
   zoom: calc(1 / var(--hm-ui-zoom, 1));
 }
-/* Crepe's 100 px floor of an image block, at the document's size. */
+/* An image block: its own width or the column's, times its ratio, at most the
+   column's; the height follows, so nothing is ever cut off, at any width. The
+   node view sets the two values (vite.milkdown-fixes.mjs). */
+.milkdown .milkdown-image-block > .image-wrapper[style*='--hm-img-w'] {
+  width: min(100%, calc(var(--hm-img-r, 1) * min(var(--hm-img-w) / var(--hm-ui-zoom, 1), 100%)));
+  min-width: 0;
+}
+.milkdown .milkdown-image-block > .image-wrapper[style*='--hm-img-w'] > img {
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+}
+/* Before it is loaded: Crepe's 100 px floor, at the document's size. */
 .milkdown .milkdown-image-block > .image-wrapper img {
   min-height: calc(100px / var(--hm-ui-zoom, 1));
 }
@@ -7984,6 +8165,12 @@ body.dark [data-hm-text-color='purple'] { color: #c9a2ff !important; }
   line-height: 1.4;
   text-align: left;
   white-space: normal;
+  cursor: default;
+}
+/* Marked text with line breaks or formatting is changed in the document. */
+.milkdown .ProseMirror .hm-review-card-input:read-only {
+  border-color: transparent;
+  background: transparent;
   cursor: default;
 }
 .milkdown .ProseMirror .hm-review-card-head {

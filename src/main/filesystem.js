@@ -4,11 +4,13 @@ import { basename, dirname, extname, join } from 'node:path'
 import { conflictCopyName, conflictSuffixFor } from './sync/conflict-name.js'
 import { writeFileAtomic } from './atomic-write.js'
 import { networkVolumes } from './network-volume.js'
+import { findMovedFile } from './moved-file.js'
+import { compareTreeNodes } from '../shared/natural-compare.js'
 import { historyStore, recordBeforeSave, recordBeforeTrash, recordManualSave } from './history/history-service.js'
 
 export { writeFileAtomic }
 
-const IGNORED_DIRS = new Set(['.git', 'node_modules', '.DS_Store', '.obsidian', '.horsemd', 'out', 'dist'])
+export const IGNORED_DIRS = new Set(['.git', 'node_modules', '.DS_Store', '.obsidian', '.horsemd', 'out', 'dist'])
 
 // `strict`: a folder that cannot be read throws instead of reading as empty
 // (the tree re-reading a folder on a share keeps what it shows while the
@@ -34,11 +36,7 @@ export async function readDirectoryTree(dir, { showHidden = false, markdownPatte
     }
   }
 
-  nodes.sort((a, b) => {
-    if (a.type !== b.type) return a.type === 'dir' ? -1 : 1
-    return a.name.localeCompare(b.name)
-  })
-  return nodes
+  return nodes.sort(compareTreeNodes)
 }
 
 async function collectMarkdownFiles(root, dir, acc, depth, options) {
@@ -208,6 +206,16 @@ export function registerFileSystemIpc(ipcMain, { shell, markdownPattern, network
     return Promise.all(paths.slice(0, 500).map((path) =>
       Promise.resolve().then(() => network.isNetworkPath(path)).then(Boolean, () => false)
     ))
+  })
+
+  // An open file that is no longer at its path: where it probably went.
+  ipcMain.handle('fs:findMoved', async (_event, path, content) => {
+    try {
+      const found = await findMovedFile(path, content)
+      return found && markdownPattern?.test(found.path) ? found : null
+    } catch {
+      return null
+    }
   })
 
   ipcMain.handle('fs:listFiles', async (_event, root) =>

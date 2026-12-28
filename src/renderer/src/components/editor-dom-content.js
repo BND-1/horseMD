@@ -454,16 +454,17 @@ export function mountEditorContentBindings({
   // editor, and the relative images inserted after that resolve against it.
   // Also <video>/<audio>/<source> (and a video's poster) from raw-HTML embeds.
   const fixImage = (image) => {
-    if (image.dataset.hmResolved) return
     const baseDir = dirOf(getDocPath())
-    // Mark only once something was resolved: an <img> whose src is still a
-    // data:/blob: URL may later be switched to a relative path.
+    // Every relative address, not only the first one of an element: the
+    // document can name another picture (another program, undo, source mode)
+    // and the same <img> then gets its address as written. It used to be
+    // skipped as done already and showed as broken until a reopen. What was
+    // resolved has a scheme, so this ends.
     for (const attr of image.tagName === 'VIDEO' ? ['src', 'poster'] : ['src']) {
       const raw = image.getAttribute(attr) || ''
       const winAbsolute = image.tagName !== 'IMG' && /^[a-zA-Z]:[\\/]/.test(raw)
       if (!winAbsolute && !isRelativePath(raw)) continue
       if (!winAbsolute && !baseDir) continue
-      image.dataset.hmResolved = '1'
       const fileUrl = winAbsolute ? resolveToFileUrl(raw, '') : resolveToFileUrl(baseDir, raw)
       // Phones: a file URL is not loadable in the web view (capacitor-api.js).
       image.setAttribute(attr, window.api?.displayUrlForFile?.(fileUrl) ?? fileUrl)

@@ -35,6 +35,25 @@ export function joinEmptyItemContinuations(markdown) {
  * must compare parse(markdown) with `doc` directly (never via canonical).
  * Minimal escaping first (writes exactly what was typed), then full escaping.
  */
+// A substitution marker whose text holds a line break, bold, a link … is
+// printed piece by piece, and no piece shows the whole marker: its tildes came
+// out escaped (`{\~\~old\~>new\~\~}`), which other CriticMarkup readers do not
+// know. Written plainly where that reads back the same; what the file already
+// spelled that way stays.
+const ESCAPED_SUBSTITUTION = /\{(?:\\?~){2}((?:(?!\n[ \t>]*\n|~\\?~)[\s\S])*?)\\?~>((?:(?!\n[ \t>]*\n|~\\?~)[\s\S])*?)(?:\\?~){2}\}/g
+function withPlainSubstitutions(markdown, source, same) {
+  if (!markdown.includes('{\\~')) return markdown
+  const respell = (raw, before, after) => (source.includes(raw) ? raw : `{~~${before}~>${after}~~}`)
+  const all = markdown.replace(ESCAPED_SUBSTITUTION, respell)
+  if (all === markdown || same(all)) return all
+  let text = markdown
+  for (const match of markdown.matchAll(ESCAPED_SUBSTITUTION)) {
+    const next = text.replace(match[0], () => respell(...match))
+    if (next !== text && same(next)) text = next
+  }
+  return text
+}
+
 export function reprintVerified({ source, editorDoc, previousDoc = null, parse, parseTree = null, remark, serialize, equivalent, newListMarkers = null }) {
   let last = null
   let failed = null
@@ -72,7 +91,10 @@ export function reprintVerified({ source, editorDoc, previousDoc = null, parse, 
     } catch {
       verified = false
     }
-    if (verified) return { ...result, verified: true, escape }
+    if (verified) {
+      const same = (markdown) => { try { return equivalent(markdown, editorDoc, { literalEmphasis: false }) === true } catch { return false } }
+      return { ...result, markdown: withPlainSubstitutions(result.markdown, source, same), verified: true, escape }
+    }
     // Verified and not read back the same: an item whose first line became
     // empty keeps the blank line the authored text had after it, which now
     // ends the item (CommonMark 5.2). Kept only if it then verifies.

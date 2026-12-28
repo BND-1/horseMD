@@ -7,6 +7,8 @@ export const SETTINGS_SECTIONS = [
   { id: 'appearance', labelKey: 'settings.appearance', icon: 'sun' },
   { id: 'files', labelKey: 'settings.files', icon: 'folder' },
   { id: 'sync', labelKey: 'settings.sync', icon: 'cloud' },
+  { id: 'assistant', labelKey: 'settings.assistant', icon: 'terminal' },
+  { id: 'prompts', labelKey: 'settings.prompts', icon: 'message' },
   { id: 'keyboard', labelKey: 'settings.keyboard', icon: 'command' },
   { id: 'about', labelKey: 'settings.about', icon: 'sparkle' }
 ]
@@ -16,7 +18,7 @@ export const SETTINGS_SECTIONS = [
 export function visibleSettingsSections(cloudSync = false) {
   const caps = (typeof window !== 'undefined' && window.api?.capabilities) || {}
   return SETTINGS_SECTIONS.filter((section) =>
-    (section.id !== 'sync' || cloudSync) && (section.id !== 'keyboard' || caps.keyboardShortcuts !== false)
+    (section.id !== 'sync' || cloudSync) && (!['assistant', 'prompts'].includes(section.id) || caps.ai === true || caps.terminal === true) && (section.id !== 'keyboard' || caps.keyboardShortcuts !== false)
   )
 }
 

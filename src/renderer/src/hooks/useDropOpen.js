@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { overPanel } from '../lib/panel-drop.js'
 
 const hasExternalFiles = (event) =>
   Array.from(event.dataTransfer?.types || []).includes('Files')
@@ -56,7 +57,8 @@ const droppedNativePaths = (dataTransfer, accept = () => true) => {
 
 // Desktop shell drop-open boundary. External image drops inside ProseMirror
 // stay owned by editor-dom-content.js so they are inserted/persisted rather
-// than opened as tabs. Internal tab/sidebar/outline drags do not carry the
+// than opened as tabs, and whatever is over the side panel is the panel's
+// (AssistantPanel). Internal tab/sidebar/outline drags do not carry the
 // native `Files` type and are ignored.
 export function useDropOpen({ enabled, openPaths, addFolder }) {
   const [active, setActive] = useState(false)
@@ -80,7 +82,7 @@ export function useDropOpen({ enabled, openPaths, addFolder }) {
 
     const onDragOver = (event) => {
       if (!hasExternalFiles(event)) return
-      if (hasImageDropInsideEditor(event)) {
+      if (hasImageDropInsideEditor(event) || overPanel(event)) {
         setActive(false)
         return
       }
@@ -96,6 +98,7 @@ export function useDropOpen({ enabled, openPaths, addFolder }) {
     const onDrop = (event) => {
       if (!hasExternalFiles(event)) return
       setActive(false)
+      if (overPanel(event)) return
       if (hasImageDropInsideEditor(event)) {
         // Let the editor insert every image in the payload, while still opening
         // any accompanying documents/folders instead of silently discarding

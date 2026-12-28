@@ -6,12 +6,14 @@ import { Icon } from './icons.jsx'
 import { useI18n } from '../i18n.jsx'
 import { labelWithShortcut } from '../lib/commands/shortcut-labels.js'
 
-export default function SaveFab({ visible, onSave, effectiveKeybindings }) {
+export default function SaveFab({ visible, onSave, effectiveKeybindings, beside = 0 }) {
   const { t } = useI18n()
   if (!visible) return null
   return (
     <button
       className="hm-save-fab"
+      // The assistant panel's width: the button stays with the document.
+      style={beside ? { right: `calc(28px + min(${beside}px, 70vw))` } : undefined}
       onClick={onSave}
       title={labelWithShortcut(t('tip.save'), 'file.save', effectiveKeybindings)}
       aria-label={t('status.save')}

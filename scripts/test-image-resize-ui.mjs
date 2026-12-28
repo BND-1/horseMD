@@ -71,7 +71,7 @@ const imageAttrs = (evaluate) => evaluate(`(() => {
 
 const warnings = (evaluate) => evaluate(`[...document.querySelectorAll('.hm-toast')].map((node) => node.textContent).filter((text) => /不一致|bug/.test(text)).join(' | ')`)
 
-const loaded = (src) => `(() => { const img = [...document.querySelectorAll('.milkdown-image-block img')].find((node) => node.getAttribute('src')?.endsWith('${src}') || node.src.includes('${src}')); return Boolean(img?.naturalWidth && img.dataset.origin) })()`
+const loaded = (src) => `(() => { const img = [...document.querySelectorAll('.milkdown-image-block img')].find((node) => node.getAttribute('src')?.endsWith('${src}') || node.src.includes('${src}')); return Boolean(img?.naturalWidth && img.parentElement.style.getPropertyValue('--hm-img-w')) })()`
 
 async function dragHandle({ evaluate, send }, src, dy, { holdMs = 0 } = {}) {
   const block = `[...document.querySelectorAll('.milkdown-image-block')].find((node) => node.querySelector('img')?.src.includes('${src}'))`
@@ -160,7 +160,7 @@ try {
   assert.deepEqual({ ratio: back['q.png'].ratio, caption: back['q.png'].caption }, { ratio: Number(r('q.png')), caption: '描述' })
   assert.deepEqual({ ratio: back['r.png'].ratio, caption: back['r.png'].caption }, { ratio: Number(r('r.png')), caption: '标题' })
   assert.deepEqual({ ratio: back['s.png'].ratio, caption: back['s.png'].caption }, { ratio: 1, caption: '2024' })
-  const shown = await reopened(`(() => { const img = [...document.querySelectorAll('.milkdown-image-block img')].find((node) => node.src.includes('p.png')); return { height: parseFloat(img.style.height), origin: Number(img.dataset.origin) } })()`)
+  const shown = await reopened(`(() => { const img = [...document.querySelectorAll('.milkdown-image-block img')].find((node) => node.src.includes('p.png')); const r = img.getBoundingClientRect(); return { height: r.height, origin: Math.min(img.naturalWidth, img.closest('.milkdown-image-block').getBoundingClientRect().width) * img.naturalHeight / img.naturalWidth } })()`)
   assert.ok(Math.abs(shown.height - shown.origin * Number(r('p.png'))) < 2, `bare image shows at its ratio: ${JSON.stringify(shown)}`)
   assert.equal(await reopened(`Boolean(document.querySelector('.hm-save-fab'))`), false, 'reopened tab is clean')
   assert.equal(await warnings(reopened), '', 'no warning after reopen')

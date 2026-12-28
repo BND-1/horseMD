@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { TREE_PATH_TYPE } from '../lib/panel-drop.js'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Icon } from './icons.jsx'
 import { useI18n } from '../i18n.jsx'
 import {
@@ -10,14 +11,22 @@ import {
   isExistsError,
   normalizePathKey
 } from '../paths.js'
-import { copyToClipboard } from '../ui.js'
+import { copyToClipboard, fireToast } from '../ui.js'
 import { useSidebarTree } from '../hooks/useSidebarTree.js'
+import { orderNodes, placeBefore, treeOrder } from '../lib/tree-order.js'
 import SidebarContextMenu from './SidebarContextMenu.jsx'
+
+// A closed folder the drag rests on opens.
+const OPEN_ON_HOVER_MS = 700
+const INDENT = 14
+const rowIndent = (depth) => 8 + depth * INDENT
 
 export default function Sidebar({
   folderRoots,
   onAddFolder,
   onRemoveFolder,
+  // The folders of the workspace in another order (undefined in 云空间).
+  onReorderRoots,
   activePath,
   onOpenFile,
   onOpenRight,
@@ -71,12 +80,15 @@ export default function Sidebar({
   // Guards against committing a creation twice (e.g. Enter immediately followed
   // by the input's blur, or a click on the confirm button + blur).
   const committingRef = useRef(false)
-  // Drag-and-drop: path being dragged, and the folder currently hovered as a
-  // drop target (for highlighting).
+  // Drag-and-drop: path being dragged, and where it would land (dropSpot):
+  // { into: dir } or a place between two rows, { dir, before, line }.
   const dragPathRef = useRef(null)
-  const [dragOver, setDragOver] = useState(null)
-  const { childrenMap, expanded, setExpanded, loadDir, toggle, activeRowRef } =
+  const [drop, setDrop] = useState(null)
+  const { childrenMap, expanded, setExpanded, loadDir, toggle, toggleAll, foldAction, expanding, activeRowRef } =
     useSidebarTree({ folderRoots, activePath, refreshNonce, onDirRelisted, active: !collapsed })
+  useSyncExternalStore(treeOrder.subscribe, treeOrder.snapshot)
+  // What a folder shows, in the order it was given by hand (else by name).
+  const entriesOf = (dir) => orderNodes(childrenMap[dir], treeOrder.of(dir))
   const folderRootsKey = folderRoots.join('\n')
   const defaultRoot = folderRoots[0] || null
   const rootSet = new Set(folderRoots.map(normalizePathKey))
@@ -200,73 +212,167 @@ export default function Sidebar({
     }
   }
 
-  // Recursively load every subfolder and expand them all. Depth-capped and
-  // visited-guarded so a symlink cycle or a pathologically deep tree can't spin
-  // into unbounded IPC recursion.
-  const expandAll = async () => {
-    if (!folderRoots.length) return
-    const dirs = new Set(folderRoots)
-    const seen = new Set()
-    const walk = async (dir, depth) => {
-      if (depth > 30 || seen.has(dir)) return
-      seen.add(dir)
-      let nodes = childrenMap[dir]
-      if (nodes === undefined) nodes = await loadDir(dir)
-      for (const n of nodes || []) {
-        if (n.type === 'dir') {
-          dirs.add(n.path)
-          await walk(n.path, depth + 1)
-        }
-      }
-    }
-    for (const root of folderRoots) await walk(root, 0)
-    setExpanded(dirs)
-  }
-
-  // Move a dragged file/folder into a destination directory.
+  // Move a dragged file/folder into a destination directory; answers whether
+  // it is there now.
   const moveInto = async (srcPath, destDir) => {
-    if (!srcPath || !destDir) return
+    if (!srcPath || !destDir) return false
     const src = normalizePathKey(srcPath)
     const dest = normalizePathKey(destDir)
     // Workspace roots are mount points, not movable tree items. Moving one would
     // physically relocate the user's folder but leave folderRoots pointing at the
     // old path.
-    if (isRootPath(srcPath)) return
+    if (isRootPath(srcPath)) return false
     // No-op if it's already in that folder; never move a folder into itself or
     // one of its own descendants.
-    if (parentDir(src) === dest) return
-    if (dest === src || dest.startsWith(src + '/')) return
+    if (parentDir(src) === dest) return false
+    if (dest === src || dest.startsWith(src + '/')) return false
     try {
       await window.api.rename(srcPath, join(destDir, baseName(srcPath)))
     } catch (e) {
       window.alert(isExistsError(e) ? t('err.nameExists') : (t('err.move') || 'Could not move: ') + e.message)
-      return
+      return false
     }
     onPathMoved?.(srcPath, join(destDir, baseName(srcPath)))
     await refreshParentOf(srcPath)
     if (childrenMap[destDir] !== undefined) await loadDir(destDir)
     setExpanded((s) => new Set(s).add(destDir))
+    return true
   }
 
-  // Drop handlers wired onto folder rows (and the root area).
-  const dropProps = (destDir) => ({
+  const namesIn = (dir) => (entriesOf(dir) || []).map((entry) => entry.name)
+
+  // Put an entry at a place in a folder: before the entry named `before`, or
+  // last. From another folder it is moved there first.
+  const placeInto = async (srcPath, dir, before) => {
+    const name = baseName(srcPath)
+    const names = namesIn(dir)
+    if (normalizePathKey(parentDir(srcPath)) !== normalizePathKey(dir) && !(await moveInto(srcPath, dir))) return
+    treeOrder.set(dir, placeBefore(names, name, before))
+  }
+
+  // One step up or down among its neighbours (Alt+↑ / Alt+↓ on a row; the
+  // menu on phones, which have no drag).
+  const nudge = (node, place, step) => {
+    const list = place.roots ? folderRoots : namesIn(place.dir)
+    const item = place.roots ? node.path : node.name
+    const at = list.indexOf(item)
+    if (at < 0 || !list[at + step]) return
+    const next = placeBefore(list, item, step < 0 ? list[at - 1] : list[at + 2] ?? null)
+    if (place.roots) onReorderRoots?.(next)
+    else treeOrder.set(place.dir, next)
+    // React moves the row in the DOM, which takes the focus from it.
+    requestAnimationFrame(() => {
+      const row = [...(treeRef.current?.querySelectorAll('.tree-row[data-path]') || [])].find((el) => el.dataset.path === node.path)
+      row?.focus({ preventScroll: true })
+      row?.scrollIntoView({ block: 'nearest' })
+    })
+  }
+
+  // Where a drag over this row would land. Between two rows: the upper / lower
+  // edge of a row (a folder's middle is the folder itself); under an open
+  // folder's row it is that folder's first place; under the last entry of a
+  // folder the pointer further left means the folder around it (Notion).
+  // null: nowhere (onto itself, a folder into itself, where it already is).
+  const dropSpot = (event, node, depth, place) => {
+    const src = dragPathRef.current
+    if (!src) return null
+    const srcKey = normalizePathKey(src)
+    const rect = event.currentTarget.getBoundingClientRect()
+    const at = (event.clientY - rect.top) / rect.height
+    if (isRootPath(src)) {
+      // A workspace folder only changes places with the others.
+      if (!onReorderRoots) return null
+      let top = { node, place }
+      while (top.place.up) top = top.place.up
+      if (!top.place.roots) return null
+      const index = top.place.index + (top.node === node && at < 0.5 ? 0 : 1)
+      const before = folderRoots[index] ?? null
+      const from = folderRoots.indexOf(src)
+      if (index === from || index === from + 1) return null
+      return { roots: true, before, line: before ? { path: before, edge: 'before', depth: 0 } : { end: true } }
+    }
+    const between = (dir, before, line) => {
+      const dirKey = normalizePathKey(dir)
+      if (dirKey === srcKey || dirKey.startsWith(srcKey + '/')) return null
+      if (normalizePathKey(parentDir(src)) === dirKey) {
+        const names = namesIn(dir)
+        const from = names.indexOf(baseName(src))
+        const to = before == null ? names.length : names.indexOf(before)
+        if (to === from || to === from + 1) return null
+      }
+      return { dir, before, line }
+    }
+    if (node.type === 'dir') {
+      const open = expanded.has(node.path)
+      const inner = open ? entriesOf(node.path) || [] : []
+      if (inner.length && at > 0.72) return between(node.path, inner[0].name, { path: node.path, edge: 'after', depth: depth + 1 })
+      if (place.roots || (at >= 0.28 && at <= 0.72) || (open && at > 0.72)) {
+        const key = normalizePathKey(node.path)
+        if (key === srcKey || key.startsWith(srcKey + '/') || normalizePathKey(parentDir(src)) === key) return null
+        return { into: node.path }
+      }
+    }
+    if (at < 0.5) return between(place.dir, node.name, { path: node.path, edge: 'before', depth })
+    let level = { node, place, depth }
+    while (
+      level.place.index === level.place.count - 1 && level.place.up && !level.place.up.place.roots &&
+      event.clientX - rect.left < rowIndent(level.depth)
+    ) level = level.place.up
+    const siblings = entriesOf(level.place.dir) || []
+    return between(level.place.dir, siblings[level.place.index + 1]?.name ?? null, { path: node.path, edge: 'after', depth: level.depth })
+  }
+
+  const dropKey = JSON.stringify(drop)
+  const hoverHandlers = (spotOf) => ({
     onDragOver: (e) => {
       if (!dragPathRef.current) return
-      e.preventDefault()
       e.stopPropagation()
+      const spot = spotOf(e)
+      if (JSON.stringify(spot) !== dropKey) setDrop(spot)
+      if (!spot) return
+      e.preventDefault()
       e.dataTransfer.dropEffect = 'move'
-      if (dragOver !== destDir) setDragOver(destDir)
     },
-    onDragLeave: () => setDragOver((d) => (d === destDir ? null : d)),
+    onDragLeave: (e) => {
+      if (!e.currentTarget.contains(e.relatedTarget)) setDrop(null)
+    },
     onDrop: (e) => {
+      const src = dragPathRef.current
+      if (!src) return
       e.preventDefault()
       e.stopPropagation()
-      const src = dragPathRef.current
+      const spot = spotOf(e)
       dragPathRef.current = null
-      setDragOver(null)
-      moveInto(src, destDir)
+      setDrop(null)
+      if (!spot) return
+      if (spot.into) moveInto(src, spot.into)
+      else if (spot.roots) onReorderRoots?.(placeBefore(folderRoots, src, spot.before))
+      else placeInto(src, spot.dir, spot.before)
     }
   })
+
+  // The empty space under the rows: the end of the list.
+  const emptySpot = () => {
+    const src = dragPathRef.current
+    if (!src || !defaultRoot) return null
+    if (isRootPath(src)) {
+      return onReorderRoots && folderRoots[folderRoots.length - 1] !== src ? { roots: true, before: null, line: { end: true } } : null
+    }
+    if (normalizePathKey(parentDir(src)) !== normalizePathKey(defaultRoot)) return { into: defaultRoot }
+    const names = namesIn(defaultRoot)
+    return folderRoots.length === 1 && names[names.length - 1] !== baseName(src)
+      ? { dir: defaultRoot, before: null, line: { end: true } }
+      : null
+  }
+
+  const hoverDir = drop?.into && !expanded.has(drop.into) ? drop.into : null
+  const toggleRef = useRef(toggle)
+  toggleRef.current = toggle
+  useEffect(() => {
+    if (!hoverDir) return undefined
+    const timer = setTimeout(() => toggleRef.current({ path: hoverDir }), OPEN_ON_HOVER_MS)
+    return () => clearTimeout(timer)
+  }, [hoverDir])
 
   const commitRename = async () => {
     if (!rename || committingRef.current) return
@@ -456,19 +562,25 @@ export default function Sidebar({
     </div>
   )
 
-  const renderNode = (node, depth) => {
+  // `place`: where the row stands — { dir, index, count, roots, up }, `up`
+  // being the folder around it ({ node, place, depth }).
+  const renderNode = (node, depth, place) => {
     const isDir = node.type === 'dir'
     const isOpen = expanded.has(node.path)
     const isActive = node.path === activePath
     const renaming = rename && rename.path === node.path
-    const isDropTarget = isDir && dragOver === node.path
+    const isDropTarget = isDir && drop?.into === node.path
+    const line = drop?.line?.path === node.path ? drop.line : null
     const isRoot = isRootPath(node.path)
+    const canDrag = !renaming && !touchUi && (!isRoot || (place.roots && Boolean(onReorderRoots) && folderRoots.length > 1))
+    const self = { node, place, depth }
+    const inner = isDir && isOpen ? entriesOf(node.path) || [] : []
     return (
       <div key={node.path}>
         <div
           ref={isActive ? activeRowRef : undefined}
-          className={`tree-row${isActive ? ' active' : ''}${isDropTarget ? ' drag-over' : ''}`}
-          style={{ paddingLeft: 8 + depth * 14 }}
+          className={`tree-row${isActive ? ' active' : ''}${isDropTarget ? ' drag-over' : ''}${line ? ` drop-${line.edge}` : ''}`}
+          style={{ paddingLeft: rowIndent(depth), '--drop-left': line ? `${rowIndent(line.depth)}px` : undefined }}
           data-path={node.path}
           // Focusable on click, so F2 renames the row the user picked
           // (a folder too) rather than the open document.
@@ -476,21 +588,30 @@ export default function Sidebar({
           // No drag on phones (like the tabs): a long press is the menu there,
           // and Android's WebView turned it into a drag that tried to move
           // the file onto whatever row it ended on.
-          draggable={!renaming && !isRoot && !touchUi}
+          draggable={canDrag}
           onDragStart={(e) => {
-            if (isRoot) {
+            if (!canDrag) {
               e.preventDefault()
               return
             }
             dragPathRef.current = node.path
             e.dataTransfer.effectAllowed = 'move'
             e.dataTransfer.setData('text/plain', node.path)
+            e.dataTransfer.setData(TREE_PATH_TYPE, node.path)
           }}
           onDragEnd={() => {
             dragPathRef.current = null
-            setDragOver(null)
+            setDrop(null)
           }}
-          {...(isDir ? dropProps(node.path) : {})}
+          {...hoverHandlers((e) => dropSpot(e, node, depth, place))}
+          onKeyDown={(e) => {
+            if (renaming || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+            if (place.roots && !onReorderRoots) return
+            e.preventDefault()
+            e.stopPropagation()
+            nudge(node, place, e.key === 'ArrowUp' ? -1 : 1)
+          }}
           onClick={() => (isDir ? toggle(node) : onOpenFile(node.path))}
           onContextMenu={(e) => {
             e.preventDefault()
@@ -502,6 +623,9 @@ export default function Sidebar({
               y: e.clientY,
               node,
               isRoot,
+              place,
+              // Folders of this row arranged by hand: back to the order by name.
+              handOrdered: [isDir && node.path, !place.roots && place.dir].filter((dir) => dir && treeOrder.of(dir)),
               variant,
               inWorkspace: workspaceRootSet.has(normalizePathKey(node.path)),
               syncRootPath,
@@ -552,7 +676,7 @@ export default function Sidebar({
         </div>
         {/* Inline creation input inside this directory */}
         {isDir && isOpen && creating && creating.dir === node.path && renderCreatingInput(depth + 1)}
-        {isDir && isOpen && (childrenMap[node.path] || []).map((c) => renderNode(c, depth + 1))}
+        {inner.map((c, index) => renderNode(c, depth + 1, { dir: node.path, index, count: inner.length, up: self }))}
         {/* Expanded but nothing to show (the tree only lists Markdown/text and
             subfolders) — say so instead of looking like the click did nothing. */}
         {isDir && isOpen && childrenMap[node.path]?.length === 0 &&
@@ -590,26 +714,26 @@ export default function Sidebar({
             <Icon name="folder-plus" size={15} />
           </button>
           <span className="sidebar-action-sep" aria-hidden="true" />
-          {(() => {
-            // Toggle: when everything's collapsed (only roots open), expand all;
-            // otherwise collapse back to just the roots. Icon reflects the action.
-            const collapsed = expanded.size <= folderRoots.length
-            return (
-              <button
-                title={collapsed ? t('side.expandAll') : t('side.collapseAll')}
-                onClick={collapsed ? expandAll : () => setExpanded(new Set(folderRoots))}
-              >
-                <Icon name={collapsed ? 'expand' : 'collapse'} size={15} />
-              </button>
-            )
-          })()}
+          <button
+            className={`tree-fold-all${expanding ? ' is-busy' : ''}`}
+            data-fold-action={foldAction || 'none'}
+            aria-busy={expanding}
+            disabled={!foldAction}
+            title={expanding ? t('side.expanding') : foldAction === 'expand' || !foldAction ? t('side.expandAll') : t('side.collapseAll')}
+            onClick={async () => {
+              const limited = await toggleAll()
+              if (limited) fireToast(t('side.expandLimited', { n: limited }))
+            }}
+          >
+            <Icon name={foldAction === 'expand' || !foldAction ? 'expand' : 'collapse'} size={15} />
+          </button>
           </>}
         </div>
       </div>
       <div
         ref={treeRef}
-        className={`tree${dragOver === defaultRoot ? ' drag-over-root' : ''}`}
-        {...(defaultRoot ? dropProps(defaultRoot) : {})}
+        className="tree"
+        {...hoverHandlers(emptySpot)}
         onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, node: null, isRoot: false }) }}
         onDoubleClick={(e) => {
           // Only the empty area (the .tree itself, not a row) surfaces the menu —
@@ -621,10 +745,11 @@ export default function Sidebar({
         {!folderRoots.length ? (
           <div className="tree-empty">{t('side.empty')}</div>
         ) : (
-          folderRoots.map((root) =>
-            renderNode({ name: baseName(root), path: root, type: 'dir' }, 0)
+          folderRoots.map((root, index) =>
+            renderNode({ name: baseName(root), path: root, type: 'dir' }, 0, { roots: true, index, count: folderRoots.length })
           )
         )}
+        {drop?.line?.end && <div className="tree-drop-end" aria-hidden="true" />}
       </div>
 
       <SidebarContextMenu
@@ -647,6 +772,8 @@ export default function Sidebar({
         onExportPandoc={onExportPandoc}
         onShowHistory={onShowHistory}
         onDelete={doDelete}
+        onNudge={touchUi ? nudge : undefined}
+        onSortByName={(dir) => treeOrder.clear(dir)}
         onAddToWorkspace={onAddToWorkspace}
         onOpenSyncSettings={onOpenSyncSettings}
         onStopSync={onStopSync}

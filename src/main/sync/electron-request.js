@@ -44,11 +44,11 @@ export function responseHeaders(raw = {}) {
 }
 
 export function createElectronRequest(net) {
-  return (url, { method = 'GET', headers = {}, body = null, signal = null } = {}) => new Promise((resolve, reject) => {
+  return (url, { method = 'GET', headers = {}, body = null, signal = null, redirect = 'follow' } = {}) => new Promise((resolve, reject) => {
     if (signal?.aborted) { reject(abortError()); return }
     let request
     try {
-      request = net.request({ method, url, redirect: 'follow', cache: 'no-store', useSessionCookies: false })
+      request = net.request({ method, url, redirect, cache: 'no-store', useSessionCookies: false })
       for (const [name, value] of Object.entries(headers || {})) request.setHeader(name, value)
     } catch (error) {
       reject(error)

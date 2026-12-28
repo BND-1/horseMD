@@ -44,6 +44,9 @@ const COMMAND_PALETTE_ICONS = {
   'view.showFiles': 'folder',
   'view.showOutline': 'outline',
   'view.review': 'message',
+  'assistant.chat': 'sparkle',
+  'assistant.terminal': 'terminal',
+  'assistant.rewrite': 'sparkle',
   'outline.expandAll': 'expand',
   'outline.collapseAll': 'collapse',
   'editor.fold.toggle': 'collapse',
@@ -109,6 +112,7 @@ export const READ_ONLY_BLOCKED_HANDLERS = new Set([
   'attachFile',
   'uploadLocalImages',
   'replace',
+  'aiRewrite',
   'reviewAdd',
   'reviewDelete',
   'reviewSubstitute',
@@ -166,6 +170,7 @@ export function createMenuHandlers({
   requestImageExport,
   requestPandocExport,
   openSettings,
+  assistant,
   isSecondary = false
 }) {
   const exportRendered = async (kind) => {
@@ -257,6 +262,10 @@ export function createMenuHandlers({
       setSidebarMode('review')
       setSidebarOpen(true)
     },
+    // AI chat, terminal panel, AI rewrite (hooks/useAssistant.js).
+    toggleAiChat: () => assistant?.toggle('chat'),
+    toggleTerminal: () => assistant?.toggle('terminal'),
+    aiRewrite: (action) => assistant?.rewrite(action),
     toggleSource,
     toggleTheme: cycleTheme,
     // Main owns the window: hiding/showing it from the renderer is a round trip
@@ -299,6 +308,8 @@ export function createMenuHandlers({
     handlers.toggleFiles = toMain('toggleFiles')
     handlers.toggleOutline = toMain('toggleOutline')
     handlers.showReview = toMain('showReview')
+    handlers.toggleAiChat = toMain('toggleAiChat')
+    handlers.toggleTerminal = toMain('toggleTerminal')
     handlers.openSettings = toMain('settings')
     handlers.settings = toMain('settings')
   }
@@ -336,6 +347,7 @@ export function useGlobalKeys({
   setActiveId,
   setHome,
   effectiveKeybindings,
+  features,
   onWindowCloseConfirmed
 }) {
   const keybindings = effectiveKeybindings || getEffectiveKeybindingMap()
@@ -393,7 +405,17 @@ export function useGlobalKeys({
         : extraDirty > 0
           ? tRef.current('confirm.quitUnsavedCount', { n: dirtyCount })
           : tRef.current('confirm.quitUnsaved')
-      if (!ask || window.confirm(question)) {
+      let go = !ask || window.confirm(question)
+      // A program in this computer's terminal ends with HorseMD.
+      if (go && !windowScope && !payload?.closeToTray) {
+        const names = [...new Set(await Promise.resolve(window.api.terminalBusy?.()).catch(() => []) || [])]
+        if (names.length) {
+          try { await window.api.showForConfirm?.() } catch { /* best effort */ }
+          trace('terminal-confirm-shown')
+          go = window.confirm(tRef.current('term.quitBusy', { name: names.join(', ') }))
+        }
+      }
+      if (go) {
         trace('confirmed')
         if (windowScope) onWindowCloseConfirmed?.()
         window.api.confirmAppClose()
@@ -478,7 +500,7 @@ export function useGlobalKeys({
     if (!bound.length) return undefined
     const onKey = (e) => {
       if (e.isComposing || e.keyCode === 229 || activeTabKind === 'settings') return
-      const hit = bound.find((command) => keybindings[command.id].some((binding) => keybindingMatchesEvent(binding, e, platform)))
+      const hit = bound.find((command) => keybindings[command.id].some((binding) => keybindingMatchesEvent(binding, e, platform, { inTerminal: command.id === 'assistant.terminal' })))
       if (!hit) return
       // A document command is not taken from a text field (find bar, rename,
       // dialogs); the source textarea is the document.
@@ -492,7 +514,7 @@ export function useGlobalKeys({
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [handlers, keybindings, platform, activeTabKind])
+  }, [handlers, keybindings, platform, activeTabKind, features])
   // Heading folds in the document: capture phase too (works in reading mode).
   useEffect(() => {
     const bindings = [
@@ -549,7 +571,7 @@ export function useGlobalKeys({
 }
 
 // Command-palette list (titles localized via t; run dispatches via handlers).
-export function useCommands({ t, handlers, effectiveKeybindings }) {
+export function useCommands({ t, handlers, effectiveKeybindings, features }) {
   return useMemo(
     () => {
       const caps = window.api.capabilities || {}
@@ -563,6 +585,7 @@ export function useCommands({ t, handlers, effectiveKeybindings }) {
           run: () => handlers.current[command.handler]?.()
         }))
     },
-    [t, handlers, effectiveKeybindings]
+    // `features`: which optional features are on (isCommandAvailable).
+    [t, handlers, effectiveKeybindings, features]
   )
 }

@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { parseSourceHeadings, scrollSourceToHeading } from '../scrollAnchor.js'
 import { revealFoldedContent } from '../find.js'
+import { withoutReviewMarkup } from '../reviewMarkup.js'
 import { textareaOffsetAtScrollTop } from '../textarea-metrics.js'
 
 // Shared heading selector — used by jumpToHeading, the scrollspy, and the list
@@ -24,6 +25,17 @@ import { textareaOffsetAtScrollTop } from '../textarea-metrics.js'
 // heading (ATX, Setext, and HTML <h1>…<h6> rendered by the editor).
 const HEADING_SEL = '.ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4, .ProseMirror h5, .ProseMirror h6'
 const getHeadings = (host) => (host ? [...host.querySelectorAll(HEADING_SEL)] : [])
+
+// A heading's text without what a review mark adds to it (its characters, a
+// comment's numbered badge, the arrow of a replacement).
+function headingText(heading) {
+  let node = heading
+  if (heading.querySelector('.ProseMirror-widget')) {
+    node = heading.cloneNode(true)
+    for (const note of node.querySelectorAll('.ProseMirror-widget')) note.remove()
+  }
+  return withoutReviewMarkup(node.textContent).trim()
+}
 
 export function useOutline({ getEditorHost, getSourceTextarea, home, sidebarOpen, sidebarMode, sourceMode, activeId, activeTab, richLoading = false, isMobile, setSidebarOpen, setHome, floating = false }) {
   const [activeHeading, setActiveHeading] = useState(-1)
@@ -348,7 +360,7 @@ export function useOutline({ getEditorHost, getSourceTextarea, home, sidebarOpen
         return
       }
       setOutlineHeadings(
-        els.map((h) => ({ level: Number(h.tagName[1]), text: (h.textContent || '').trim() }))
+        els.map((h) => ({ level: Number(h.tagName[1]), text: headingText(h) }))
       )
     }
     const targetKey = `${activeId}:${sourceMode ? 'source' : 'rich'}:${sidebarOpen && sidebarMode === 'outline' ? 'outline' : floating ? 'floating' : 'background'}`

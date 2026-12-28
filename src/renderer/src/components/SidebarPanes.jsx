@@ -196,6 +196,7 @@ export default function SidebarPanes({
           onStopSync={onStopSync}
           // Removing a 云空间 root from the workspace makes no sense here.
           onRemoveFolder={undefined}
+          onReorderRoots={undefined}
         />
       </div>
     </div>

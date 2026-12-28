@@ -264,6 +264,10 @@ const standalone = [
     script: 'scripts/test-reading-mode-ui.mjs'
   },
   {
+    name: 'Review marks around a selection inside one paragraph: breaks, bold, links, formulas, code; bytes, reopen, card, source mode',
+    script: 'scripts/test-review-selection-ui.mjs'
+  },
+  {
     name: 'Review markup opens as written: click + source switch keeps the bytes',
     script: 'scripts/test-review-markup-open-ui.mjs'
   },
@@ -298,6 +302,10 @@ const standalone = [
   {
     name: 'Image marks: Mod+B / Mod+I on a selected image save the marks, no warning',
     script: 'scripts/test-image-mark-ui.mjs'
+  },
+  {
+    name: 'Image column width: every picture whole at every window width, narrower and wider again',
+    script: 'scripts/test-image-column-width-ui.mjs'
   },
   {
     name: 'Image resize: bare / alt / titled images resized by the handle sync, save and reopen at their size; numeric alt text stays alt text',
@@ -672,6 +680,30 @@ const standalone = [
     script: 'scripts/test-image-upload-local-ui.mjs'
   },
   {
+    name: 'AI chat + rewrite: services, sending, commands, files, history (stand-in service)',
+    script: 'scripts/test-ai-ui.mjs'
+  },
+  {
+    name: 'Settings › 提示词: every ready-made text changed, hidden, added to, restored; used at once in chat, rewrite, comment card',
+    script: 'scripts/test-prompt-settings-ui.mjs'
+  },
+  {
+    name: 'A chat answer into the document: the place shown first, brought into view, tinted, 撤销; bubbles, hover words',
+    script: 'scripts/test-ai-insert-ui.mjs'
+  },
+  {
+    name: 'A path or URL an Agent broke over several rows, copied whole by a double click in the terminal',
+    script: 'scripts/test-terminal-wrapped-ui.mjs'
+  },
+  {
+    name: 'File tree in the order it is dragged into (between rows, into / out of folders, workspace folders, restart)',
+    script: 'scripts/test-tree-order-ui.mjs'
+  },
+  {
+    name: 'An agent changes open files: new text + passing notice, merge with unsaved edits, file moved / renumbered / gone / back',
+    script: 'scripts/test-external-edits-ui.mjs'
+  },
+  {
     name: 'External change keeps the reader in place (rich in place, source scroll+caret, #158)',
     script: 'scripts/test-external-reload-position-ui.mjs'
   },
@@ -702,6 +734,18 @@ const standalone = [
   {
     name: 'File tree on a network share follows changes made by another machine (new / deleted / renamed files, quick open, reopen, focus); a local folder keeps its watcher only',
     script: 'scripts/test-network-tree-ui.mjs'
+  },
+  {
+    name: '全部展开 / 全部折叠 of the file tree: answers at once on a slow share, a click always changes the tree, stop, limit',
+    script: 'scripts/test-tree-fold-ui.mjs'
+  },
+  {
+    name: 'A picture replaced on disk is shown at once (every place in a document, every way of writing), a document naming another one, recordings',
+    script: 'scripts/test-picture-changed-ui.mjs'
+  },
+  {
+    name: 'Files dropped on the side panel go to the terminal / the conversation (this computer, another one, the tree, pasted files), never opened as documents',
+    script: 'scripts/test-panel-drop-ui.mjs'
   },
   {
     name: 'Outline default level, one-click expand all, Mod+Alt+[ / ], per-doc folds (#122)',

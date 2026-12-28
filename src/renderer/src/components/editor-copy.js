@@ -301,7 +301,6 @@ export function inlineRichStyles(root, { selectionOrderedLists = false } = {}) {
     // strip editor-only attributes
     el.removeAttribute('class')
     el.removeAttribute('contenteditable')
-    el.removeAttribute('data-hm-resolved')
 
     const tag = el.tagName
     if (tag === 'CODE') {

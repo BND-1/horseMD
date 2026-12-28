@@ -122,7 +122,7 @@ try {
   await waitFor(evaluate, `(() => {
     const block = (${editor})?.querySelector('.milkdown-image-block')
     const img = block?.querySelector('img')
-    return Boolean(img?.naturalWidth && img.dataset.origin && block.querySelector('.hm-image-resize-handle.is-right'))
+    return Boolean(img?.naturalWidth && img.parentElement.style.getPropertyValue('--hm-img-w') && block.querySelector('.hm-image-resize-handle.is-right'))
   })()`, 'pasted image-block loaded with resize handles')
   await sleep(300)
 
@@ -171,7 +171,7 @@ try {
   assert.equal(afterUndo.ratio, 1, `undo restored ratio to 1: ${JSON.stringify(afterUndo)}`)
   const heightAfterUndo = await evaluate(`(() => {
     const img = (${editor}).querySelector('.milkdown-image-block img')
-    return { height: parseFloat(img.style.height), origin: Number(img.dataset.origin) }
+    const r = img.getBoundingClientRect(); return { height: r.height, origin: Math.min(img.naturalWidth, img.closest('.milkdown-image-block').getBoundingClientRect().width) * img.naturalHeight / img.naturalWidth }
   })()`)
   assert.ok(Math.abs(heightAfterUndo.height - heightAfterUndo.origin) < 2, `rendered height restored on undo: ${JSON.stringify(heightAfterUndo)}`)
 
@@ -249,7 +249,7 @@ try {
   assert.equal(afterPreset.ratio, 0.5, `preset set ratio to 0.5: ${JSON.stringify(afterPreset)}`)
   const heightAfterPreset = await evaluate(`(() => {
     const img = (${editor}).querySelector('.milkdown-image-block img')
-    return { height: parseFloat(img.style.height), origin: Number(img.dataset.origin) }
+    const r = img.getBoundingClientRect(); return { height: r.height, origin: Math.min(img.naturalWidth, img.closest('.milkdown-image-block').getBoundingClientRect().width) * img.naturalHeight / img.naturalWidth }
   })()`)
   assert.ok(Math.abs(heightAfterPreset.height - heightAfterPreset.origin * 0.5) < 2, `height halved: ${JSON.stringify(heightAfterPreset)}`)
   assert.equal(await warnings(evaluate), '', 'no sync warning after preset')
@@ -259,14 +259,14 @@ try {
   await sleep(400)
   const presetUndone = await evaluate(`(() => {
     const img = (${editor}).querySelector('.milkdown-image-block img')
-    return { height: parseFloat(img.style.height), origin: Number(img.dataset.origin) }
+    const r = img.getBoundingClientRect(); return { height: r.height, origin: Math.min(img.naturalWidth, img.closest('.milkdown-image-block').getBoundingClientRect().width) * img.naturalHeight / img.naturalWidth }
   })()`)
   assert.ok(Math.abs(presetUndone.height - presetUndone.origin) < 2, `undo after preset restored height: ${JSON.stringify(presetUndone)}`)
   await pressKey(send, { key: 'z', code: 'KeyZ', modifiers: mod | 8 })
   await sleep(400)
   const presetRedone = await evaluate(`(() => {
     const img = (${editor}).querySelector('.milkdown-image-block img')
-    return { height: parseFloat(img.style.height), origin: Number(img.dataset.origin) }
+    const r = img.getBoundingClientRect(); return { height: r.height, origin: Math.min(img.naturalWidth, img.closest('.milkdown-image-block').getBoundingClientRect().width) * img.naturalHeight / img.naturalWidth }
   })()`)
   assert.ok(Math.abs(presetRedone.height - presetRedone.origin * 0.5) < 2, `redo after preset halved height: ${JSON.stringify(presetRedone)}`)
 
@@ -281,7 +281,7 @@ try {
 
   app = await launch()
   const reopened = app.evaluate
-  await waitFor(reopened, `Boolean(globalThis.__hmSourceReprintHarness?.view() && (${editor})?.querySelector('.milkdown-image-block img')?.dataset.origin)`, 'reopened image')
+  await waitFor(reopened, `Boolean(globalThis.__hmSourceReprintHarness?.view() && (${editor})?.querySelector('.milkdown-image-block img')?.parentElement.style.getPropertyValue('--hm-img-w'))`, 'reopened image')
   await sleep(600)
   const reopenedAttrs = await firstImageBlock(reopened)
   assert.equal(reopenedAttrs.ratio, 0.5, `reopened ratio kept: ${JSON.stringify(reopenedAttrs)}`)

@@ -4,7 +4,9 @@ import {
   makeReviewTextblockGroupKey,
   normalizeReviewPluginState,
   parseParsedHighlightCommentClose,
-  resolveReviewGroupActiveIndex
+  resolveReviewGroupActiveIndex,
+  reviewBlockText,
+  reviewRangeText
 } from './editor-review-model.js'
 import {
   REVIEW_KINDS,
@@ -114,9 +116,8 @@ function getTextblockGroupKey(state, pos) {
   }
 }
 
-// A CriticMarkup marker can only start with one of these openers. Text nodes
-// without any opener cannot contribute review parts; skipping their scan keeps
-// documents that use no review markup free of the per-text-node work.
+// A CriticMarkup marker can only start with one of these openers. Text blocks
+// without any opener cannot contribute review parts; their scan is skipped.
 const REVIEW_OPENER_PATTERN = /\{(?:\+\+|--|~~|==|>>)/
 
 // Raw and parsed CriticMarkup both require an opening brace in this block.
@@ -162,11 +163,12 @@ function addWidgetPart(widgetParts, pos, part) {
   widgetParts.push({ pos, part })
 }
 
-function addTextNodeReviewParts(node, pos, state, decorations, widgetParts, groupKey) {
-  const revealRange = getRevealRange(state, pos, node.text.length)
-  const rawHighlightMarkers = scanHighlightCommentMarkers(node.text)
+// `text`: the whole text block's (reviewBlockText), `pos`: where it starts.
+function addBlockReviewParts(text, pos, state, decorations, widgetParts, groupKey) {
+  const revealRange = getRevealRange(state, pos, text.length)
+  const rawHighlightMarkers = scanHighlightCommentMarkers(text)
 
-  for (const part of getReviewMarkupDisplayParts(node.text, { revealRange })) {
+  for (const part of getReviewMarkupDisplayParts(text, { revealRange })) {
     if (part.type === 'widget') {
       const rawMarkerIndex =
         part.role === 'comment-margin'
@@ -182,8 +184,10 @@ function addTextNodeReviewParts(node, pos, state, decorations, widgetParts, grou
             source: 'raw',
             from: pos + rawMarker.start,
             to: pos + rawMarker.end,
-            raw: rawMarker.raw,
-            text: rawMarker.content.text,
+            contentFrom: pos + rawMarker.start + 3,
+            contentTo: pos + rawMarker.start + 3 + rawMarker.content.text.length,
+            raw: reviewRangeText(state.doc, pos + rawMarker.start, pos + rawMarker.end),
+            text: reviewRangeText(state.doc, pos + rawMarker.start + 3, pos + rawMarker.start + 3 + rawMarker.content.text.length),
             comment: rawMarker.content.comment,
             groupKey
           })
@@ -196,11 +200,18 @@ function addTextNodeReviewParts(node, pos, state, decorations, widgetParts, grou
       continue
     }
 
-    addInlineDecoration(decorations, pos + part.start, pos + part.end, part.role)
+    // Not over a line break: it was drawn as an empty box at the line's end.
+    let start = part.start
+    while (start < part.end) {
+      const found = text.indexOf('\n', start)
+      const end = found < 0 || found > part.end ? part.end : found
+      addInlineDecoration(decorations, pos + start, pos + end, part.role)
+      start = end + 1
+    }
   }
 }
 
-function addParsedHighlightCommentParts(entries, index, state, decorations, widgetParts) {
+function addParsedHighlightCommentParts(entries, index, state, decorations, widgetParts, parent) {
   const openEntry = entries[index]
   const firstHighlight = entries[index + 1]
   if (!firstHighlight || !hasMark(firstHighlight.node, /^highlight$/)) return 0
@@ -210,17 +221,17 @@ function addParsedHighlightCommentParts(entries, index, state, decorations, widg
 
   let cursor = index + 1
   let highlightEnd = firstHighlight.pos
-  let highlightedText = ''
   while (entries[cursor] && hasMark(entries[cursor].node, /^highlight$/)) {
-    highlightedText += entries[cursor].text
     highlightEnd = entries[cursor].pos + entries[cursor].text.length
     cursor += 1
   }
 
   const closeEntry = entries[cursor]
-  const close = parseParsedHighlightCommentClose(closeEntry?.text)
-  const annotationText = highlightedText + (close?.leadingText || '')
-  if (!close || !annotationText) return 0
+  if (!closeEntry) return 0
+  // From the block's text: a note may hold a link or bold text of its own.
+  const blockStart = openEntry.start
+  const close = parseParsedHighlightCommentClose(reviewBlockText(parent).slice(closeEntry.pos - blockStart))
+  if (!close) return 0
 
   const from = openEntry.pos + openIndex
   const to = closeEntry.pos + close.length
@@ -229,7 +240,9 @@ function addParsedHighlightCommentParts(entries, index, state, decorations, widg
     source: 'parsed',
     from,
     to,
-    text: annotationText,
+    contentFrom: from + 1,
+    contentTo: closeEntry.pos + close.leadingText.length,
+    text: reviewRangeText(state.doc, from + 1, closeEntry.pos + close.leadingText.length),
     comment: close.comment,
     groupKey: openEntry.groupKey
   })
@@ -300,9 +313,9 @@ function addParsedSubstitutionParts(entries, index, state, decorations, widgetPa
 }
 
 function addParsedReviewParts(parentEntries, state, decorations, widgetParts) {
-  for (const entries of parentEntries.values()) {
+  for (const [parent, entries] of parentEntries) {
     for (let i = 0; i < entries.length; i += 1) {
-      const highlightConsumed = addParsedHighlightCommentParts(entries, i, state, decorations, widgetParts)
+      const highlightConsumed = addParsedHighlightCommentParts(entries, i, state, decorations, widgetParts, parent)
       if (highlightConsumed) {
         i += highlightConsumed
         continue
@@ -324,7 +337,9 @@ export function collectReviewDecorations(state, pluginState) {
   // lag). Two structural cuts, output-identical: the textblock group key is
   // a property of the PARENT textblock, so resolve once per parent; and a
   // text node without any CriticMarkup opener cannot produce review parts,
-  // so its scan is skipped. The parentEntries bookkeeping still records
+  // so its scan is skipped (since 2026-12-26 the whole textblock is scanned at
+  // once: line breaks and bold text cut a marker into several text nodes).
+  // The parentEntries bookkeeping still records
   // every text node — cross-node parsing needs the parent's full text.
   const groupKeyByParent = new Map()
   const groupKeyFor = (pos, parent) => {
@@ -338,18 +353,21 @@ export function collectReviewDecorations(state, pluginState) {
   }
 
   state.doc.descendants((node, pos, parent) => {
-    if (node.isTextblock && !mayContainReview(node)) return false
+    if (node.isTextblock) {
+      if (!mayContainReview(node)) return false
+      const text = reviewBlockText(node)
+      if (REVIEW_OPENER_PATTERN.test(text)) {
+        addBlockReviewParts(text, pos + 1, state, decorations, widgetParts, getTextblockGroupKey(state, pos + 1))
+      }
+      return true
+    }
     if (!node.isText || !node.text) return true
     const groupKey = groupKeyFor(pos, parent)
 
     if (parent) {
       const entries = parentEntries.get(parent) || []
-      entries.push({ node, pos, text: node.text, groupKey })
+      entries.push({ node, pos, text: node.text, groupKey, start: entries.length ? entries[0].start : state.doc.resolve(pos).start() })
       parentEntries.set(parent, entries)
-    }
-
-    if (REVIEW_OPENER_PATTERN.test(node.text)) {
-      addTextNodeReviewParts(node, pos, state, decorations, widgetParts, groupKey)
     }
     return true
   })

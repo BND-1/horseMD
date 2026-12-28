@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import chokidar from 'chokidar'
 import { createWorkspaceWatcher } from './workspace-watcher.js'
 import { DEFAULT_WATCH_EXTENSIONS, isRestrictedWatchRoot, workspaceWatchOptions } from './workspace-watch-policy.js'
+import { volumeAway } from './moved-file.js'
 import { lookUpAgain, networkVolumes, watchNetworkFile } from './network-volume.js'
 
 export { isAbsoluteWatchPath, isRestrictedWatchRoot } from './workspace-watch-policy.js'
@@ -17,7 +18,11 @@ export function registerWatcherIpc(ipcMain, {
   // look-up before every stat, see network-volume.js); any other by chokidar.
   isNetworkPath = networkVolumes.isNetworkPath,
   networkFileWatcher = watchNetworkFile,
-  lookUp = lookUpAgain
+  lookUp = lookUpAgain,
+  // A file is reported missing once it stayed away this long: a program that
+  // saves by delete + write, or moves it aside first, is not a missing file.
+  missingMs = 1500,
+  isVolumeAway = volumeAway
 }) {
   const folderWatchers = new Map()
   const fileWatchers = new Map()
@@ -77,6 +82,7 @@ export function registerWatcherIpc(ipcMain, {
   const closeFileWatcher = (path, entry) => {
     entry.closed = true
     clearTimeout(entry.timer)
+    clearTimeout(entry.missingTimer)
     if (fileWatchers.get(path) === entry) fileWatchers.delete(path)
     // Its watcher may not exist yet (still asking whether it is on a share).
     return Promise.resolve(entry.watcher?.close()).catch(() => {})
@@ -111,10 +117,11 @@ export function registerWatcherIpc(ipcMain, {
     const existing = fileWatchers.get(path)
     if (existing) {
       existing.owners.set(key, sender)
+      if (existing.missing) deliver(sender, 'file:missing', { path })
       return true
     }
     // In the map before the first await, so a second call shares it.
-    const entry = { watcher: null, timer: null, closed: false, network: false, owners: new Map([[key, sender]]) }
+    const entry = { watcher: null, timer: null, missingTimer: null, missing: false, restart: false, closed: false, network: false, owners: new Map([[key, sender]]) }
     fileWatchers.set(path, entry)
     try {
       entry.network = await isNetworkPath(path)
@@ -122,16 +129,6 @@ export function registerWatcherIpc(ipcMain, {
       entry.network = false
     }
     if (entry.closed) return true
-    const watcher = entry.network
-      ? networkFileWatcher(path)
-      : fileWatcherFactory.watch(path, {
-        ignoreInitial: true,
-        usePolling: true,
-        interval: 1000,
-        binaryInterval: 1200,
-        awaitWriteFinish: { stabilityThreshold: 200, pollInterval: 50 }
-      })
-    entry.watcher = watcher
     const notify = () => {
       clearTimeout(entry.timer)
       entry.timer = setTimeout(async () => {
@@ -142,11 +139,71 @@ export function registerWatcherIpc(ipcMain, {
         } catch {
           /* file may have been removed */
         }
+        // Windows are told it is there: gone again is said again.
+        if (mtimeMs) entry.missing = false
         for (const owner of entry.owners.values()) deliver(owner, 'file:changed', { path, mtimeMs })
       }, 80)
     }
-    watcher.on('change', notify).on('add', notify)
-    watcher.on('error', (error) => console.error('watch:file error (ignored):', error?.message || error))
+    // The file is gone (deleted, renamed or moved by another program): said
+    // once it stayed away `missingMs`, then looked for until it is back.
+    const there = async () => {
+      try {
+        if (entry.network) await lookUp(path)
+        await fs.stat(path)
+        return true
+      } catch (error) {
+        return error?.code === 'ENOENT' || error?.code === 'ENOTDIR' ? false : null
+      }
+    }
+    // `tell`: a file that is there is reported as changed (it was away). A
+    // polling watcher that just started has not looked yet and misses a file
+    // that goes in that moment, so each start is followed by one look.
+    const lookForIt = (tell = true) => {
+      clearTimeout(entry.missingTimer)
+      entry.missingTimer = setTimeout(async () => {
+        const found = await there()
+        if (entry.closed) return
+        if (found) {
+          if (tell) notify()
+          entry.missing = false
+          if (entry.restart) {
+            entry.restart = false
+            // A polling watcher does not always pick a returned file up.
+            if (!entry.network) {
+              const old = entry.watcher
+              start()
+              lookForIt()
+              void Promise.resolve(old?.close()).catch(() => {})
+            }
+          }
+          return
+        }
+        if (found === false && !entry.missing && !(await isVolumeAway(path))) {
+          if (entry.closed) return
+          entry.missing = true
+          entry.restart = true
+          for (const owner of entry.owners.values()) deliver(owner, 'file:missing', { path })
+        }
+        lookForIt()
+      }, missingMs)
+      entry.missingTimer.unref?.()
+    }
+    const start = () => {
+      const watcher = entry.network
+        ? networkFileWatcher(path)
+        : fileWatcherFactory.watch(path, {
+          ignoreInitial: true,
+          usePolling: true,
+          interval: 1000,
+          binaryInterval: 1200,
+          awaitWriteFinish: { stabilityThreshold: 200, pollInterval: 50 }
+        })
+      entry.watcher = watcher
+      watcher.on('change', notify).on('add', notify).on('unlink', () => lookForIt())
+      watcher.on('error', (error) => console.error('watch:file error (ignored):', error?.message || error))
+    }
+    start()
+    lookForIt(false)
     return true
   })
 

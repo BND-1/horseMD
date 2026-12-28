@@ -57,6 +57,9 @@ export const LEGACY_COMMAND_ALIASES = {
   toggleFiles: 'view.showFiles',
   toggleOutline: 'view.showOutline',
   showReview: 'view.review',
+  toggleAiChat: 'assistant.chat',
+  toggleTerminal: 'assistant.terminal',
+  aiRewrite: 'assistant.rewrite',
   headingFoldToggle: 'editor.fold.toggle',
   headingFoldAll: 'editor.fold.all',
   headingUnfoldAll: 'editor.fold.none',
@@ -394,6 +397,41 @@ export const COMMAND_DEFINITIONS = [
     palette: true
   },
   {
+    // AI and the terminal panel (docs/ai-and-agent-prd.md); hooks/useAssistant.js.
+    id: 'assistant.chat',
+    handler: 'toggleAiChat',
+    titleKey: 'assistant.cmd.chat',
+    category: COMMAND_CATEGORIES.VIEW,
+    context: COMMAND_CONTEXTS.APP,
+    feature: 'ai',
+    capability: 'ai',
+    defaultKeybindings: ['Mod+Alt+J'],
+    palette: true
+  },
+  {
+    // VS Code's key for its terminal.
+    id: 'assistant.terminal',
+    handler: 'toggleTerminal',
+    titleKey: 'assistant.cmd.terminal',
+    category: COMMAND_CATEGORIES.VIEW,
+    context: COMMAND_CONTEXTS.APP,
+    feature: 'terminal',
+    capability: 'terminal',
+    defaultKeybindings: ['Ctrl+Backquote'],
+    palette: true
+  },
+  {
+    id: 'assistant.rewrite',
+    handler: 'aiRewrite',
+    titleKey: 'assistant.cmd.rewrite',
+    category: COMMAND_CATEGORIES.EDITOR,
+    context: COMMAND_CONTEXTS.EDITOR,
+    feature: 'ai',
+    capability: 'ai',
+    defaultKeybindings: ['Mod+J'],
+    palette: true
+  },
+  {
     // Outline fold all (#122). Renderer-only capture-phase shortcuts (no menu
     // accelerator, no double fire); they act on the active document's fold
     // memory, so they also work while the outline panel is hidden.
@@ -689,7 +727,18 @@ export function getCommandTitle(command, t) {
   return command.fallbackTitle || command.id
 }
 
+// Features off until the user turns them on in Settings (AI, the terminal):
+// their commands are then not in the palette or the shortcut list, and their
+// keys stay free. Set by useSharedPrefs in every window.
+const features = new Set()
+export function setFeature(name, on) {
+  if (on) features.add(name)
+  else features.delete(name)
+}
+export const isFeatureOn = (name) => features.has(name)
+
 export function isCommandAvailable(command, capabilities = {}) {
+  if (command.feature && !features.has(command.feature)) return false
   if (command.capability && capabilities[command.capability] === false) return false
   // A command backed by an optional preload API (e.g. history on mobile).
   if (command.requiresApi && typeof window !== 'undefined' && typeof window.api?.[command.requiresApi] !== 'function') return false

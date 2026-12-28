@@ -8,12 +8,13 @@
 // (WCAG) on what is painted behind it; disabled items and shortcuts 2:1 / 3:1.
 // SHOTS=<dir> keeps a picture per theme and panel; LOOKS=dark,… runs some.
 import assert from 'node:assert/strict'
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { enableSelectionToolbar, launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { pressKey, typeTextLikeUser } from './lib/human-input.mjs'
 import { sleep } from './lib/cdp.mjs'
+import { startMockAi } from './lib/mock-ai-server.mjs'
 
 const root = await mkdtemp(join(tmpdir(), 'horsemd-panel-contrast-'))
 const profileDir = join(root, 'profile')
@@ -413,15 +414,142 @@ const PANELS = {
     const toggle = visible('.hm-fold-toggle')
     await sleep(250)
     return `[${toggle}].filter(Boolean)`
+  },
+  // AI chat, terminal picker and AI rewrite (docs/ai-and-agent-prd.md).
+  'AI chat': async () => {
+    await evaluate(`Boolean(document.querySelector('.hm-assistant-slot')?.offsetParent) || document.querySelector('[data-assistant-toggle=chat]').click()`)
+    await evaluate(`document.querySelector('[data-chat-history]') && document.querySelector('[data-chat-history-button]').click()`)
+    await until(`Boolean(document.querySelector('.hm-chat-composer textarea')?.offsetParent)`, 'no chat')
+    if (!await evaluate(`Boolean(document.querySelector('.hm-chat-answer'))`)) {
+      await press(await pointOf(`document.querySelector('.hm-chat-composer textarea')`))
+      await typeTextLikeUser(send, 'Hi')
+      await pressKey(send, { key: 'Enter' })
+    }
+    await until(`document.querySelector('.hm-chat-answer')?.dataset.state === 'done'`, 'no answer')
+    // The question's icons come with the pointer.
+    await move(await pointOf(`document.querySelector('.hm-chat-question')`))
+    await sleep(80)
+    return `[document.querySelector('.hm-assistant')]`
+  },
+  // Where the answer goes, in words and on the page; then what went in.
+  'insert an answer': async () => {
+    await PANELS['AI chat']()
+    await move(await pointOf(`document.querySelector('.hm-chat-answer [data-chat-insert]')`))
+    await until(`document.querySelector('.hm-spot-layer:not([hidden])')?.dataset.mode === 'preview' && document.querySelector('.hm-tip')?.hidden === false`, 'no mark or no words')
+    return `[document.querySelector('.hm-tip'), document.querySelector('.hm-spot-layer:not([hidden])')]`
+  },
+  'inserted answer': async () => {
+    await PANELS['AI chat']()
+    await press(await pointOf(`document.querySelector('.hm-chat-answer [data-chat-insert]')`))
+    await until(`Boolean(document.querySelector('[data-insert-undo]'))`, 'nothing inserted')
+    await sleep(900) // brought into view
+    return `[document.querySelector('.hm-spot-layer:not([hidden])')]`
+  },
+  'chat picker': async () => {
+    await evaluate(`Boolean(document.querySelector('.hm-chat-composer textarea')?.offsetParent) || document.querySelector('[data-assistant-toggle=chat]').click()`)
+    await evaluate(`Boolean(document.querySelector('[data-chat-picker]')) || document.querySelector('[data-chat-attach]').click()`)
+    await until(`Boolean(document.querySelector('[data-chat-picker] [data-pick]'))`, 'no picker')
+    return `[document.querySelector('[data-chat-picker]')]`
+  },
+  'chat history': async () => {
+    await evaluate(`Boolean(document.querySelector('.hm-assistant-slot')?.offsetParent) || document.querySelector('[data-assistant-toggle=chat]').click()`)
+    await evaluate(`Boolean(document.querySelector('[data-chat-history]')) || document.querySelector('[data-chat-history-button]').click()`)
+    await until(`Boolean(document.querySelector('[data-chat-id]'))`, 'no history')
+    const box = await pointOf(`document.querySelector('[data-chat-id]')`)
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...box })
+    return `[document.querySelector('[data-chat-history]')]`
+  },
+  'chat commands': async () => {
+    await evaluate(`Boolean(document.querySelector('.hm-chat-composer textarea')?.offsetParent) || document.querySelector('[data-assistant-toggle=chat]').click()`)
+    const field = `document.querySelector('.hm-chat-composer textarea')`
+    await press(await pointOf(field))
+    await evaluate(`${field}.select()`)
+    await pressKey(send, { key: 'Backspace' })
+    await typeTextLikeUser(send, '/')
+    await until(`Boolean(document.querySelector('[data-chat-commands]'))`, 'no commands')
+    return `[document.querySelector('[data-chat-commands]')]`
+  },
+  'chat models': async () => {
+    await evaluate(`Boolean(document.querySelector('.hm-chat-composer textarea')?.offsetParent) || document.querySelector('[data-assistant-toggle=chat]').click()`)
+    await evaluate(`Boolean(document.querySelector('.hm-chat-service-menu')) || document.querySelector('[data-chat-service]').click()`)
+    await until(`Boolean(document.querySelector('[data-chat-models]'))`, 'no service menu')
+    await evaluate(`document.querySelector('[data-chat-models]').click()`)
+    await until(`document.querySelectorAll('.hm-model-option').length > 0`, 'no models')
+    return `[document.querySelector('.hm-chat-service-menu')]`
+  },
+  'terminal picker': async () => {
+    await evaluate(`document.querySelector('[data-assistant-toggle=terminal]').click()`)
+    await until(`Boolean(document.querySelector('.hm-terminal-session')?.offsetParent)`, 'no picker')
+    return `[document.querySelector('.hm-assistant')]`
+  },
+  'AI rewrite': async () => {
+    await evaluate(`document.querySelector('.hm-assistant')?.offsetParent && document.querySelector('[data-assistant-close]').click()`)
+    await press(await pointOf(`[...(${editor}).children].find((n) => n.textContent.startsWith('A paragraph'))`, 0.05))
+    await sleep(120)
+    await evaluate(`window.dispatchEvent(new CustomEvent('hm:ai-rewrite', { detail: { action: 'polish' } }))`)
+    await until(`document.querySelector('.hm-rewrite-card')?.dataset.state === 'done'`, 'no rewrite')
+    return `[document.querySelector('.hm-rewrite-card')]`
+  },
+  'settings AI services': async () => {
+    await openAiSettings()
+    await evaluate(`document.querySelector('[data-add-service]').click()`)
+    await until(`Boolean(document.querySelector('[data-ai-gallery]'))`, 'no services')
+    await sleep(150)
+    await evaluate(`document.querySelector('[data-ai-gallery]').scrollIntoView({ block: 'start' })`)
+    return `[...document.querySelectorAll('[data-settings-assistant]')]`
+  },
+  'settings prompts': async () => {
+    await openAiSettings()
+    await evaluate(`[...document.querySelectorAll('.settings-nav-item')].find((n) => /提示词|Prompts/.test(n.textContent)).click()`)
+    await until(`Boolean(document.querySelector('[data-prompt=notes] .hm-prompt-open'))`, 'no prompts')
+    await evaluate(`document.querySelector('[data-prompt=notes] .hm-prompt-open').click()`)
+    await until(`Boolean(document.querySelector('[data-prompt=notes] textarea'))`, 'closed')
+    await evaluate(`document.querySelector('[data-settings-prompts=terminal]').scrollIntoView({ block: 'start' })`)
+    return `[...document.querySelectorAll('[data-settings-prompts=terminal], [data-settings-prompts=chat]')]`
+  },
+  'settings AI form': async () => {
+    await openAiSettings()
+    await evaluate(`document.querySelector('[data-add-service]').click()`)
+    await until(`Boolean(document.querySelector('[data-ai-provider=lmstudio]'))`, 'no services')
+    await evaluate(`document.querySelector('[data-ai-provider=lmstudio]').click()`)
+    await until(`Boolean(document.querySelector('[data-ai-panel=lmstudio] [data-ai-advanced]'))`, 'no form')
+    await evaluate(`document.querySelector('[data-ai-advanced]').click()`)
+    await until(`document.querySelector('[data-ai-local]')?.dataset.aiLocal !== 'asking'`, 'still asking')
+    await evaluate(`document.querySelector('[data-ai-panel]').scrollIntoView({ block: 'center' })`)
+    return `[document.querySelector('[data-ai-panel]')]`
+  },
+  // The open file renamed by another program (FileNotice.jsx); put back below.
+  'file gone': async () => {
+    await rename(file, movedFile)
+    await until(`Boolean(document.querySelector('.hm-file-notice .primary'))`, 'no notice', 12000)
+    return `[document.querySelector('.hm-file-notice'), document.querySelector('.tab-title.is-missing')]`
   }
+}
+const movedFile = file.replace(/\.md$/, ' moved.md')
+async function openAiSettings() {
+  await evaluate(`Boolean(document.querySelector('.hm-assistant')?.offsetParent) && document.querySelector('[data-assistant-close]').click()`)
+  await evaluate(`document.querySelector('.activity-bar button:last-of-type').click()`)
+  await until(`[...document.querySelectorAll('.settings-nav button')].some((n) => /AI/.test(n.innerText))`, 'no settings')
+  await evaluate(`[...document.querySelectorAll('.settings-nav button')].find((n) => /AI/.test(n.innerText)).click()`)
+  await until(`Boolean(document.querySelector('[data-add-service]'))`, 'no AI settings')
 }
 
 const failures = []
 let checked = 0
+const ai = await startMockAi()
+ai.state.answer = () => '## Title\n\n**Bold** and `code`, a [link](https://example.com).\n\n> quote 18\n\n| a |\n| - |\n| 1 |'
 try {
   await send('Emulation.setFocusEmulationEnabled', { enabled: true })
   await until(`(${editor})?.dataset.horsemdReady === 'true'`, 'the editor did not open')
   await enableSelectionToolbar(evaluate)
+  await evaluate(`window.api.aiSave({ service: 'custom', name: 'Mock', baseUrl: ${JSON.stringify('AIURL')}, model: 'mock', key: 'sk-good' })`.replace('AIURL', ai.url))
+  await evaluate(`(() => {
+    const key = 'horsemd.settings.v1'
+    const next = JSON.stringify({ ...JSON.parse(localStorage.getItem(key) || '{}'), aiEnabled: true, terminalEnabled: true })
+    localStorage.setItem(key, next)
+    window.dispatchEvent(new StorageEvent('storage', { key, newValue: next, storageArea: localStorage }))
+  })()`)
+  await until(`document.querySelectorAll('[data-assistant-toggle]').length === 2`, 'AI and terminal are not on')
   await evaluate(HELPERS)
   // Hidden windows run no CSS transitions: read the end states.
   await evaluate(`(() => { const s = document.createElement('style'); s.textContent = '*, *::before, *::after { transition: none !important; animation: none !important; }'; document.head.append(s); return true })()`)
@@ -450,7 +578,16 @@ try {
       if (!found.length) failures.push({ look: look.label, panel, name: 'nothing to look at', ratio: 0, need: 0 })
       for (const item of found) if (item.ratio < item.need) failures.push({ look: look.label, panel, ...item })
       if (process.env.SHOTS) await writeFile(join(process.env.SHOTS, `${look.label}-${panel.replace(/ /g, '-')}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'))
+      if (panel === 'inserted answer') await evaluate(`document.querySelector('[data-insert-undo]').click()`)
       await closeAll()
+      if (panel === 'file gone') {
+        await rename(movedFile, file)
+        await until(`!document.querySelector('.hm-file-notice')`, 'the notice stayed', 12000)
+      }
+      if (panel.startsWith('settings ')) {
+        await evaluate(`document.querySelector('.tab.active .tab-close').click()`)
+        await until(`Boolean((${editor})?.offsetParent)`, 'the document did not come back')
+      }
       if (['slash menu', 'formula preview'].includes(panel)) {
         for (let i = 0; i < 12 && await evaluate(blockCount) > blocks; i += 1) await pressKey(send, { key: 'Backspace' })
         await sleep(60)
@@ -461,6 +598,7 @@ try {
   assert.equal(failures.length, 0, `${failures.length} of ${checked} icons / texts are hard to see`)
   console.log(`PASS panel contrast: ${checked} icons and texts in ${Object.keys(PANELS).length} panels × ${LOOKS.length} themes (6 built-in, 3 custom) readable`)
 } finally {
+  ai.close()
   await stopBuiltElectron(app)
   await rm(root, { recursive: true, force: true })
 }

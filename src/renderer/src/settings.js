@@ -3,6 +3,8 @@
 // the image-host upload command. Kept small and self-contained so the Settings
 // modal and App can share one source of truth.
 
+import { normalizePrompts } from './lib/assistant/prompts.js'
+import { normalizeTerminalTheme } from './lib/assistant/terminal-themes.js'
 import { DEFAULT_DIAGRAM_ENGINE, normalizeDiagramEngine } from './lib/pele-look.js'
 import { IMAGE_SAVE_MODES } from './lib/image-folder.js'
 import { HTML_CUSTOM_CSS_MAX, HTML_THEME_CHOICES, HTML_TOC_POSITIONS } from '../../shared/html-options.js'
@@ -314,7 +316,33 @@ export const DEFAULT_SETTINGS = {
   diagramEngine: DEFAULT_DIAGRAM_ENGINE,
   // 界面缩放, percent (desktop): menus, sidebar, Settings and documents in
   // every window (main/ui-zoom.js). The document font size is apart.
-  uiZoom: DEFAULT_UI_ZOOM
+  uiZoom: DEFAULT_UI_ZOOM,
+  // AI (chat, rewrite) and the terminal panel, both off until turned on
+  // (docs/ai-and-agent-prd.md). Keys and services live in main (ai-service.js).
+  aiEnabled: false,
+  aiProtectFacts: true,
+  terminalEnabled: false,
+  // Run when this computer's terminal opens ('' = just the shell).
+  terminalCommand: '',
+  // Its colours (lib/assistant/terminal-themes.js); '' = the app's look.
+  terminalTheme: '',
+  // Text selected in the document goes into an Agent's input with the first
+  // words typed there.
+  terminalSelection: true,
+  // Other computers: [{ id, name, host, command, local, remote }]. `local` /
+  // `remote`: the same shared folder here and there.
+  terminalComputers: [],
+  // The user's own versions of what is said to AI and Agents
+  // (lib/assistant/prompts.js, Settings › 提示词).
+  aiPrompts: normalizePrompts(null)
+}
+
+const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
+function normalizeComputers(list) {
+  return (Array.isArray(list) ? list : []).filter((item) => item && typeof item.id === 'string' && text(item.host, 250)).slice(0, 20).map((item) => ({
+    id: item.id, name: text(item.name, 60) || text(item.host, 250), host: text(item.host, 250),
+    command: text(item.command, 500), local: text(item.local, 1000), remote: text(item.remote, 1000)
+  }))
 }
 
 function normalizeWidth(w) {
@@ -429,6 +457,14 @@ export function loadSettings() {
       codeBlockWrap: raw.codeBlockWrap !== false,
       headingLevelHint: raw.headingLevelHint !== false,
       diagramEngine: normalizeDiagramEngine(raw.diagramEngine),
+      aiEnabled: raw.aiEnabled === true,
+      aiProtectFacts: raw.aiProtectFacts !== false,
+      terminalEnabled: raw.terminalEnabled === true,
+      terminalCommand: text(raw.terminalCommand, 500),
+      terminalTheme: normalizeTerminalTheme(raw.terminalTheme),
+      terminalSelection: raw.terminalSelection !== false,
+      terminalComputers: normalizeComputers(raw.terminalComputers),
+      aiPrompts: normalizePrompts(raw.aiPrompts),
       uiZoom: normalizeUiZoom(raw.uiZoom, normalizeUiZoom(globalThis.window?.api?.uiZoomAtStart)),
       lastPdfDensityPreset: ['comfort', 'standard', 'compact'].includes(raw.lastPdfDensityPreset)
         ? raw.lastPdfDensityPreset
@@ -468,11 +504,8 @@ export function saveSettings(s) {
 export function applyUiZoom(percent) {
   if (!window.api?.capabilities?.uiZoom) return
   const root = document.documentElement
-  const before = root.style.getPropertyValue('--hm-ui-zoom')
   root.style.setProperty('--hm-ui-zoom', String(percent / 100))
   window.api.setUiZoom(percent)
-  // Pictures are sized from their natural pixels in JS (editor-image-resize.js).
-  if (before && before !== root.style.getPropertyValue('--hm-ui-zoom')) window.dispatchEvent(new Event('hm-ui-zoom'))
 }
 
 // Apply the page width to the document. The width is a CSS variable read by the

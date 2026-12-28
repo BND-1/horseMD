@@ -69,6 +69,8 @@ import { useFollowSettingsWindow, usePublishAutoSync, usePublishGlobalShortcutSt
 import { useDropOpen } from './hooks/useDropOpen.js'
 import { buildElectronAcceleratorPayload, buildGlobalAcceleratorPayload } from './lib/commands/electron-accelerators.js'
 import { createMenuHandlers, useGlobalKeys, useCommands } from './lib/menuHandlers.js'
+import { useAssistant } from './hooks/useAssistant.js'
+import { useAiServices } from './hooks/useAiServices.js'
 import { baseName, genId, isAbsolutePath, isHeavyDoc, isPlainTextDoc, loadSession, loadFolderRootsFromSession } from './paths.js'
 import { useTabDragGuard, windowRole } from './lib/tab-transfer.js'
 import { createReviewActions } from './lib/reviewActions.js'
@@ -76,6 +78,7 @@ import { createEditorApiRegistry } from './lib/editor-api-registry.js'
 import { moveHeadingSection } from './outline-reorder.js'
 import { withUntitledTitles } from './lib/document-title.js'
 import { useWheelFontSize } from './hooks/useWheelFontSize.js'
+import { startChangedPictures } from './lib/changed-pictures.js'
 
 // Outline / file-tree pane drag bounds (px) — single source for the state init,
 // the drag clamp, and the double-click reset. CSS max-width on .pane-left must
@@ -86,6 +89,8 @@ const PANE_DEFAULT = 260
 
 
 // Phones too (platform/mobile-export.js); Pandoc stays desktop-only.
+const AssistantPanel = lazy(() => import('./components/assistant/AssistantPanel.jsx'))
+const RewriteCard = lazy(() => import('./components/assistant/RewriteCard.jsx'))
 const PdfExportStudio = lazy(() => import('./components/pdf-export/PdfExportStudio.jsx'))
 const HtmlExportStudio = lazy(() => import('./components/html-export/HtmlExportStudio.jsx'))
 const PandocExportStatus = __MOBILE_BUILD__
@@ -138,6 +143,8 @@ export default function App() {
     pickBuiltinTheme, pickCustomTheme, cycleTheme, markdownSyntax
   } = useSharedPrefs({ session, isSecondary })
   // Ctrl (macOS: also ⌘) + mouse wheel over a document: font size (#155).
+  useEffect(() => startChangedPictures(), [])
+
   useWheelFontSize({
     enabled: !isMobile,
     fontSize: settings.fontSize,
@@ -605,6 +612,7 @@ export default function App() {
     renameTabFile,
     commitTabRename,
     retargetTabs,
+    openMovedFile,
     duplicateTabFile,
     deleteTabFile,
     writeTab,
@@ -619,6 +627,7 @@ export default function App() {
     folderRoots,
     addFolder,
     removeFolder,
+    reorderFolders,
     files,
     refreshNonce,
     bumpRefresh,
@@ -1150,7 +1159,15 @@ export default function App() {
   }, [isSecondary, effectiveKeybindings])
   // The settings window shows the same warnings (it cannot register them).
   usePublishGlobalShortcutStatus(globalShortcutStatus, !isSecondary && !isMobile)
+  // AI chat / rewrite and the terminal panel (docs/ai-and-agent-prd.md).
+  const assistant = useAssistant({
+    settings, isMobile, isSecondary, pickEditableId: () => (home ? null : pickEditableId()), tabsRef, getMarkdownForTab, editorApis, sourceTextareas, saveTab, isTabDirty, folderRoots, files, tRef
+  })
+  const aiServices = useAiServices(!isMobile && settings.aiEnabled)
+  const assistantFeatures = `${settings.aiEnabled}|${settings.terminalEnabled}`
+  const openAssistantSettings = useCallback((section) => openSettingsAt(section === 'prompts' ? section : 'assistant'), [openSettingsAt])
   handlers.current = createMenuHandlers({
+    assistant,
     pickEditableId,
     activeId,
     setHome,
@@ -1311,6 +1328,7 @@ export default function App() {
   // useAppLifecycle just above, so this call sits after it.
   useGlobalKeys({
     handlers,
+    features: assistantFeatures,
     openPaths,
     openFolder: openFolderHere,
     isAbsolutePath,
@@ -1331,7 +1349,7 @@ export default function App() {
     onWindowCloseConfirmed: isSecondary ? stopWindowSession : undefined
   })
   // --------------------------- commands ----------------------------
-  const commands = useCommands({ t, handlers, effectiveKeybindings })
+  const commands = useCommands({ t, handlers, effectiveKeybindings, features: assistantFeatures })
 
   // ---------------- multi-window: moving tabs between windows ----------------
   // The tab as another window needs it (lib/tab-transfer.js, main's tab:*
@@ -1754,6 +1772,9 @@ export default function App() {
         onToggleReadOnly={() => updateSettings({ mobileReadOnly: !settings.mobileReadOnly })}
         onToggleSplit={toggleSplit}
         onOpenPalette={() => setPaletteOpen(true)}
+        assistantTabs={assistant.available}
+        assistantTab={assistant.open ? assistant.tab : null}
+        onToggleAssistant={assistant.toggle}
         // Phones: no full-screen button — scrolling down is full screen.
         onToggleImmersive={isMobile || home || !activeTab || activeTab.kind === 'settings' ? undefined : toggleImmersive}
         docActive={!home && !!activeTab && activeTab.kind !== 'settings'}
@@ -1790,6 +1811,7 @@ export default function App() {
                 folderRoots={folderRoots}
                 onAddFolder={openFolder}
                 onRemoveFolder={removeFolder}
+                onReorderRoots={reorderFolders}
                 activePath={activePath}
                 onOpenFile={(p) => { openPaths([p]); if (isMobile) setSidebarOpen(false) }}
                 onOpenRight={isMobile ? undefined : openFileRight}
@@ -1859,7 +1881,7 @@ export default function App() {
           />
         )}
 
-        <main className="pane-center">
+        <main className={`pane-center${assistant.open ? ' hm-beside-assistant' : ''}`}>
           {find.open && (
             <FindBar
               find={find}
@@ -1931,6 +1953,9 @@ export default function App() {
             onToggleSourceRichSplit={toggleSourceRichSplit}
             updateContent={updateContent}
             markRichEditPending={markRichEditPending}
+            onOpenMoved={openMovedFile}
+            onSaveTabAs={(id) => saveTab(id, true)}
+            onCloseTab={closeTab}
             t={t}
           />
 
@@ -2007,6 +2032,31 @@ export default function App() {
             />
           )}
         </main>
+        {assistant.mounted && (
+          <Suspense fallback={null}>
+            <AssistantPanel
+              t={t}
+              assistant={assistant}
+              services={aiServices}
+              settings={settings}
+              tab={home ? null : split && focusedPane === 'right' ? splitTab : activeTab}
+              onOpenSettings={openAssistantSettings}
+            />
+          </Suspense>
+        )}
+        {assistant.rewriteTarget && (
+          <Suspense fallback={null}>
+            <RewriteCard
+              key={assistant.rewriteTarget.key}
+              t={t}
+              target={assistant.rewriteTarget}
+              services={aiServices}
+              protect={settings.aiProtectFacts}
+              onClose={assistant.endRewrite}
+              onOpenSettings={openAssistantSettings}
+            />
+          </Suspense>
+        )}
       </div>
 
       <StatusBar
@@ -2101,6 +2151,7 @@ export default function App() {
       <SaveFab
         visible={!immersive && !home && activeTab?.kind !== 'settings' && isTabDirty(fabTab) && !autoSave.isAutoSaved(fabTab)}
         effectiveKeybindings={effectiveKeybindings}
+        beside={assistant.mounted && assistant.open ? assistant.width : 0}
         onSave={() => handlers.current.save()}
       />
 

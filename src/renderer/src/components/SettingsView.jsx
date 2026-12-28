@@ -1,10 +1,12 @@
 import { useI18n } from '../i18n.jsx'
 import AboutSettings from './settings/AboutSettings.jsx'
 import AppearanceSettings from './settings/AppearanceSettings.jsx'
+import AssistantSettings from './settings/AssistantSettings.jsx'
 import EditorSettings from './settings/EditorSettings.jsx'
 import FilesSettings from './settings/FilesSettings.jsx'
 import GeneralSettings from './settings/GeneralSettings.jsx'
 import KeyboardSettings from './settings/KeyboardSettings.jsx'
+import PromptSettings from './settings/PromptSettings.jsx'
 import SettingsNav, { visibleSettingsSections } from './settings/SettingsNav.jsx'
 import SyncSettings from './settings/SyncSettings.jsx'
 
@@ -114,6 +116,12 @@ export default function SettingsView({
             onUpdateSettings={onUpdateSettings}
             t={t}
           />
+        )}
+        {active === 'assistant' && (
+          <AssistantSettings settings={settings} onUpdateSettings={onUpdateSettings} t={t} />
+        )}
+        {active === 'prompts' && (
+          <PromptSettings settings={settings} onUpdateSettings={onUpdateSettings} onOpenAssistant={() => onActiveSectionChange('assistant')} t={t} />
         )}
         {active === 'keyboard' && (
           <KeyboardSettings

@@ -15,9 +15,14 @@ import { createElectronRequest } from './sync/electron-request.js'
 import { registerUpdater } from './updater.js'
 import { registerDefaultApp } from './default-app.js'
 import { registerWatcherIpc } from './watchers.js'
+import { registerPictureVersionsIpc } from './picture-versions.js'
 import { createWatchHost } from './workspace-watch-host.js'
-import { watchHostModulePath } from './workspace-watcher.js'
+import { terminalHostModulePath, watchHostModulePath } from './workspace-watcher.js'
 import { registerGlobalSearchIpc } from './globalsearch.js'
+import { createAiService, registerAiIpc } from './ai/ai-service.js'
+import { createChatStore } from './ai/chat-store.js'
+import { collectAttachments } from './ai/attachments.js'
+import { createTerminalService, registerTerminalIpc } from './terminal/terminal-service.js'
 import { registerImageActionIpc } from './image-actions.js'
 import { registerEditCommandIpc } from './edit-commands.js'
 import { createUiZoom } from './ui-zoom.js'
@@ -748,6 +753,7 @@ app.on('before-quit', () => {
 // relaunch (or another app) can register the same combination again.
 app.on('will-quit', () => {
   traceQuit('will-quit')
+  terminalService.stop()
   // Secondary windows closed by this quit come back on the next launch.
   windows.persistNow()
   globalShortcut.unregisterAll()
@@ -829,6 +835,41 @@ registerWatcherIpc(ipcMain, {
   sendToRenderer,
   markdownExtensions: MD_EXTS,
   folderWatcher: (dir, extensions) => folderWatchHost.watch(dir, extensions)
+})
+
+registerPictureVersionsIpc(ipcMain)
+
+// AI services and the terminal panel (docs/ai-and-agent-prd.md). Both start
+// nothing until the user turns them on in Settings and uses them.
+const aiService = createAiService({
+  getUserDataPath: () => app.getPath('userData'),
+  safeStorage,
+  request: createElectronRequest(net),
+  trace: (step, extra) => traceKind('ai', step, extra)
+})
+registerAiIpc(ipcMain, {
+  service: aiService,
+  chats: createChatStore({ getUserDataPath: () => app.getPath('userData') }),
+  collect: (items, { budget, live, exclude, texts } = {}) => collectAttachments(items, { markdownPattern: MD_RE, budget, live, exclude, texts }),
+  isTrustedSender: isAppSender,
+  broadcast: (channel, payload) => windows.broadcast(channel, payload)
+})
+const terminalService = createTerminalService({
+  fork: (modulePath) => utilityProcess.fork(modulePath, [], { serviceName: 'HorseMD Terminal' }),
+  modulePath: terminalHostModulePath(),
+  getPath: () => userCommandPath(),
+  getLocale: () => app.getLocale(),
+  version: __APP_VERSION__,
+  trace: (step, extra) => traceKind('terminal', step, extra)
+})
+registerTerminalIpc(ipcMain, {
+  service: terminalService,
+  clipboardHasImage: async () => {
+    const types = (await clipboard.read().catch(() => [])).flatMap((item) => item.types)
+    return types.some((type) => type.startsWith('image/')) && !types.includes('text/plain')
+  },
+  isTrustedSender: isAppSender,
+  isMainWindow: (event) => isAppSender(event) && !!mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents
 })
 
 ipcMain.handle('shell:openExternal', async (event, url) => {

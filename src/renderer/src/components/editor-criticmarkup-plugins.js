@@ -29,7 +29,12 @@ export function remarkReconstructSubstitution() {
           /\{$/.test(a.value) && /^\}/.test(c.value) &&
           textOf(b).includes('~>')
         ) {
-          out.push({ type: 'text', value: `${a.value.slice(0, -1)}{~~${textOf(b)}~~}${c.value.slice(1)}` })
+          if (b.children.every((child) => child.type === 'text')) {
+            out.push({ type: 'text', value: `${a.value.slice(0, -1)}{~~${textOf(b)}~~}${c.value.slice(1)}` })
+          } else {
+            // A line break, bold, a link … inside it: kept as they are.
+            out.push({ type: 'text', value: `${a.value}~~` }, ...b.children, { type: 'text', value: `~~${c.value}` })
+          }
           i += 2
           continue
         }

@@ -3,8 +3,6 @@ import assert from 'node:assert/strict'
 import {
   REVIEW_KINDS,
   applyReviewDecision,
-  buildReviewAiPrompt,
-  buildReviewAiPromptForSnippet,
   getReviewMarkupDisplayParts,
   makeHighlightCommentMarkup,
   normalizeReviewMarkupMarkdown,
@@ -95,15 +93,21 @@ function testWrapping() {
     error: 'kind'
   })
 
-  assert.deepEqual(wrapReviewSelection('a\nb', 0, 3, REVIEW_KINDS.addition), {
-    error: 'multiline'
-  })
-  assert.deepEqual(wrapReviewSelection('a\nb', 0, 3, REVIEW_KINDS.substitution), {
-    error: 'multiline'
-  })
-  assert.deepEqual(wrapReviewSelection('a\nb', 0, 3, REVIEW_KINDS.highlight), {
-    error: 'multiline'
-  })
+  // A line break inside a paragraph is no other paragraph (2026-12-26).
+  for (const eol of ['\n', '\r\n']) {
+    const two = `a${eol}b`
+    const wrap = (kind) => wrapReviewSelection(two, 0, two.length, kind).text
+    assert.equal(wrap(REVIEW_KINDS.addition), `{++${two}++}`)
+    assert.equal(wrap(REVIEW_KINDS.deletion), `{--${two}--}`)
+    assert.equal(wrap(REVIEW_KINDS.substitution), `{~~${two}~>~~}`)
+    assert.equal(wrap(REVIEW_KINDS.highlight), `{==${two}==}{>><<}`)
+    // Whole lines, selected with their line break.
+    assert.equal(wrapReviewSelection(`${two}${eol}${eol}c`, 0, two.length + eol.length, REVIEW_KINDS.addition).text, `{++${two}++}${eol}${eol}c`)
+    assert.equal(wrapReviewSelection(`> a${eol}> b`, 2, 6 + eol.length, REVIEW_KINDS.deletion).text, `> {--a${eol}> b--}`)
+    for (const blocks of [`a${eol}${eol}b`, `a${eol}- b`, `a${eol}1. b`, `a${eol}# b`, `# a${eol}b`, `| a |${eol}| - |`, `a${eol}---`, `> a${eol}>${eol}> b`, `a${eol}\`\`\`${eol}b`]) {
+      assert.deepEqual(wrapReviewSelection(blocks, 0, blocks.length, REVIEW_KINDS.highlight), { error: 'multiline' }, JSON.stringify(blocks))
+    }
+  }
 }
 
 function testSourceReviewActionPreservesUnrelatedBytes() {
@@ -149,16 +153,6 @@ function testDecisions() {
   assert.equal(applyReviewDecision(sample, 'reject'), 'A  B old C bad D  E focus')
 }
 
-function testPrompt() {
-  const prompt = buildReviewAiPrompt(sample)
-
-  assert.match(prompt, /Review marker meanings:/)
-  assert.match(prompt, /\{\+\+new text\+\+\}.*addition/i)
-  assert.doesNotMatch(prompt, /\{>>comment<<\}: reviewer comment/i)
-  assert.match(prompt, /--- Annotated Markdown ---/)
-  assert.ok(prompt.includes(sample))
-}
-
 function testMakeHighlightCommentMarkup() {
   assert.equal(
     makeHighlightCommentMarkup('important text', 'explain why'),
@@ -177,8 +171,9 @@ function testMakeHighlightCommentMarkup() {
     () => makeHighlightCommentMarkup('unsafe ==}{>> text', 'explain why'),
     /Unsafe highlight-comment field/
   )
+  assert.equal(makeHighlightCommentMarkup('first line\nsecond line', 'explain why'), '{==first line\nsecond line==}{>>explain why<<}')
   assert.throws(
-    () => makeHighlightCommentMarkup('first line\nsecond line', 'explain why'),
+    () => makeHighlightCommentMarkup('first paragraph\n\nsecond', 'explain why'),
     /Unsafe highlight-comment field/
   )
   assert.throws(
@@ -252,17 +247,6 @@ function testRemoveReviewMarker() {
     ),
     `prefix ${markdown}`
   )
-}
-
-function testSnippetPrompt() {
-  const snippet = 'E {==focus==}{>>why<<}'
-  const prompt = buildReviewAiPromptForSnippet(snippet, 'paragraph')
-
-  assert.match(prompt, /Review marker meanings:/)
-  assert.match(prompt, /\{\+\+new text\+\+\}.*addition/i)
-  assert.doesNotMatch(prompt, /\{>>comment<<\}: reviewer comment/i)
-  assert.match(prompt, /--- Scoped Snippet \(paragraph\) ---/)
-  assert.ok(prompt.includes(snippet))
 }
 
 function testNormalize() {
@@ -522,11 +506,9 @@ testScanning()
 testWrapping()
 testSourceReviewActionPreservesUnrelatedBytes()
 testDecisions()
-testPrompt()
 testMakeHighlightCommentMarkup()
 testReplaceReviewMarker()
 testRemoveReviewMarker()
-testSnippetPrompt()
 testNormalize()
 testNativeHighlightDoesNotConsumeReviewMarkup()
 testDisplayParts()

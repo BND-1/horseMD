@@ -38,7 +38,7 @@ function memoryStorage(initial = {}) {
   }
 }
 
-const i18nSource = readFileSync(new URL('../src/renderer/src/i18n.jsx', import.meta.url), 'utf8')
+const i18nSource = ['i18n.jsx', 'lib/assistant/strings.js'].map((file) => readFileSync(new URL(`../src/renderer/src/${file}`, import.meta.url), 'utf8')).join('\n')
 const i18nKeyCount = (key) => (i18nSource.match(new RegExp(`'${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'`, 'g')) || []).length
 
 assert.equal(normalizeKeybinding('cmd+shift+o'), 'Mod+Shift+O')
@@ -156,10 +156,12 @@ assert.ok(commandsWithDefaults.length >= 15)
 // #197) the 60th, in the palette; view.review (显示批注, the 批注 sidebar,
 // #65) the 61st, in the palette; file.exportImage (导出为图片…, #134) the
 // 62nd, in the palette, no default shortcut; file.print (打印…, #209) the
-// 63rd, in the palette, Mod+Alt+P (Mod+P is quick open).
-assert.equal(COMMAND_DEFINITIONS.length, 63)
+// 63rd, in the palette, Mod+Alt+P (Mod+P is quick open); assistant.chat,
+// assistant.terminal and assistant.rewrite (docs/ai-and-agent-prd.md) the
+// 64th to 66th, in the palette while their feature is on.
+assert.equal(COMMAND_DEFINITIONS.length, 66)
 assert.equal(COMMAND_DEFINITIONS.filter((command) => command.configurable === false).length, 4)
-assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 48)
+assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 51)
 const imageCommand = COMMAND_DEFINITIONS.find((command) => command.id === 'file.exportImage')
 assert.ok(imageCommand)
 assert.deepEqual(imageCommand.defaultKeybindings, [])

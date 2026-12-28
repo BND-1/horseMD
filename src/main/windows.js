@@ -77,7 +77,9 @@ const TO_MAIN_ACTIONS = {
   toggleSidebar: 'toggleSidebar',
   toggleFiles: 'toggleFiles',
   toggleOutline: 'toggleOutline',
-  showReview: 'showReview'
+  showReview: 'showReview',
+  toggleAiChat: 'toggleAiChat',
+  toggleTerminal: 'toggleTerminal'
 }
 
 const alive = (win) => !!win && !win.isDestroyed() && !win.webContents.isDestroyed()

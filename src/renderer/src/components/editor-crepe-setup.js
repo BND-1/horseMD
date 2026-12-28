@@ -39,6 +39,8 @@ import { mathPreviewPlugin } from './editor-math-preview.js'
 import { inlineMathStringifyHandler, remarkTableMathPipes } from '../lib/remark-table-math-pipes.js'
 import { remarkTableColumns } from '../lib/remark-table-columns.js'
 import { oneLineBlocksPlugin } from './editor-one-line-blocks.js'
+import { aiRangePlugin } from './editor-ai-range.js'
+import { insertSpotPlugin } from './editor-insert-spot.js'
 import { alignedBlockJoin, blockAlignPlugin, blockAlignRemark, blockAlignSchemas } from './editor-block-align.js'
 import { listItemLeadPlugin } from './editor-list-item-lead.js'
 import { listJoinPlugin } from './editor-list-join.js'
@@ -77,7 +79,6 @@ import { createSubSupFeatures, subscriptStringifyHandler, superscriptStringifyHa
 import { createReviewDecorationPlugin } from './editor-review.js'
 import { normalizeWebPasteHtml } from './editor-web-paste.js'
 import { imageBlockMarkdownSchema, remarkImageBlockWithPosition } from './editor-image-markdown.js'
-import { createImageResizeSyncPlugin } from './editor-image-resize.js'
 import { remarkStripLeadingSpaceSentinel } from '../lib/markdown-leading-space.js'
 import remarkCjkFriendly from 'remark-cjk-friendly'
 import remarkCjkFriendlyGfmStrikethrough from '../lib/remark-cjk-strikethrough.js'
@@ -321,6 +322,10 @@ export function createConfiguredCrepe({
       oneLineBlocksPlugin(),
       // A raw HTML block is alone in its paragraph (Markdown cannot say more).
       htmlBlockPlugin({ getRemark: () => ctx.get(remarkCtx), isProgrammaticChange }),
+      // The text an AI rewrite is about (editor-ai-range.js).
+      aiRangePlugin(),
+      // Where a chat answer goes / went (editor-insert-spot.js).
+      insertSpotPlugin(),
       // Centred / right-aligned paragraphs and headings (`<p align>`): Enter
       // carries the alignment, a block HTML cannot write loses it.
       blockAlignPlugin({
@@ -385,8 +390,7 @@ export function createConfiguredCrepe({
       createMathBlockPromotionPlugin(),
       createListTypeSyncPlugin(),
       inlineCodeAtomsPlugin(),
-      textblockNewlinesPlugin(),
-      createImageResizeSyncPlugin()
+      textblockNewlinesPlugin()
     ])
 
     ctx.update(remarkStringifyOptionsCtx, (opts) => ({

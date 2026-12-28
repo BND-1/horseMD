@@ -1,0 +1,55 @@
+// Texts of Settings › 提示词 and the ready-made texts themselves (merged in
+// strings.js). `{…}` in a pr.default.* text is what HorseMD fills in
+// (lib/assistant/prompts.js, TOKENS).
+export const PROMPT_STRINGS = {
+  en: {
+    'settings.prompts': 'Prompts',
+    'pr.intro': 'What HorseMD says to AI and Agents for you. Put it in your own words; every change is saved at once, on this computer only.',
+    'pr.group.terminal': 'Terminal Agents', 'pr.group.chat': 'AI Chat', 'pr.group.rewrite': 'AI Rewrite', 'pr.group.review': 'Review Marks',
+    'pr.off.terminal': 'The terminal panel is off.', 'pr.off.ai': 'AI is off.', 'pr.turnOn': 'Turn It On…',
+    'pr.notes': 'Insert Annotations', 'pr.notesDesc': 'Goes into the terminal with “Insert Annotations”.',
+    'pr.selection': 'Selected Text', 'pr.selectionDesc': 'Goes in before your words as you type to an Agent, or with “Insert Selection”.',
+    'pr.review': 'Copy for AI', 'pr.reviewDesc': '“Copy markup / paragraph for AI” on a comment’s card, and the command “Copy AI Prompt”.',
+    'pr.rules': 'Always Add', 'pr.rulesNone': 'Nothing yet', 'pr.rulesChat': 'Goes along with every question, for example how you like to write.', 'pr.rulesRewrite': 'Goes along with every rewrite. HorseMD always asks for the changed text only, with its formatting, numbers and links.',
+    'pr.rulesHint': 'For example: Short sentences. No exclamation marks. Keep product names in English.',
+    'pr.commands': '/ Commands', 'pr.commandsDesc': 'Offered when you type / in the chat.', 'pr.actions': 'Rewrite Actions', 'pr.actionsDesc': 'Offered with a right-click on selected text › AI Rewrite.',
+    'pr.addCommand': 'Add Command', 'pr.addAction': 'Add Action', 'pr.newCommand': 'New Command', 'pr.newAction': 'New Action',
+    'pr.name': 'Name', 'pr.text': 'Prompt', 'pr.changed': 'Changed', 'pr.own': 'Yours', 'pr.unfinished': 'Not offered until it has a name and a prompt.', 'pr.show': 'Offer {name}',
+    'pr.insert': 'Insert', 'pr.preview': 'Looks like this', 'pr.restore': 'Restore Default', 'pr.undo': 'Undo', 'pr.remove': 'Delete', 'pr.removeConfirm': 'Delete {name}?', 'pr.customize': 'Customize…',
+    'pr.commandHint': 'What should AI do? {target} stands for the document or the selected text.', 'pr.actionHint': 'How should the selected text change?',
+    'pr.token.file': 'file', 'pr.token.notes': 'notes', 'pr.token.text': 'text', 'pr.token.target': 'target', 'pr.token.content': 'content',
+    'pr.default.notes': 'Annotations in {file}:\n{notes}', 'pr.default.selection': 'This passage in {file}:\n{text}',
+    'pr.default.review': 'This Markdown has review marks: {++proposed addition++}, {--proposed deletion--}, {~~old~>new~~}, {==text==}{>>comment on it<<}.\n\n{content}',
+    'pr.quote': '“{text}”', 'pr.note.none': '(no comment written)', 'pr.note.section': 'Section {heading}', 'pr.note.start': 'At the beginning', 'pr.note.add': 'Add {text}', 'pr.note.del': 'Delete {text}', 'pr.note.sub': 'Change {old} to {new}',
+    'pr.notesLong': '{n} annotations, written in {file} as {==text==}{>>comment<<}', 'pr.untitled': 'the document “{title}”', 'pr.unsaved': '(There are unsaved changes: go by the text here.)',
+    'pr.sample.file': '~/Notes/ride.md', 'pr.sample.quote1': 'The ride was fun.', 'pr.sample.comment1': 'Too flat, give one detail', 'pr.sample.quote2': 'about 18 km', 'pr.sample.comment2': 'Check the number', 'pr.sample.text': 'We set out at half past eight.',
+    'rewrite.text.polish': 'Polish: smoother and clearer, with the same meaning, tone and person.', 'rewrite.text.spoken': 'More conversational, as if told to a friend; not bookish.', 'rewrite.text.shorter': 'Shorten: take out repetition and filler, keep every fact and point.',
+    'rewrite.text.longer': 'Expand: say it more fully. Do not make up facts, numbers or examples.', 'rewrite.text.fix': 'Correct only typos, punctuation and grammar. Change nothing else.', 'rewrite.text.english': 'Translate into natural English.', 'rewrite.text.chinese': 'Translate into natural Chinese.',
+    'chat.cmdGroup.own': 'Yours'
+  },
+  zh: {
+    'settings.prompts': '提示词',
+    'pr.intro': 'HorseMD 替你对 AI 和 Agent 说的话都在这里，可以改成你自己的说法。改完自动保存，只在这台电脑上生效。',
+    'pr.group.terminal': '终端 Agent', 'pr.group.chat': 'AI 对话', 'pr.group.rewrite': 'AI 改写', 'pr.group.review': '审阅批注',
+    'pr.off.terminal': '终端面板还没打开。', 'pr.off.ai': 'AI 还没打开。', 'pr.turnOn': '去打开…',
+    'pr.notes': '填入批注', 'pr.notesDesc': '点「填入批注」时，放进终端的文字。',
+    'pr.selection': '选中文字', 'pr.selectionDesc': '对 Agent 打字时自动带上，或点「填入选中文字」时，放进终端的文字。',
+    'pr.review': '复制给 AI', 'pr.reviewDesc': '批注卡片上的「复制标记给 AI」「复制段落给 AI」，和命令「复制 AI 提示词」。',
+    'pr.rules': '每次都带上的要求', 'pr.rulesNone': '还没写', 'pr.rulesChat': '每次提问都会带上，比如你的写作习惯。', 'pr.rulesRewrite': '每次改写都会带上。HorseMD 固定会要求：只给改好的文字，格式、数字和链接不变。',
+    'pr.rulesHint': '比如：句子短一点，不用感叹号，产品名保留英文。',
+    'pr.commands': '/ 命令', 'pr.commandsDesc': '在对话里输入 / 时出现。', 'pr.actions': '改写动作', 'pr.actionsDesc': '选中文字，右键 › AI 改写时出现。',
+    'pr.addCommand': '添加命令', 'pr.addAction': '添加动作', 'pr.newCommand': '新命令', 'pr.newAction': '新动作',
+    'pr.name': '名字', 'pr.text': '提示词', 'pr.changed': '改过', 'pr.own': '我的', 'pr.unfinished': '写好名字和提示词，才会出现在菜单里。', 'pr.show': '显示「{name}」',
+    'pr.insert': '插入', 'pr.preview': '填进去是这样', 'pr.restore': '恢复默认', 'pr.undo': '撤销恢复', 'pr.remove': '删除', 'pr.removeConfirm': '删除「{name}」？', 'pr.customize': '自定义…',
+    'pr.commandHint': '想让 AI 做什么？{对象} 会换成「这篇文档」或「选中的文字」。', 'pr.actionHint': '选中的文字要怎么改？',
+    'pr.token.file': '文件', 'pr.token.notes': '批注', 'pr.token.text': '文字', 'pr.token.target': '对象', 'pr.token.content': '内容',
+    'pr.default.notes': '{文件} 的批注：\n{批注}', 'pr.default.selection': '{文件} 里的这一段：\n{文字}',
+    'pr.default.review': '这段 Markdown 里有审阅标记：{++建议加上++}、{--建议删掉--}、{~~原文~>改成~~}、{==原文==}{>>批注<<}。\n\n{内容}',
+    'pr.quote': '「{text}」', 'pr.note.none': '（没有写批注）', 'pr.note.section': '{heading} 一节', 'pr.note.start': '开头', 'pr.note.add': '加上 {text}', 'pr.note.del': '删掉 {text}', 'pr.note.sub': '{old} 改成 {new}',
+    'pr.notesLong': '共 {n} 条批注，写在 {file} 里，写法是 {==原文==}{>>批注<<}', 'pr.untitled': '文档「{title}」', 'pr.unsaved': '（有修改还没保存，以这里的文字为准）',
+    'pr.sample.file': '~/文章/周末骑行.md', 'pr.sample.quote1': '这次骑行很开心。', 'pr.sample.comment1': '太平了，写一个细节', 'pr.sample.quote2': '全程 18 公里', 'pr.sample.comment2': '数字再核对一下', 'pr.sample.text': '早上八点半，我们从湖边出发。',
+    'rewrite.text.polish': '润色：改得更通顺、清楚，保留原来的意思、语气和人称。', 'rewrite.text.spoken': '改得口语一点，像当面讲给朋友听，不要书面腔。', 'rewrite.text.shorter': '缩短：去掉重复和多余的话，保留每一个事实和观点。',
+    'rewrite.text.longer': '扩写：把意思说得更完整。不要编造事实、数字和例子。', 'rewrite.text.fix': '只改错别字、标点和语病，其他一个字都不要动。', 'rewrite.text.english': '翻译成自然的英文。', 'rewrite.text.chinese': '翻译成自然的中文。',
+    'chat.cmdGroup.own': '我的'
+  }
+}

@@ -94,7 +94,8 @@ src/main/globalsearch.js workspace search IPC (search:workspace): scans roots vi
                        mtime-validated content cache, latest-request-only caps
 src/main/globalsearch-core.js pure search logic (multi-term AND, occIdx aligned with find.js
                        matchIndices, snippet ranges, caps) — locked by scripts/test-global-search.mjs
-src/main/ai/              AI Phase 0 pure logic: context-snapshot (sha256 revision) + change-proposal
+src/main/ai/              ai-service.js (chat / rewrite requests, encrypted keys) + Phase 0 pure logic
+src/main/terminal/        terminal panel: terminal-host.js (node-pty, own process), -service.js (IPC), -commands.js (pure)
 src/preload/index.js   contextBridge → window.api (whitelisted IPC)
 src/renderer/src/
   App.jsx              shell: tabs, state, session, split, theme, lang, editor routing
@@ -515,10 +516,8 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   hold the block handle and grow), Crepe's 4 px paragraph padding, the list
   label box and an image block's 100 px floor by `--hm-ui-zoom` (set in
   `main.jsx` before the first paint); spacing is em and follows. Pictures:
-  an image block's natural size counts divided by the zoom (Milkdown's
-  ImageViewer, `vite.milkdown-fixes.mjs`; `ensureOriginHeight` in
-  editor-image-resize.js, which sizes every block again on the `hm-ui-zoom`
-  window event), other `<img>` in the text get `zoom: 1 / zoom` (a % max-width
+  an image block's natural width counts divided by the zoom (app.css, see
+  Image size), other `<img>` in the text get `zoom: 1 / zoom` (a % max-width
   is not zoomed). Custom themes: px / rem in their `#write` rules are divided
   too (`customThemes.js` `documentLengths`; html / body / :root rules reach
   the interface and stay). Interface controls drawn on the page (handles,
@@ -783,6 +782,86 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   (open-time positions have none = 0), so other remounts never jump to a
   stale spot. `heavy` is not flipped in place. Undo can revert the reload
   (like a source-mode edit). Locked by `test:external-reload-position-ui`.
+- **An agent changes open files** (user report 2026-12-26: an agent on the
+  mini renumbered folders, `第09集-零下/剧本.md` → `第10集-零下/剧本.md`, and
+  the Air's tabs kept the old text without a word; wanted: say so while an
+  agent edits, then show the new text). `FileNotice.jsx`, one per pane:
+  - A change taken in → a dot in the page's right margin that breathes
+    (`.hm-file-pulse`; user 2026-12-26: no sentence, not the four-pointed
+    star — Gemini's — nor a horse, a pen, "AI": the plain dot) until no change came for 4 s, then it fades
+    (`lib/external-edits.js`, outside React state). Any program's write shows
+    it, cloud sync too: who wrote is not known.
+    It starts with the first write: no program says beforehand that it will.
+  - Unsaved edits in another place are merged IN PLACE at once
+    (`absorbExternalChange` in useFileOps.js: `mergeText` with the disk text
+    as the new base; the tab stays dirty; auto-save's `modified` conflict goes
+    there too). Never while an IME composes, within 800 ms of typing or while
+    our own save is under way. The same place = the alert and the conflict
+    copy, as before.
+  - Only the very same mtime is our own echo: a file replaced by an OLDER one
+    (`mv`, `cp -p`) was never shown.
+  - Gone for 1.5 s (`watchers.js` `file:missing`; not when its share / drive
+    is away, `volumeAway`) → `tab.missingPath`: the title struck through and a
+    notice at the bottom (at the top it covered the document's title) with
+    另存为 / 关闭标签 and, when ONE place fits, 打开 (`main/moved-file.js`: the
+    same bytes nearby, else the same path below a folder whose name differs
+    only in its number; asked every 5 s while shown — the new file is written
+    after the old folder is gone). Never followed without a click: an archive
+    copy has the same bytes. Saving with the folder gone asks where.
+  Measured Air ⇄ mini over SMB: a change 1.1 s, a renamed folder 2.5 s.
+  Locked by `test:external-edits`, `test:external-edits-ui` (LF + CRLF;
+  Windows too), `test:save-external-merge-ui`, `test:panel-contrast-ui`.
+- **A picture replaced on disk** (`lib/changed-pictures.js`,
+  `main/picture-versions.js`; user report 2026-12-27: an agent makes a picture
+  again under the same name, the old one stayed until the file was reopened).
+  Chromium keeps a loaded picture by its address for the page's life and
+  nothing watched picture files. Every second the files of the pictures (and
+  players) in the documents ON SCREEN are asked for size / mtime / inode; a
+  changed one is dropped from Chromium's memory (`webFrame.clearCache`), loaded
+  whole and only then put in place — never a `?v=` in the address: copy,
+  export and 打开图片位置 read it. Half written or deleted: the old one stays.
+  What is known is kept per address for the page's life (a hidden or reopened
+  document would get the old picture from memory). Same report, second cause:
+  an `<img>` whose address the document changed was skipped as resolved already
+  (`fixImage`) and showed as broken. 200 pictures = 2 ms a pass; Air ⇄ mini over
+  SMB 0.3–2.5 s. Not: web pictures, a video's poster, phones. Locked by
+  `test:picture-changed-ui` (LF + CRLF, `NET=1` = as on a share).
+- **Order of the file tree** (`lib/tree-order.js`, `Sidebar.jsx`; user request
+  2026-12-26). By name with numbers as numbers (`shared/natural-compare.js`,
+  main + phones: `v4` before `v11`, 第9集 before 第10集; it was letter by
+  letter), folders first — until a person drags an entry between two rows:
+  then that folder alone has an order by hand, files and folders mixed.
+  - `dropSpot`: a row's upper / lower edge is a place (a line at the indent of
+    the folder it means), a folder's middle is the folder (moves in, as
+    before; 700 ms on a closed one opens it), under an open folder's row its
+    first place, under a folder's last entry with the pointer left of the
+    indent the place after that folder. From another folder the file is moved
+    first. A drop on a file row no longer moves the file into the first root.
+  - Kept in `localStorage horsemd.treeOrder.v1` by folder path, this device
+    only; nothing is written into the folder (it may be synced or an agent's).
+    `treeOrder.moved` in `retargetTabs` / `commitTabRename` keeps it through
+    HorseMD's own renames and moves.
+  - Entries the order does not know (made by an agent, a sync) go next to
+    their neighbour by name, before it where the newest is on top
+    (`orderNodes`). `childrenMap` stays as listed: the share poll compares it.
+  - Workspace folders are dragged among each other (`reorderFolders`);
+    `useWorkspace`'s key is sorted, so that never watches or lists them again
+    (4 min on the Air). 云空间's roots are not.
+  - Alt+↑ / Alt+↓ on the focused row; phones (no drag): 上移 / 下移 in the
+    menu; right-click ›「x」恢复按名称排序 where there is an order.
+  Locked by `test:tree-order`, `test:tree-order-ui` (real drags).
+- **全部展开 / 全部折叠 of the tree** (`lib/tree-fold.js`, `toggleAll` in
+  `useSidebarTree.js`; user report 2026-12-27: now and then the button did
+  nothing). Two causes: it read EVERY folder one after another before it
+  showed anything (548 folders over SMB on the Air: 14 s, later clicks came
+  from memory), and it compared numbers (open folders ≤ roots) instead of
+  looking at the tree. Now the tree opens level by level, eight reads at a
+  time, shown every 120 ms; the button breathes meanwhile and a click stops
+  and folds. What a click does comes from what is SHOWN (`treeFoldAction`): a
+  folder open inside a root → fold (folded roots stay folded), else something
+  folded → open, else fold the roots (VS Code). It stops at 1500 folders with
+  a toast. Locked by `test:tree-fold` (every state of small trees: a click
+  always changes something), `test:tree-fold-ui` (slowed reads).
 - **Rename (F2, #156)**: command `file.rename` (renderer-only capture
   listener; skipped in inputs / the rename dialog). Tree rows are focusable
   (`tabIndex -1`, `data-path`): a focused row is renamed, else the current
@@ -1333,11 +1412,14 @@ guide/                 VitePress user tutorial + versioned current-app screensho
     `image-block`). Handles and badge are hidden on mobile/touch
     (`.app.is-ios` / `.app.is-android` / `.app.is-mobile`, `@media (pointer: coarse)`,
     skipped in `editor-dom-bindings.js`, and `pointerType === 'touch'` ignored).
-    `createImageResizeSyncPlugin()` keeps rendered `img` height synced with
-    `node.attrs.ratio` on undo/redo and source→rich updates (Crepe's
-    `ImageViewer` only reads `ratio` once inside `img.onLoad`) by inspecting
-    only `ratio` `AttrStep`s and replaced slices containing `image-block` (no
-    full-doc scan on typing). A lone inline image with marks (a linked
+    The size on screen is CSS only (user report 2026-12-25: a column made
+    narrower cut the sides off every picture — Crepe fixed the height in
+    pixels once, at load, with `object-fit: cover`; its 100 px floor cropped
+    banners and badges at any width): the node view puts `--hm-img-w`
+    (natural width) and `--hm-img-r` (ratio) on the wrapper
+    (`vite.milkdown-fixes.mjs`), app.css makes the width min(own, column) ×
+    ratio, at most the column, height auto. Never set a pixel height on an
+    image block again. Locked by `test:image-column-width-ui`. A lone inline image with marks (a linked
     image `[![](a)](url)`, bold, highlight) gets no presets and no handles:
     an image block has no marks and the conversion dropped the link; the
     conversion uses `imageBlockAttrs` (what the parse gives). The corner
@@ -3138,8 +3220,8 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   document order under the nearest heading: 批注 = `{==text==}{>>note<<}` and
   a bare `{>>note<<}`, 修改 = `{++ ++}` / `{-- --}` / `{~~old~>new~~}`;
   filters 全部 / 批注 / 修改. The list is read from the Markdown, not the DOM
-  (`lib/review-items.js` `listReviewItems`, linear, one line at a time like the
-  editor's per-text-node scan): nothing in fenced / indented code, `$$`,
+  (`lib/review-items.js` `listReviewItems`, linear, a paragraph at a time, a
+  table line by line): nothing in fenced / indented code, `$$`,
   HTML comments, front matter, inline code or `$…$`; empty contents as
   `getReviewMarkupDisplayParts` (a highlight with an empty note counts);
   escaped substitutions; CRLF offsets. Rich mode reads `tab.content` (300 ms
@@ -3159,6 +3241,24 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `==highlights==`, a phone layout of its own. Locked by
   `test:review-items`, `test:review-panel-ui`, `test:activity-bar-toggle-ui`,
   `test:panel-contrast-ui`, `test:keybindings`.
+- **Review marks go around the selection** (`applyReviewMarkupInView`,
+  editor-review.js; user report 2026-12-26: a selection over the line breaks of
+  ONE paragraph was refused as「单段选区」— a break reads as `\n` in
+  `textBetween` —, and one with bold or a link in it was replaced by its plain
+  text). The two delimiters are inserted, what they hold is never touched; they
+  carry only marks that go on at both sides and go outside inline code. One text
+  block: several paragraphs, code blocks and pictures are refused
+  (`review.inlineOnly`). So a marker may hold breaks, marks and atoms: every
+  reader scans the whole text block (`reviewBlockText`, ONE character per
+  position: `\n` = break, U+FFFC = atom / inline code), never a text node or a
+  line, and draws no decoration on a break (an empty box at the line's end).
+  The card changes such a text's note only; 完成 / 删除 take out the delimiters.
+  A substitution over several nodes was printed `{\~\~…\~>…\~\~}`:
+  `withPlainSubstitutions` (source-reprint/index.js) writes it plainly where
+  that reads back the same. Headings in the outline and the list are shown
+  without markers (`withoutReviewMarkup`). Locked by `test:review-selection-ui`
+  (4 kinds × 17 selections by real right-clicks, saved bytes, cold reopen, LF +
+  CRLF).
 - **File watcher must stay crash-proof.** chokidar recursively watching a tree
   with permission-protected paths throws a flood of `EACCES`/`EAGAIN`/`EBUSY`
   that, left unhandled, `abort()`s the whole main process on launch. The trap:
@@ -3515,12 +3615,193 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   just wrote (`lastExportPath`), never one from the renderer; a failed or
   missing open keeps the dialog with the reason. Locked by
   `test:pandoc-export-ui` (fake `pandoc` script, stubbed shell).
+- **AI chat, AI rewrite and the terminal panel** (2026-12-25,
+  [`docs/ai-and-agent-prd.md`](./docs/ai-and-agent-prd.md); two groups of
+  users: an API key / local model, or their own Agent in a terminal). Both off
+  by default (`settings.aiEnabled` / `terminalEnabled`, Settings › AI 与
+  Agent, desktop only); off = no button, menu item, command
+  (`setFeature` / `isFeatureOn` in command-definitions.js) and no code loaded.
+  - Panel (`components/assistant/AssistantPanel.jsx`, state in
+    `hooks/useAssistant.js`): right of `main.pane-center`, tabs AI 对话
+    (Mod+Alt+J) / 终端 (Ctrl+`); closed = hidden, the terminal goes on. Not in
+    secondary windows (they send it to main); the rewrite works there too.
+  - Rewrite (Mod+J, right-click › AI 改写): `editor-ai-range.js` marks the
+    range (a decoration, mapped through edits); 接受 replaces it in ONE step
+    and publishes the reprint; edited meanwhile → refused; tables, pictures,
+    formulas, code → a toast. Changed numbers / links / code need a second
+    click (`protected-facts.js`). The card is a layer in the editor's
+    scroller and gives the focus back to the text.
+  - Requests (`main/ai/ai-service.js`): two protocols, OpenAI-compatible and
+    Anthropic (official SDK with our `fetch`). Keys encrypted in
+    `userData/ai/credentials.json`, never sent to the renderer, only to the
+    host they were saved for; redirects refused; `http://` only for private
+    hosts. The result carries the WHOLE answer (`text`): stream events and
+    the invoke answer travel apart, and a rewrite was once accepted with its
+    first six characters only — never build the final text from events.
+    Answers show as text: no images loaded, no HTML.
+  - Services (`shared/ai/services.js`; user 2026-12-25: like 云同步, every logo
+    and command ready): 18 named ones + 其他, each with address, key page,
+    logo (`assets/ai-providers`, sources in its README), one line, what to
+    prepare; `components/settings/AiServices.jsx` uses the `.sync-provider-*`
+    cards. A new service needs all of these, in both languages
+    (`service-strings.js`); `test:assistant-core` checks it. Never write a
+    model name in the code: `ModelPicker.jsx` reads the list once there is a
+    key (paste / leaving the field) and puts models that write no text aside
+    (`isChatModel`). A local program that does not run is a state, not an
+    error. Gemini and Grok answer a wrong key with HTTP 400. Checking the
+    addresses from plain Node fails now and then for Beijing (Node's 250 ms
+    connect attempt); ask from the app.
+  - Several at once (user 2026-12-26: neither could be opened twice; VS Code,
+    Cursor): both panes have a row of tabs with + (`PaneTabs.jsx`). A hidden
+    one goes on; a dot = being answered / something new (an answer, a bell).
+    Closing a conversation's tab keeps it in the history and lets its answer
+    finish; the open ones are back after a restart, terminals are not. Each
+    conversation keeps the service + model of its last question (`ai:run`
+    takes `model`), its draft and its scroll place. A terminal tab takes the
+    program's own title (OSC 0 / 2); a herdr session already open is shown,
+    not attached twice; closing asks about that terminal's program only
+    (`terminal:busy` with an id).
+  - Chat pane (`ChatPane.jsx`; user 2026-12-25: bubbles, icons, files and
+    folders, smooth text, history — finish the whole class, look at it):
+    conversations are not tied to a document (`useChats.js`; kept in
+    `userData/ai/chats/<id>.json` + index, `main/ai/chat-store.js`; saved
+    every 3 s while an answer runs, at once when it ends). Files / folders are
+    read when the question goes (`main/ai/attachments.js`, `ai:collect`): the
+    text of an unsaved tab instead of the disk's, the current document never
+    twice, 300 000 characters together, relative paths only.
+    `lib/assistant/stream-text.js` closes half-written Markdown before it is
+    drawn (`settleMarkdown`) and splits the answer so only its last block is
+    read again; a new mark needs a case in `test:ai-chats` (every prefix of an
+    answer: no symbol shows, text never goes back). The chat's own buttons
+    are a portal into the panel's head (`slot`).
+  - 插入文档 of an answer (user 2026-12-26: it went in with no caret in the
+    text — to the document's first line, off screen — and nothing said where;
+    `editor-insert-spot.js`, source mode `lib/assistant/source-insert.js`,
+    drawn by `insert-spot.js` over the page). Hovering names the place in words
+    and marks it (a line between blocks, a caret in a text); a click inserts,
+    scrolls there, tints it for 5 s with 撤销 beside it. A caret counts only
+    where the user clicked / typed (`touched`, by tab) or away from the
+    document's start; else the end. Selected text is never replaced; the
+    answer goes exactly where the caret is: one paragraph into the text,
+    several blocks between the halves of the paragraph (user 2026-12-27: they
+    went below it, while the words said "at the cursor"), also in a quote or
+    an item; the end of a list's / quote's last line = below the whole of it.
+    A heading, a table, code take none: below it, and the words say that. 撤销 does nothing once
+    something was edited since (`undoDepth`).
+    Bubbles are as wide as their text; a wide panel keeps an 800 px column.
+    Icon buttons say what they do through `data-tip` (`tips.js`, 0.3 s), not
+    `title`; the words come back when the list stops gliding under a
+    resting pointer (a pointer at rest sends no event). Locked by `test:ai-insert-ui` (LF + CRLF, source, large file).
+  - `/` commands (`lib/assistant/chat-commands.js`): name, English or pinyin;
+    `、` counts as `/`; Enter sends, Tab adds a request; the talk shows the
+    command's name, the model gets the whole text; `@` opens the picker.
+    Agents with a start command and a logo: `lib/assistant/agents.js`.
+  - Terminal (`TerminalPane.jsx`, xterm; `main/terminal/`): node-pty in a
+    utilityProcess; only the main window may open one. Local shell, the
+    system's `ssh`, herdr itself (every running one: `herdr` / `herdr session
+    attach <name>`; user 2026-12-25: only single Agents could be opened) or one
+    Agent of it (`herdr agent list` / `terminal attach`). Mouse in pixels
+    (mode 1016, Claude Code): herdr needs the pty's pixel size, which node-pty
+    leaves 0 — `terminal-host.js` sets it, `lib/assistant/terminal-pixels.js`
+    keeps every size and position on whole pixels per cell. Copying and
+    scrolling as in Ghostty (user 2026-12-26: text selected in herdr could not
+    be copied, scrolling was dull): what a program copies comes as OSC 52,
+    which xterm drops (`terminal-clipboard.js`; writing only, a question gets
+    no answer); xterm counts a trackpad at 0.3 and sends one report per event
+    however far it went, so on macOS `terminal-wheel.js` counts it twice and
+    sends every row (a synthetic one-line wheel event each; plain scrollback
+    stays xterm's). Option + drag selects over a program that has the mouse.
+    Drawn by `@xterm/addon-webgl` while shown (about a quarter less CPU per
+    painted frame), elements without it; CDP's emulated device scale draws it
+    at the wrong size — test with `--force-device-scale-factor`.
+    Its colours are a setting of their own (`settings.terminalTheme`, user
+    2026-12-26; `lib/assistant/terminal-themes.js`, values from the theme files
+    Ghostty ships, never from memory; '' = the app's look read from the page;
+    contrast ≥ 4.5 kept, as in VS Code).
+    Text selected in the document (user 2026-12-26: like the chat's chip)
+    waits as a chip in the terminal's foot and goes in with the FIRST WORDS
+    typed to an Agent (`typing-gate.js`, `term.onData`: after an input method,
+    ahead of the word, one bracketed paste), not with the selection itself:
+    what is in a terminal cannot be taken back. Not before `/…`, `!…` or a
+    digit (a menu), not into a plain shell (`agentListens`: the program in
+    front, asked again every 2 s while the chip waits), not above 20 000
+    characters; `settings.terminalSelection` turns it off. It never saves the
+    file; unsaved changes are said in the text. The foot keeps its height: a
+    row of its own would resize the program at every selection.
+    `hooks/useSelectedText.js` is shared with the chat.
+    Pictures (user 2026-12-26: a screenshot could not be pasted to Claude Code
+    in herdr on the mini). A terminal carries text only, and the Agent looks in
+    the clipboard of the computer IT runs on. A pasted (⌘V, on macOS over ssh
+    ⌃V too, `terminal:clipboardImage`) or dropped picture goes over ssh's stdin
+    into `~/.cache/horsemd/images` there (`main/terminal/terminal-images.js`:
+    size checked, ours older than 7 days removed, ≤ 30 MB, BatchMode: SSH key
+    needed), local ones into the temp folder; then the paths go in as ONE
+    bracketed paste, blanks between them (Claude Code: `[Image #1] [Image
+    #2]`; with line breaks it takes none). Text that comes with a picture
+    (Excel) stays text. A paste event can come empty while the clipboard is
+    full (once in 30): it is asked for once more.
+    Files dropped on the panel (user 2026-12-28: from WeChat or the desktop
+    they were opened in the editor) are the panel's, wherever on it they are let
+    go: `useDropOpen` leaves `.hm-assistant` out, `AssistantPanel` takes the
+    drag and hands `[{ file, path }]` (`lib/panel-drop.js`) to the pane in front
+    (`drops`), with words of its own over it. Conversation = attached (text
+    only); terminal = the paths, one paste, no Enter. A tree row carries
+    `application/x-horsemd-path` and allows `move` only (another `dropEffect`
+    refuses the drop). On another computer (`terminal-files.js`): the place in
+    the shared folder when it is there, else a copy by tar over ssh in
+    `~/.cache/horsemd/files/drop-…` (7 days, ≤ 300 MB / 20 000 files; folders
+    too), said as a copy: what an Agent changes there stays there. Pasted
+    files the same (`copiedFiles`: each must be on the disk). Locked by
+    `test:panel-drop-ui`.
+    A path or URL on several rows is copied whole by a double click on any of
+    them (user 2026-12-27; `lib/assistant/terminal-wrapped.js`). Claude Code
+    breaks its lines itself (no soft wrap to follow) and copies the clicked row
+    only, in every terminal; its own DRAG joins them. When its OSC 52 (or ⌘C of
+    xterm's selection) carries what was double-clicked, the other rows' parts
+    are added from the screen: only where the next piece had no room left,
+    inside the pane's / column's borders, not into another item or path. OSC 8
+    says a URL exactly (Claude Code marks URLs, not paths). A path is then asked
+    for (`terminal:firstPath`: here, else over ssh) and another reading that
+    exists replaces the guess. Locked by `test:terminal-wrapped`,
+    `test:terminal-wrapped-ui`.
+    填入批注 saves the document, maps the path (`remotePath`),
+    checks the file there and never presses Enter. It gives the notes and the
+    file's path ONLY (`annotationPrompt`; user 2026-12-26: what to do with them
+    is theirs to say) and ends with a line break for the user's own words. EVERY paste goes through
+    `terminalSafeText` (xterm keeps an `ESC[201~` in it, which ends the
+    bracketed paste); without bracketed paste it becomes one line. Keys in
+    the terminal belong to the program (`keybindingMatchesEvent`; Windows /
+    Linux menu shortcuts via `setIgnoreMenuShortcuts`). A running local
+    program asks before closing / quitting.
+  - Packaging: `npmRebuild: false` (node-pty is N-API; electron-builder's
+    node-abi does not know Electron 45). A platform's `files` list needs
+    `out/**/*` first: with only `!` patterns electron-builder packs the whole
+    repo. terminal-host runs from app.asar on macOS and from the unpacked
+    folder elsewhere (`terminalHostModulePath`); `scripts/fix-node-pty.mjs`
+    restores spawn-helper's execute bit. Check a packaged app with
+    `HM_TEST_APP_EXE=… npm run test:terminal-ui`.
+  - Prompts (`lib/assistant/prompts.js`, `prompt-strings.js`,
+    `settings/PromptSettings.jsx`; user 2026-12-27): every text HorseMD sends
+    for the user is theirs to change in Settings › 提示词 — terminal notes /
+    selection, `/` commands, rewrite actions, standing wishes, 复制给 AI — with
+    own ones added and unused ones hidden. `settings.aiPrompts` holds only what
+    differs ('' = ready-made, so better defaults and the language still
+    apply). A new text we send gets a `pr.default.*` / `chat.cmdText.*` string
+    and a row there, never a literal in the code. `fillTemplate`: one pass,
+    `{文件}` and `{file}` alike; a text without its main token gets the content
+    at the end. Fixed, and said on the page: the rewrite's output rules (the
+    card replaces text with the answer) and the chat's safety line.
+  Not done: per-change review of an Agent's edits (PRD 4.4), phones. Locked by `test:ai-service`, `test:ai-chats`, `test:ai-ui`,
+  `test:assistant-core`, `test:prompt-settings-ui`, `test:terminal-commands`,
+  `test:terminal-ui` (a
+  stand-in `ssh` / `herdr`; PowerShell on Windows), `test:panel-contrast-ui`.
 - **AI Phase 0** (`src/shared/ai-contracts.js` + `src/main/ai/`): pure, no-UI,
   no-network contracts (`AiRequest`, `ProviderAdapter`, `ContextSnapshot` with
-  sha256 revision, `ChangeProposal` with before-check + stale refusal). **Not
-  user-facing yet** — future Provider/key/network/UI must not bypass revision
-  validation and `ChangeProposal`. See
-  [`docs/ai-vmark-phase-plan.md`](./docs/ai-vmark-phase-plan.md).
+  sha256 revision, `ChangeProposal` with before-check + stale refusal). Not
+  used by the features above (their range is checked in the live document);
+  meant for the per-change review. The phases in
+  [`docs/ai-vmark-phase-plan.md`](./docs/ai-vmark-phase-plan.md) are replaced
+  by the PRD.
 - **Export save-dir remembering** (`export-prefs.js` + `export-prefs-logic.js`):
   PDF/HTML/Pandoc save dialogs default to the source Markdown's folder, and the
   choice is remembered **per file** — the same file keeps its chosen folder, but

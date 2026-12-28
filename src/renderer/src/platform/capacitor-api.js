@@ -19,6 +19,7 @@ import { StatusBar, Style } from '@capacitor/status-bar'
 import { Share } from '@capacitor/share'
 import { FilePicker } from '@capawesome/capacitor-file-picker'
 import { fireToast } from '../ui.js'
+import { compareTreeNodes } from '../../../shared/natural-compare.js'
 import { searchFiles } from '../../../main/globalsearch-core.js'
 import { STORE_SETUP_FILES, storeDirectory } from './mobile-sync/store-location.js'
 
@@ -294,7 +295,7 @@ const readTree = async (dir) => {
       if (e.type === 'dir') nodes.push({ name: e.name, path: full, type: 'dir', children: null })
       else if (MD_RE.test(e.name)) nodes.push({ name: e.name, path: full, type: 'file' })
     }
-    return nodes.sort((a, b) => (a.type !== b.type ? (a.type === 'dir' ? -1 : 1) : a.name.localeCompare(b.name)))
+    return nodes.sort(compareTreeNodes)
   }
   let files
   try {
@@ -309,11 +310,7 @@ const readTree = async (dir) => {
     if (e.type === 'directory') nodes.push({ name: e.name, path: full, type: 'dir', children: null })
     else if (MD_RE.test(e.name)) nodes.push({ name: e.name, path: full, type: 'file' })
   }
-  nodes.sort((a, b) => {
-    if (a.type !== b.type) return a.type === 'dir' ? -1 : 1
-    return a.name.localeCompare(b.name)
-  })
-  return nodes
+  return nodes.sort(compareTreeNodes)
 }
 
 const listFilesFlat = async (root, dir, acc, depth) => {

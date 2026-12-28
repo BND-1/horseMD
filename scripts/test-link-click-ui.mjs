@@ -277,6 +277,9 @@ try {
   await pressKey(send, { key: 'Escape' })
   assert.equal((await card()).shown, false, 'Esc did not close the fields')
   assert.equal(await app.evaluate("!!document.querySelector('.status-dot.mod')"), false, 'Esc changed the document')
+  // ProseMirror puts its selection back 20 ms after it gets the focus: on a
+  // busy machine the click below came before that and was undone.
+  await sleep(150)
   await caretAtEnd('新链接')
   await pressKey(send, { key: 'ArrowLeft', modifiers: 8 })
   await pressKey(send, { key: 'ArrowLeft', modifiers: 8 })

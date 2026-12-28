@@ -12,10 +12,10 @@
 // nearest heading at or before the item ('' / -1 before the first one).
 //
 // What counts is what the rich editor draws as review markup
-// (editor-review-decorations.js runs scanReviewMarkup on each text node):
-//  - Items are found line by line with scanReviewMarkup: a text node never
-//    holds a line break (a soft break is its own node), so a marker that
-//    spans lines is plain text in the editor too.
+// (editor-review-decorations.js runs scanReviewMarkup on each text block):
+//  - Items are found paragraph by paragraph with scanReviewMarkup: a marker
+//    may go over the line breaks of its paragraph (2026-12-26), never into
+//    another block; a table line by line.
 //  - Nothing inside a fenced or indented code block, a `$$` block, an HTML
 //    comment or the front matter: those are CodeMirror blocks or atoms whose
 //    text the decorations never reach. Nor in inline code or `$…$`: a code
@@ -32,7 +32,7 @@
 // fingerprint, not a full CommonMark parser); inline code and math are
 // paired per paragraph with memoized closer searches, so a long document or
 // a paragraph full of unmatched backticks stays linear.
-import { REVIEW_KINDS, scanReviewMarkup } from '../reviewMarkup.js'
+import { REVIEW_KINDS, scanReviewMarkup, withoutReviewMarkup } from '../reviewMarkup.js'
 import { inlineOpenedMathCloses, mathCloseIndex, mathOpenLine } from './math-flow.js'
 
 export const REVIEW_ITEM_CATEGORIES = Object.freeze({ comment: 'comment', change: 'change' })
@@ -45,7 +45,7 @@ export function reviewItemCategory(kind) {
 
 // Any CriticMarkup opener (also the escaped substitution `{\~\~`).
 const OPENER = /\{(?:\+\+|--|~~|==|>>|\\~\\~)/
-const ESCAPED_SUBSTITUTION = /\{\\~\\~(.*?)\\~>(.*?)\\~\\~\}/g
+const ESCAPED_SUBSTITUTION = /\{\\~\\~([\s\S]*?)\\~>([\s\S]*?)\\~\\~\}/g
 
 // ---------------------------------------------------------------- lines
 
@@ -113,7 +113,7 @@ const THEMATIC_BREAK = /^(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/
 const FENCE_OPEN = /^(`{3,}|~{3,})(.*)$/
 
 function cleanHeading(value) {
-  return String(value || '')
+  return withoutReviewMarkup(value)
     .replace(/(?:^|[ \t]+)#+[ \t]*$/, '')
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
@@ -200,6 +200,9 @@ function insideRanges(ranges, offset) {
 
 // ------------------------------------------------------------- markers
 
+const TABLE_DELIMITER = /^[ \t>]*\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/
+// A line break and what the next line starts with (`> `, an indent).
+const oneLine = (value) => value.replace(/[ \t]*(?:\r\n|\r|\n)[ \t>]*/g, ' ')
 const unescapeTildes = (value) => value.replace(/\\~/g, '~')
 
 function lineMarkers(line) {
@@ -260,10 +263,9 @@ export function listReviewItems(markdown) {
 
   let heading = ''
   let headingStart = -1
-  const scanLine = (index, excluded) => {
-    if (!lineHasBrace(index)) return
-    const base = starts[index]
-    const line = lineText(index)
+  const scanLines = (first, last, excluded) => {
+    const base = starts[first]
+    const line = text.slice(base, ends[last])
     if (!OPENER.test(line)) return
     for (const marker of lineMarkers(line)) {
       const start = base + marker.start
@@ -275,10 +277,10 @@ export function listReviewItems(markdown) {
         start,
         end,
         raw: text.slice(start, end),
-        quote: marker.quote,
-        comment: marker.comment,
-        oldText: marker.oldText,
-        newText: marker.newText,
+        quote: oneLine(marker.quote),
+        comment: oneLine(marker.comment),
+        oldText: oneLine(marker.oldText),
+        newText: oneLine(marker.newText),
         heading,
         headingStart
       })
@@ -326,7 +328,10 @@ export function listReviewItems(markdown) {
     for (let k = first; k <= last && !hasBrace; k += 1) hasBrace = lineHasBrace(k)
     if (!hasBrace) return
     const excluded = inlineExclusions(text, starts[first], ends[last], commentCache)
-    for (let k = first; k <= last; k += 1) scanLine(k, excluded)
+    let table = false
+    for (let k = first + 1; k <= last && !table; k += 1) table = TABLE_DELIMITER.test(lineText(k))
+    if (table) for (let k = first; k <= last; k += 1) scanLines(k, k, excluded)
+    else scanLines(first, last, excluded)
   }
 
   for (; index < count; index += 1) {
@@ -431,7 +436,7 @@ export function listReviewItems(markdown) {
       flushParagraph()
       heading = cleanHeading(atx[2] || '')
       headingStart = starts[index]
-      if (lineHasBrace(index)) scanLine(index, inlineExclusions(text, starts[index], ends[index], commentCache))
+      if (lineHasBrace(index)) scanLines(index, index, inlineExclusions(text, starts[index], ends[index], commentCache))
       previous = 'block'
       continue
     }
