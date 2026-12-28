@@ -1,27 +1,23 @@
 ---
-title: 移动端分享
-description: 在 iOS 和 Android 中把 HorseMD 文档导出到文件、网盘或其他应用。
+title: 手机上导出和分享
+description: 在 iPhone、iPad 和 Android 上分享 Markdown，导出 PDF 和 HTML。
 ---
 
-# 移动端分享
+# 手机上导出和分享
 
-<span class="version-badge">适用于 HorseMD v0.12.10</span>
+<span class="version-badge">适用于 HorseMD v0.15.0（手机版）</span>
 
-移动端底部的“导出”会调用系统分享面板。文档尚未保存时，HorseMD 会先要求保存并确定文件名。
+在 iPhone、iPad 和 Android 上，点底部的“分享”，可以选择：
 
-可以在系统分享面板中选择：
+- **分享 Markdown**：把文档本身发出去。
+- **导出 PDF**：先看分页预览，调好纸张、边距和字号，再点“导出并分享”。
+- **导出 HTML**：先看网页预览，选好样式，再点“导出并分享”。
 
-- 存储到文件或公共文件夹。
-- 发送到网盘、邮件或聊天应用。
-- AirDrop 到其他 Apple 设备。
-- 交给其他 Markdown 或文本工具打开。
+导出后会打开系统的分享面板，可以存到“文件”或公共文件夹，发到微信、邮件、网盘，或者隔空投送给别的 Apple 设备。
 
-## Android 建议
+## 和电脑版的区别
 
-Android 应用目录可能无法被普通文件管理器直接访问。需要把文件拿到 HorseMD 外部时，优先使用导出/分享，而不是寻找 `Android/data` 内部路径。
+- 手机上的 PDF 没有页眉页脚文字和书签，只有页码。
+- 图片（PNG）、Word、EPUB 等格式只能在电脑上导出，手机上也没有打印。
 
-## iOS 建议
-
-iOS 保存的文档可以在系统“文件”应用的“我的 iPhone/iPad → HorseMD”中查看。分享可以额外复制到 iCloud Drive 或其他位置。
-
-分享导出的是当前保存内容。看到“已修改”时先保存，避免发送旧版本。
+分享的是保存过的内容。看到“已修改”时先保存，避免发出旧版本。

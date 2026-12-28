@@ -5,7 +5,7 @@ description: HorseMD 价格、隐私、平台、格式兼容和功能范围常�
 
 # 常见问题
 
-<span class="version-badge">适用于 HorseMD v0.13.29（桌面版）</span>
+<span class="version-badge">适用于 HorseMD v0.15.0</span>
 
 ## HorseMD 收费吗
 
@@ -13,19 +13,23 @@ description: HorseMD 价格、隐私、平台、格式兼容和功能范围常�
 
 ## 文档会上传到服务器吗
 
-桌面文件直接保存在你选择的磁盘位置。HorseMD 不要求登录或云端同步。只有你主动使用网络图片、自定义图床命令、打开外部链接或检查 GitHub 更新时会发生相应网络访问。
+不会自动上传。文件直接保存在你选择的磁盘位置，HorseMD 不要求登录。只有你自己打开云同步、AI、图床，或者文档里有网络图片、检查更新时，才会访问网络。用 AI 时，只有你要求发送的内容会发给你选的那家服务，见[会发送什么](/ai/#会发送什么)。
+
+## HorseMD 的 AI 要钱吗
+
+HorseMD 不收钱。联网的 AI 服务要用你自己的 API key，费用由那家服务收；用 Ollama 或 LM Studio 在自己电脑上运行模型不用付费。AI 默认是关闭的，不打开就完全看不到。见 [AI 与终端](/ai/)。
 
 ## 支持哪些平台
 
-桌面 `v0.13.29` 提供 Windows x64、macOS Apple Silicon、macOS Intel 和 Linux amd64 安装包；Android 公开 APK 当前仍为 `v0.12.10`。iOS 需要 Xcode 开发安装。Linux 用户应从官方 Release 下载经过 Ubuntu Runner 校验的 `.deb`。
+电脑版支持 Windows x64、macOS 13 及以上（Apple 芯片和 Intel）、Linux（Ubuntu / Debian 的 `.deb` 和 Arch 的安装包）。手机版支持 Android（APK 或 Google Play 内测）和 iPhone、iPad（App Store，中国大陆区暂未上架）。
 
 ## 能直接替代 Typora 吗
 
-HorseMD 支持所见即所得、表格、代码、公式、Mermaid、自定义主题和 PDF 导出，并增加标签页、多根工作区、分屏和审阅。但不同 Markdown 引擎对 HTML、主题 CSS 和扩展语法的处理可能不同，迁移重要文档前应保留备份。
+HorseMD 支持所见即所得、表格、代码、公式、Mermaid、自定义主题和 PDF 导出，并增加标签页、多个文件夹的工作区、分屏、审阅、云同步、AI 和终端。但不同 Markdown 引擎对 HTML、主题 CSS 和扩展语法的处理可能不同，迁移重要文档前应保留备份。
 
 ## 支持云同步吗
 
-桌面端可以为你明确选择的文件夹连接 WebDAV 或 S3 兼容存储，默认会自动同步（保存后、打开软件和切回窗口时），也可以随时手动同步；少数服务商要求时也可填写可选 User-Agent。它不需要 HorseMD 账号，也不会扫描电脑上的其他目录。当前不提供移动端同步或端到端加密；完整步骤见[云同步文件夹](/basics/cloud-sync)。
+可以为你明确选择的文件夹连接 WebDAV 或 S3 兼容存储，默认会自动同步（保存后、打开软件和切回窗口时），也可以随时手动同步；少数服务商要求时也可填写可选 User-Agent。它不需要 HorseMD 账号，也不会扫描电脑上的其他目录。手机版也能同步，电脑和手机都支持端到端加密。完整步骤见[云同步文件夹](/basics/cloud-sync)。
 
 ## 可以编辑普通文本吗
 

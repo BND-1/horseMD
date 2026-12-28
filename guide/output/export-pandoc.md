@@ -5,7 +5,7 @@ description: 安装并连接 Pandoc，将 Markdown 导出为 Word、LaTeX、EPUB
 
 # 使用 Pandoc 导出
 
-<span class="version-badge">适用于 HorseMD v0.12.51</span>
+<span class="version-badge">适用于 HorseMD v0.15.0</span>
 
 HorseMD 不会在安装包中捆绑 Pandoc。你可以自行安装官方 Pandoc，然后由 HorseMD 调用本机工具完成格式转换。
 

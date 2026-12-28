@@ -5,7 +5,7 @@ description: HorseMD 桌面端常用快捷键完整速查。
 
 # 快捷键
 
-<span class="version-badge">适用于 HorseMD v0.12.10</span>
+<span class="version-badge">适用于 HorseMD v0.15.0</span>
 
 表格中的 `Ctrl/Cmd` 表示 Windows 使用 Ctrl、macOS 使用 Command。
 
@@ -44,15 +44,28 @@ HorseMD 会阻止普通单字母、`Enter`、`Tab`、`Esc`、复制、粘贴、�
 | --- | --- |
 | 命令面板 | `Ctrl/Cmd+P` |
 | 查找 | `Ctrl/Cmd+F` |
+| 在工作区里搜索 | `Ctrl/Cmd+Shift+F` |
 | 加粗 | `Ctrl/Cmd+B` |
 | 重命名文件 | `F2` |
 | 切换侧边栏 | `Ctrl/Cmd+Shift+B` |
 | 切换大纲 | `Ctrl/Cmd+Shift+L` |
 | 大纲全部展开 / 全部折叠 | `Ctrl/Cmd+Alt+]` / `Ctrl/Cmd+Alt+[` |
 | 切换源码模式 | `Ctrl/Cmd+/` |
+| 阅读模式 | `Ctrl/Cmd+Shift+R` |
+| 全屏模式 | `Ctrl/Cmd+Shift+Enter` |
 | 标题 1～6 | `Ctrl/Cmd+1`～`Ctrl/Cmd+6` |
 | 转为正文 | `Ctrl/Cmd+0` |
 | 黄色高亮 | `Ctrl/Cmd+Alt+H` |
+
+## AI 与终端
+
+在“设置 › AI 与 Agent”里打开后才有：
+
+| 操作 | 快捷键 |
+| --- | --- |
+| AI 对话 | `Ctrl/Cmd+Alt+J` |
+| AI 改写 | `Ctrl/Cmd+J` |
+| 终端 | `` Ctrl+` `` |
 
 ## 输出
 

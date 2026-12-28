@@ -1,6 +1,6 @@
 # HorseMD 使用教程
 
-HorseMD 是一款免费、开源、不需要账号的 Markdown 编辑器。本教程适用于 HorseMD v0.12.10，覆盖安装、文件管理、富文本与源码编辑、工作区、效率工具、输出、外观、移动端和故障排查。
+HorseMD 是一款免费、开源、不需要账号的 Markdown 编辑器。本教程适用于 HorseMD v0.15.0，覆盖安装、文件管理、富文本与源码编辑、工作区、效率工具、AI 对话与改写、终端与 Agent、输出、外观、手机版和故障排查。
 
 - 教程首页：https://guide.horsemd.yangsir.net/
 - 快速开始：https://guide.horsemd.yangsir.net/getting-started/
@@ -13,6 +13,11 @@ HorseMD 是一款免费、开源、不需要账号的 Markdown 编辑器。本�
 - 查找与替换：https://guide.horsemd.yangsir.net/productivity/find-and-replace
 - 大纲：https://guide.horsemd.yangsir.net/productivity/outline
 - 审阅：https://guide.horsemd.yangsir.net/productivity/review
+- AI 与终端总览：https://guide.horsemd.yangsir.net/ai/
+- AI 对话：https://guide.horsemd.yangsir.net/ai/chat
+- AI 改写：https://guide.horsemd.yangsir.net/ai/rewrite
+- 终端与 Agent：https://guide.horsemd.yangsir.net/ai/terminal
+- 提示词：https://guide.horsemd.yangsir.net/ai/prompts
 - 快捷键：https://guide.horsemd.yangsir.net/productivity/shortcuts
 - 设置：https://guide.horsemd.yangsir.net/customization/settings
 - iOS：https://guide.horsemd.yangsir.net/mobile/ios

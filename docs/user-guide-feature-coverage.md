@@ -4,6 +4,13 @@
 >
 > 状态说明：**已复核**表示教程步骤和当前实现边界已核对；**待发布截图**表示正文可用，但下次正式发布需用新安装包确认并重拍受影响界面；**待专项复核**表示已有教程，尚未按本轮变更逐项对照。
 
+## 2026-12-28 / v0.15.0 全面更新
+
+- 新增「AI 与终端」一章五页（总览、AI 对话、AI 改写、终端与 Agent、提示词），界面文字和快捷键逐条对照源码。
+- 全部截图用正式签名的安装包重拍（2880×1800，20 张），由 `scripts/capture-guide-screenshots.mjs` 一次完成；旧目录 v0.6.0 – v0.12.48 已删除。
+- 改正说错的地方：手机版有云同步、PDF 和 HTML 导出；单击就能打开链接；更新可以在应用里下载安装；界面缩放不影响正文；安装包文件名不再写死版本号。
+- 没有核对到的：手机页没有在真机上逐条再走一遍，内容按 v0.14.3 – v0.14.5 的真机测试记录写。
+
 ## 2026-09-19 / 0.13.224 正式发布复核
 
 - `guide/editing/tables.md` 新增清空与重新填写说明，明确“否→空→是”、立即切源码、保存和冷重开范围；实际故障副本两种时序及独立样本已通过。
@@ -46,14 +53,15 @@
 | PDF 导出中心 | `hooks/usePdfExport.js`、`components/pdf-export/`、`main/pdf-export.js` | `guide/output/export-pdf.md` | 教程已对齐真实 Buffer、8–24pt 正文字号、整体缩放、表格列宽/行距、尺寸、目录页、书签、页码范围、图片、Mermaid 和长公式；下次正式发布仍需用最新安装包复核截图。 |
 | HTML 导出中心 | `hooks/useHtmlExport.js`、`hooks/useHtmlPreview.js`、`components/html-export/`、`main/html-export.js` | `guide/output/export-html.md` | 已用 0.12.48 新安装包和隔离测试文档复核正文、第一版边界及 1440×900 Studio 截图。 |
 | Pandoc 文档转换 | `hooks/usePandocExport.js`、`main/pandoc-export.js`、`main/subprocess.js` | `guide/output/export-pandoc.md`、`guide/customization/settings.md` | 自动检测、手动选择、格式与安全边界已复核；Pandoc 3.10.1 已实际生成并检查 docx、tex、epub，教程说明了 SVG 等资源可能需要额外转换工具。 |
+| AI 对话、AI 改写、终端、提示词 | `components/assistant/`、`main/ai/`、`main/terminal/`、`components/settings/PromptSettings.jsx` | `guide/ai/` 五页 | v0.15.0 新增，截图用示例服务和示例 Agent。 |
 | 富文本复制、移动分享 | `editor-copy.js`、`editor-dom-content.js`、`capacitor-api.js` | `guide/output/rich-copy.md`、`mobile-share.md` | 桌面三通道复制与长代码块系统剪贴板已专项复核；移动分享仍待真机复核。 |
 | 桌面 WebDAV / S3 云同步 | `useSyncWorkspaces.js`、`SyncSettings.jsx`、`main/sync/` | `guide/basics/cloud-sync.md`、`guide/troubleshooting/faq.md` | 已复核：明确工作区不会自动同步、根目录唯一 `.horsemd/workspace.json`、WebDAV/S3、可选 User-Agent、上传/下载/双向同步、远端清空保护、冲突回收和仅桌面端。 |
-| iOS / Android 只读与平台边界 | `capacitor-api.js`、`mobileReadOnly`、移动壳 | `guide/mobile/ios.md`、`android.md` | 已复核：只读模式和“移动端不提供云同步”已写明；真机发布前仍需手测。 |
+| iOS / Android 只读与平台边界 | `capacitor-api.js`、`mobileReadOnly`、移动壳 | `guide/mobile/ios.md`、`android.md` | v0.15.0 重写：打开手机里的文件和文件夹、云同步、导出、只读锁；真机发布前仍需手测。 |
 
 ## 不进入用户教程的项目
 
 | 项目 | 原因 | 文档位置 |
 | --- | --- | --- |
-| AI 文档助手、Provider、Agent、插件生态 | Phase 0 只有请求契约、上下文快照和变更提案纯函数，尚无用户入口、密钥或网络请求。 | `docs/ai-product-architecture.md`、`docs/ai-vmark-phase-plan.md`、`docs/ai-readiness-audit.md`、`ROADMAP.md` |
+| 插件生态、逐处看 Agent 的改动 | 还没有用户入口。 | `docs/ai-and-agent-prd.md`、`ROADMAP.md` |
 | 云同步 v2 决策与实现细节 | 用户教程只说明安全行为；manifest、策略和恢复状态机属于开发实现。 | `docs/cloud-sync-v2-prd.md`、`docs/cloud-sync-v2-architecture.md` |
 | 编辑器保真、模式切换和表格根因报告 | 用户需要知道结果与限制，不需要内部算法和故障历史。 | `docs/markdown-source-preservation.md`、`docs/issue-86-table-save-report.md` |

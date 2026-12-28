@@ -5,9 +5,9 @@ description: 在 Apple 芯片或 Intel Mac 上安装 HorseMD。
 
 # macOS 安装
 
-<span class="version-badge">适用于 HorseMD v0.14.8</span>
+<span class="version-badge">适用于 HorseMD v0.15.0</span>
 
-先根据[下载正确的版本](/getting-started/download)选择 Apple 芯片或 Intel 安装包。
+先根据[下载正确的版本](/getting-started/download)选择 Apple 芯片或 Intel 安装包。需要 macOS 13 或更新的系统。
 
 ## 安装应用
 

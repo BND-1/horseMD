@@ -9,6 +9,7 @@ HorseMD 官网负责产品介绍和下载，`guide/` 是面向普通用户的独
 - `basics/`：界面、文件、工作区、标签和编辑模式。
 - `editing/`：Markdown 内容块、图片、链接和附件。
 - `productivity/`：查找、大纲、命令面板、审阅和快捷键。
+- `ai/`：AI 对话、AI 改写、终端与 Agent、提示词。
 - `output/`：富文本复制、PDF、HTML、Pandoc 文档转换和移动分享。
 - `customization/`：主题、字体和设置。
 - `mobile/`：iOS 与 Android 的平台差异。
@@ -20,36 +21,24 @@ HorseMD 官网负责产品介绍和下载，`guide/` 是面向普通用户的独
 
 ## 截图标准
 
-- 必须从当前源码重新构建并安装的 `/Applications/HorseMD.app` 采集，不能使用旧安装包或开发热更新窗口。
-- macOS 截图使用独立 `--user-data-dir`，避免个人工作区、最近文件和设置进入公开图片。
-- 标准尺寸为 1440×900，默认使用暖光主题。
-- 截图素材不能出现个人用户名、私人文件、真实项目路径或访问令牌。
-- 操作菜单必须通过真实点击和键盘事件打开，不能用 DOM 强行改成显示状态。
-- 每张截图都要在教程正文中使用；过期截图按版本目录保留或整体删除，不混用不同版本界面。
+- 从准备发布的安装包采集，不用开发热更新窗口。
+- 窗口 1440×900、2 倍精度，成品是 2880×1800 的 PNG（`guide/scripts/check-content.mjs` 会检查），默认暖光主题。
+- 截图里不能出现用户名、私人文件、真实路径、真实的 AI key 或别人的电脑名。
+- 菜单和弹层用真实的点击和键盘打开。
+- 每张截图都要在教程正文里用到；换版本时整个目录一起换，不混用不同版本的界面。
 
 ### 重新采集
 
-先运行应用回归并构建当前 arm64 目录包：
-
 ```bash
-npm run test:core
-CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:dir
+HM_TEST_APP_EXE=<HorseMD.app>/Contents/MacOS/HorseMD node scripts/capture-guide-screenshots.mjs
 ```
 
-按 `AGENTS.md` 的最新安装流程杀掉旧实例、覆盖 `/Applications/HorseMD.app`、清除 quarantine，确认 Info.plist 版本与根 `package.json` 一致。然后把
-`guide/public/downloads/HorseMD 教程工作区` 复制到 `/tmp/HorseMD 教程工作区`，用独立用户目录和 CDP 启动：
+脚本自己准备一切：独立的用户目录、教程工作区的副本（`/tmp/HorseMD/我的文档`）、一个假的 AI 服务、假的 `ssh` / `herdr` 和一个「改稿助手」Agent，拍完自动删除。教程的图放进 `guide/public/images/vX.Y.Z/`，官网和 README 的图放进 `website/assets/` 和 `docs/screenshots/`。
 
-```bash
-open -na /Applications/HorseMD.app --args \
-  --remote-debugging-port=9223 \
-  --user-data-dir=/tmp/horsemd-guide-profile \
-  '/tmp/HorseMD 教程工作区/HorseMD-教程示例.md'
-
-GUIDE_FIXTURE_DIR='/tmp/HorseMD 教程工作区' \
-CDP_PORT=9223 npm run guide:capture
-```
-
-截图脚本从根 `package.json` 读取版本，输出到 `guide/public/images/vX.Y.Z/`。完成后必须制作联系表或逐张查看，检查裁切、弹层位置、内容状态和路径隐私。
+- 只重拍几张：`ONLY=ai-chat,terminal`。
+- 想看拍摄现场：`KEEP=1` 保留临时目录。
+- 图里的回答是脚本里写好的，页面上要注明「示例」。
+- 拍完逐张看一遍：有没有切边、弹层位置、有没有露出不该露的路径。
 
 ## 版本发布清单
 

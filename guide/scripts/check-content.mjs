@@ -10,6 +10,7 @@ const contentDirs = [
   'basics',
   'editing',
   'productivity',
+  'ai',
   'output',
   'customization',
   'mobile',
@@ -117,8 +118,8 @@ for (const screenshot of screenshots) {
   const data = await fs.readFile(screenshot)
   const width = data.readUInt32BE(16)
   const height = data.readUInt32BE(20)
-  if (width !== 1440 || height !== 900) {
-    errors.push(`${path.relative(guideRoot, screenshot)}: expected 1440x900, got ${width}x${height}`)
+  if (width !== 2880 || height !== 1800) {
+    errors.push(`${path.relative(guideRoot, screenshot)}: expected 2880x1800, got ${width}x${height}`)
   }
   if (!referencedImages.has(screenshot)) {
     errors.push(`${path.relative(guideRoot, screenshot)}: screenshot is not used by any guide page`)

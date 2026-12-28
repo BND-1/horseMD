@@ -1,6 +1,11 @@
 # HorseMD AI 接手手册
 
-> **2026-11-17 当前状态（最新，优先于下面所有记录）**
+> **2026-12-28 当前状态（最新，优先于下面所有记录）**
+> - 发布 **v0.15.0**：AI 对话、AI 改写、终端面板、提示词设置（`docs/ai-and-agent-prd.md`），PlantUML，文件树排序，共享文件夹断开后保留。教程、README、官网、路线图同时重写，截图由 `scripts/capture-guide-screenshots.mjs` 一次拍完。
+> - 规则和踩坑的唯一权威是 `CLAUDE.md` 的 “Conventions & rules”；接下来做什么看 `ROADMAP.md`；每个版本改了什么看 `CHANGELOG.md`。HorseMD 在所有平台都免费，下文「买断」的说法已作废。
+> - 还没做：逐处接受 / 退回 Agent 的改动（PRD 4.4）。已知未修：Windows 超大文档在表格里点一下再切回富文本，页面停得偏下。
+>
+> **2026-11-17 当时的状态**
 > - 已发布 **v0.14.3**（2026-11-16）：标签页拖出成新窗口、手机云同步（`src/shared/sync` + 原生 HorseHttp / HorseSecureStore）、手机导出 PDF / HTML（原生 HorsePdf + pdf-lib）、导出带 YAML 属性表、多行纯文本粘贴。GitHub 有全平台安装包 + 安卓 APK + SHA256SUMS；官网 `website/` 要在 Air 上用 Vercel CLI 手动部署（不随推送更新，见 §「官网部署」下方说明）。
 > - v0.14.3 之后的修复：渲染进程崩溃后退出不再卡死（`render-process-gone`，`test:quit-trace-ui`）；打开文件不再先改写 CriticMarkup（`test:review-markup-open-ui`）。完整 UI 回归 5 会话 + 141 项全过（2026-11-16）。
 > - **iOS 上架进行中**（资料在 `~/vibe_the_wrold/App上架/`）：用户定了买断 $2.99、先不上中国大陆区（并行办 APP 备案）、隐私政策已上线 https://horsemd.yangsir.net/privacy 。App Store Connect 已填版本 0.14.3、构建 14003.1、三种语言的文字、分类、年龄分级、内容版权。还缺：截图（iPhone 6.9 寸、iPad 13 寸）、价格和地区、只有用户能做的付费协议 / 税务 / 银行 / 欧盟交易商信息 / 隐私问卷（网页）/ 审核联系电话。提交审核前必须问用户。

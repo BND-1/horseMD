@@ -5,7 +5,7 @@ description: 插入带语言高亮的代码块，使用 CodeMirror 编辑和复�
 
 # 代码块
 
-<span class="version-badge">适用于 HorseMD v0.13.29</span>
+<span class="version-badge">适用于 HorseMD v0.15.0</span>
 
 ## 插入代码块
 
@@ -35,6 +35,6 @@ description: 插入带语言高亮的代码块，使用 CodeMirror 编辑和复�
 
 HorseMD 会在文档解析时直接创建代码编辑器，避免滚到代码块附近后再挂载造成高度变化。选择代码或停留在代码块附近时，页面不应突然跳动。
 
-::: tip Mermaid 是特殊代码块
-语言为 `mermaid` 的代码块默认显示图表预览；语言为普通编程语言时显示代码。参见[公式与 Mermaid](/editing/math-and-mermaid)。
+::: tip 有些代码块会显示成图
+语言为 `mermaid`、`plantuml` 或 `svg` 的代码块默认显示成图；普通编程语言显示代码。参见[公式与图表](/editing/math-and-mermaid)。
 :::

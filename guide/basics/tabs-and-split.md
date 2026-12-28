@@ -5,7 +5,7 @@ description: 使用 HorseMD 标签页管理多个文件，并左右分屏编辑�
 
 # 标签页与分屏
 
-<span class="version-badge">适用于 HorseMD v0.13.29</span>
+<span class="version-badge">适用于 HorseMD v0.15.0</span>
 
 ## 使用标签页
 
@@ -19,7 +19,7 @@ description: 使用 HorseMD 标签页管理多个文件，并左右分屏编辑�
 - 拖动标签调整顺序。
 - 右键标签关闭其他文档或执行文件操作。
 
-设置页也是一个标签，但不会作为文档写入会话恢复列表。
+把标签拖出标签栏，可以变成单独的窗口，见[多个窗口](/basics/interface#多个窗口-电脑版)。
 
 ## 左右分屏
 

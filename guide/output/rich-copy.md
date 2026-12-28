@@ -5,7 +5,7 @@ description: 将 HorseMD 内容带格式复制到微信公众号、邮件、Noti
 
 # 富文本复制
 
-<span class="version-badge">适用于 HorseMD v0.13.228</span>
+<span class="version-badge">适用于 HorseMD v0.15.0</span>
 
 在桌面富文本模式选中内容后，右键选择菜单首项“复制”，也可以按 `Ctrl/Cmd+C`。HorseMD 会同时提供纯文本、带内联样式的 HTML 和内部使用的 Markdown，目标应用会选择自己支持的格式。
 

@@ -5,20 +5,20 @@ description: 根据平台（Windows、macOS、Linux、Android）选择 HorseMD �
 
 # 下载正确的版本
 
-<span class="version-badge">适用于 HorseMD v0.13.29（桌面版）</span>
+<span class="version-badge">适用于 HorseMD v0.15.0</span>
 
 打开 [HorseMD 官网](https://horsemd.yangsir.net/) 或 [GitHub Releases](https://github.com/BND-1/horseMD/releases/latest)。Release 页面中还会出现校验文件、源码压缩包和更新描述文件，普通用户只需要下载下表中的安装文件。
 
 | 你的设备 | 下载文件 | 不要选错 |
 | --- | --- | --- |
-| Windows 10/11，64 位 | `HorseMD-Setup-0.13.29.exe` | 不要下载 `.blockmap` |
-| Apple M1/M2/M3/M4 等芯片 | `HorseMD-0.13.29-arm64.dmg` | 文件名必须包含 `arm64` |
-| Intel 芯片 Mac | `HorseMD-0.13.29.dmg` | 文件名不包含 `arm64` |
-| Linux（Ubuntu/Debian，64 位） | `horse_0.13.29_amd64.deb` | 其他发行版见 Linux 安装页 |
+| Windows 10/11，64 位 | `HorseMD-Setup-版本号.exe` | 不要下载 `.blockmap` |
+| Apple M1/M2/M3/M4 等芯片 | `HorseMD-版本号-arm64.dmg` | 文件名必须包含 `arm64` |
+| Intel 芯片 Mac | `HorseMD-版本号.dmg` | 文件名不包含 `arm64` |
+| Linux（Ubuntu/Debian，64 位） | `horse_版本号_amd64.deb` | 其他发行版见 Linux 安装页 |
 | Linux（Arch / Manjaro，64 位） | `horse-0.13.251-x86_64.pkg.tar.xz` | v0.13.251 起提供，见 Linux 安装页 |
-| Android 手机或平板 | `HorseMD-0.12.10.apk` | 不要下载桌面安装包 |
+| Android 手机或平板 | `HorseMD-版本号-android.apk` | 不要下载桌面安装包 |
 
-`0.13.29` 本次提供桌面安装包；Android 公开 APK 暂时维持 `0.12.10`。不要因为版本号较小就把 Windows 或 macOS 安装包下载到手机上。
+文件名里的“版本号”是具体数字，比如 `0.15.0`，下载最新的一个就行。iPhone 和 iPad 从 [App Store](https://apps.apple.com/app/id6834731820) 下载。
 
 ## 查看 Mac 芯片
 

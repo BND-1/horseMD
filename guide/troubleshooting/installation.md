@@ -5,7 +5,7 @@ description: 处理 HorseMD 在 Windows、macOS 和 Android 上的常见安装�
 
 # 安装问题
 
-<span class="version-badge">适用于 HorseMD v0.12.10</span>
+<span class="version-badge">适用于 HorseMD v0.15.0</span>
 
 ## Windows 显示未知发布者
 
@@ -29,8 +29,8 @@ Apple 芯片必须使用 `arm64.dmg`；Intel Mac 使用不带 `arm64` 的文件�
 
 ## 检查更新仍显示最新版
 
-HorseMD 只通知新版本，不会自动下载。它读取 GitHub 最新正式 Release 并按语义版本比较。预发布和草稿不会推送。
+默认情况下，HorseMD 启动时检查一次，有新版本就提示，可以直接下载安装；状态栏的 GitHub 图标也会变成带红点的更新图标。也可以在“设置 › 关于 › 更新方式”里改成自动安装或手动检查。它读取 GitHub 最新正式版本，预发布和草稿不会推送。
 
-版本号按数字段比较，例如 `0.5.29` 大于 `0.5.5`。如果曾安装内部测试版本 `0.5.29`，正式发布 `0.5.5` 不会被视为更新；后续正式版本必须高于已分发测试版本。
+macOS 11 和 12 停留在 v0.14.22：之后的版本需要 macOS 13，在旧系统上会提示不能更新，不会装上打不开的版本。
 
 网络无法访问 GitHub API 时也可能检查失败。可以直接打开 [Releases](https://github.com/BND-1/horseMD/releases/latest) 查看。

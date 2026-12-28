@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <script>document.documentElement.classList.add('js')</script>
   <title>HorseMD — 一个窗口，装下所有 .md 文件</title>
-  <meta name="description" content="HorseMD：免费开源的 Typora 平替。标签页 + 文件树 + 所见即所得，Windows、macOS、Linux、Android 与 iOS。" />
-  <meta name="keywords" content="HorseMD,Markdown 编辑器,Typora 替代,WYSIWYG,标签页,文件树,开源" />
+  <meta name="description" content="HorseMD：免费开源的 Typora 平替。标签页 + 文件树 + 所见即所得，还有可选的 AI 对话、AI 改写和终端。Windows、macOS、Linux、Android 与 iOS。" />
+  <meta name="keywords" content="HorseMD,Markdown 编辑器,Typora 替代,WYSIWYG,标签页,文件树,AI 写作,Claude Code,开源" />
   <link rel="icon" type="image/png" href="./assets/icon.png" />
   <link rel="canonical" href="https://horsemd.yangsir.net/" />
   <!-- 给 LLM / 爬虫的 markdown 镜像入口 -->
@@ -38,7 +38,7 @@
     "url": "https://horsemd.yangsir.net/",
     "applicationCategory": "Productivity",
     "operatingSystem": "Windows, macOS (Apple Silicon & Intel), Linux (deb), Android, iOS (App Store)",
-    "softwareVersion": "0.12.46",
+    "softwareVersion": "0.15.0",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "license": "https://opensource.org/licenses/MIT",
     "downloadUrl": "https://github.com/BND-1/horseMD/releases/latest",
@@ -67,10 +67,11 @@
     <a class="nav-brand" href="#top" aria-label="HorseMD">
       <img src="./assets/icon.png" alt="" width="24" height="24" />
       <span class="brand-name">HorseMD</span>
-      <span class="brand-ver" id="navVersion">v0.12.46</span>
+      <span class="brand-ver" id="navVersion">v0.15.0</span>
     </a>
     <nav class="nav-links">
       <a href="#features" data-i18n="nav.features">特性</a>
+      <a href="#ai">AI</a>
       <a href="#themes" data-i18n="nav.themes">主题</a>
       <a href="https://guide.horsemd.yangsir.net/" data-i18n="nav.guide">教程</a>
       <a href="https://github.com/BND-1/horseMD" target="_blank" rel="noopener">GITHUB</a>
@@ -162,6 +163,8 @@
       <span>⌘P</span><span class="sep">·</span>
       <span>LaTeX</span><span class="sep">·</span>
       <span>Mermaid</span><span class="sep">·</span>
+      <span data-i18n="strip.ai">AI 对话</span><span class="sep">·</span>
+      <span data-i18n="strip.term">终端</span><span class="sep">·</span>
       <span data-i18n="strip.i18n">EN / 中文</span><span class="sep">·</span>
       <span data-i18n="strip.themes">6 套主题</span>
     </p>
@@ -182,12 +185,12 @@
           <span class="card-index">02</span>
           <h3 data-i18n="f2.title">文件夹工作区</h3>
           <p data-i18n="f2.body">整个文件夹挂在侧边栏，新建、重命名、删除都不用切出去。</p>
-          <kbd>Ctrl/⌘ B</kbd>
+          <kbd>Ctrl/⌘ Shift B</kbd>
         </article>
         <article class="card reveal">
           <span class="card-index">03</span>
           <h3 data-i18n="f3.title">所见即所得</h3>
-          <p data-i18n="f3.body">打字就渲染。表格、代码高亮、LaTeX、Mermaid、任务清单都认。</p>
+          <p data-i18n="f3.body">打字就渲染。表格、代码高亮、LaTeX、Mermaid、PlantUML、任务清单都认。</p>
           <kbd>/</kbd>
         </article>
         <article class="card reveal">
@@ -197,6 +200,27 @@
           <kbd>Ctrl/⌘ C</kbd>
         </article>
       </div>
+    </section>
+
+    <!-- ───────────── AI 与终端 ───────────── -->
+    <section class="section" id="ai">
+      <div class="section-head reveal">
+        <h2 data-i18n="ai.title"><span class="title-part">可以用 AI，</span><span class="title-part">也可以当它不存在</span></h2>
+        <p class="section-lead" data-i18n="ai.lead">默认关闭，不打开就完全看不到。打开以后，用你自己的 key，或者电脑上的本地模型。</p>
+      </div>
+      <div class="theme-stage reveal">
+        <div class="theme-shot">
+          <img src="./assets/ai_chat.png" alt="在文档右侧和 AI 讨论行程安排" class="on" loading="lazy" />
+          <img src="./assets/ai_rewrite.png" alt="" loading="lazy" />
+        </div>
+        <p class="stage-note" data-i18n="ai.chat.note">和 AI 聊这篇文档。Word、Excel、PDF、图片和整个文件夹也能拖进去问，回答一点就插进正文。</p>
+        <div class="theme-picker stage-picker" role="tablist" aria-label="AI">
+          <button class="swatch active" role="tab" data-img="ai_chat.png" data-note="ai.chat.note"><span data-i18n="ai.chat">AI 对话</span></button>
+          <button class="swatch" role="tab" data-img="ai_rewrite.png" data-note="ai.rewrite.note"><span data-i18n="ai.rewrite">AI 改写</span></button>
+          <button class="swatch" role="tab" data-img="terminal_agent.png" data-note="ai.term.note"><span data-i18n="ai.term">终端</span></button>
+        </div>
+      </div>
+      <p class="beta-note reveal" data-i18n="ai.foot">支持 DeepSeek、通义千问、Kimi、智谱、豆包、OpenAI、Claude、Gemini 等 18 家服务，也支持 Ollama 和 LM Studio 本地模型。只有电脑版有。图中的回答是示例。<a href="https://guide.horsemd.yangsir.net/ai/" target="_blank" rel="noopener">看教程 ↗</a></p>
     </section>
 
     <!-- ───────────── 主题 ───────────── -->
@@ -269,7 +293,7 @@
       <a href="https://github.com/BND-1/horseMD/releases" target="_blank" rel="noopener">RELEASES</a>
       <a href="https://github.com/BND-1/horseMD/issues" target="_blank" rel="noopener">ISSUES</a>
     </nav>
-    <span class="footer-ver" id="footVersion">v0.12.46</span>
+    <span class="footer-ver" id="footVersion">v0.15.0</span>
   </footer>
 
   <script src="./app.js" defer></script>

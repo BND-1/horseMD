@@ -1,11 +1,11 @@
 ---
-title: 公式与 Mermaid
+title: 公式与图表
 description: 使用 LaTeX 数学公式、Mermaid 和 PlantUML 图表，并查看全屏预览。
 ---
 
-# 公式与 Mermaid
+# 公式与图表
 
-<span class="version-badge">适用于 HorseMD v0.12.38</span>
+<span class="version-badge">适用于 HorseMD v0.15.0</span>
 
 ## 数学公式
 
@@ -48,6 +48,8 @@ f(x) = \int_0^1 x\,dx
 导出 PDF 时，段落公式会打印为渲染后的数学公式，不会打印 `$$...$$` 源码或公式块的“复制 / 编辑代码”等工具按钮。
 
 ## Mermaid 图表
+
+![Mermaid 和 PlantUML 图表](/images/v0.15.0/diagrams.png)
 
 创建语言为 `mermaid` 的围栏代码块：
 

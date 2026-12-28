@@ -270,7 +270,9 @@ Windows/Linux 下不再用系统原生的标题栏覆盖层，改由渲染层自
 
 > **关键时序**：`loaded` 必须在 `crepe.create()` 一完成（内容已进 DOM）就**用 `flushSync` 同步置 true**，而不是普通 `setState`。否则 React 会把它和紧随其后的重活（`getMarkdown()` 整篇序列化 + `onChange` 触发大纲/字数重算）批处理到一起，导致**正文已渲染、骨架屏却还压在上面几百毫秒**（切换源码↔富文本时尤其明显）。序列化/`onChange` 这步也推迟到下一帧再做，让骨架屏先消失。详见 [implementation-notes.md](./implementation-notes.md)。
 
-## 20. 更新提示（仅通知，不自动下载）+ 更新内容
+## 20. 更新：提示、下载安装、更新内容
+
+> 0.13.257 起可以在应用里直接下载安装（`main/updater.js`、`main/update-core.js`、`UpdateToast.jsx`），「设置 › 关于 › 更新方式」有提示 / 自动 / 手动三种。下面是最早那一版「仅提示」的实现，提示卡片和版本比较沿用至今。
 
 启动时查一次 GitHub 最新**正式** release（草稿/预发布被该接口排除），若有新版本则弹一个可关闭的"有新版本"提示;关掉后记住,不再骚扰。**不在应用内下载/安装**。提示里**自动展示该 release 的更新说明**(GitHub release notes),内容长则在卡片内滚动(细滚动条)。
 
@@ -536,3 +538,24 @@ Markdown 表格渲染更紧凑：去掉单元格内段落的 margin 和 Crepe �
 - 冲突保留双方版本；同步删除进入本地或远端 `.horsemd/trash/`，不直接永久删除。
 
 **验证**：`test-sync-plan`、`test-sync-engine`、`test-sync-workspaces`、`test-sync-credentials`、`test-webdav-provider`、`test-webdav-apache`、`test-webdav-electron-sync`、`test-s3-provider`、`test-s3-electron-sync`。其中后两条真实服务测试分别使用本机 Apache DAV 与 MinIO，以及两个隔离 Electron profile。
+
+## 43. AI 对话、AI 改写与终端（v0.15.0，仅桌面，默认关闭）
+
+产品设计和安全边界见 [ai-and-agent-prd.md](./ai-and-agent-prd.md)，约定和踩坑见 `CLAUDE.md` 的 “AI chat, AI rewrite and the terminal panel”。
+
+| 功能 | 主要文件 | 自动化测试 |
+| --- | --- | --- |
+| 面板、开关、多标签 | `components/assistant/AssistantPanel.jsx`、`PaneTabs.jsx`、`hooks/useAssistant.js` | `test:ai-ui`、`test:terminal-ui` |
+| AI 服务、密钥、请求 | `shared/ai/services.js`、`components/settings/AiServices.jsx`、`main/ai/ai-service.js` | `test:ai-service`、`test:assistant-core` |
+| AI 对话、历史、`/` 命令 | `ChatPane.jsx`、`useChats.js`、`main/ai/chat-store.js`、`lib/assistant/chat-commands.js` | `test:ai-chats`、`test:ai-ui` |
+| 带上文件：Word / Excel / PPT / PDF / 图片 | `main/ai/attachments.js`、`main/ai/office-text.js`、`lib/assistant/pdf-text.js`、`pictures.js` | `test:ai-office`、`test:ai-files-ui` |
+| 回答插入文档 | `editor-insert-spot.js`、`lib/assistant/source-insert.js` | `test:ai-insert-ui` |
+| AI 改写 | `editor-ai-range.js`、`lib/assistant/protected-facts.js` | `test:ai-ui` |
+| 提示词设置 | `lib/assistant/prompts.js`、`settings/PromptSettings.jsx` | `test:prompt-settings-ui` |
+| 终端 | `TerminalPane.jsx`、`main/terminal/` | `test:terminal-ui`、`test:terminal-commands` |
+| 图片、文件拖进终端 | `main/terminal/terminal-images.js`、`terminal-files.js` | `test:panel-drop-ui`、`test:terminal-ui` |
+| 点文件地址打开、折行地址复制完整 | `lib/assistant/terminal-paths.js`、`terminal-wrapped.js`、`main/terminal/terminal-open.js` | `test:terminal-open-ui`、`test:terminal-wrapped-ui` |
+
+## 44. 0.13.255 以后的其他功能
+
+这份文档只到上面为止逐条写了实现。之后的功能（历史版本、自动同步、端到端加密、多窗口、设置窗口、图片导出、打印、批注侧栏、界面缩放、文字颜色、段落对齐、PlantUML、文件树排序等）每条都写在 `CLAUDE.md` 的 “Conventions & rules” 里，含主要文件、原因和锁定它的测试；每个版本改了什么见 [CHANGELOG](../CHANGELOG.md)。

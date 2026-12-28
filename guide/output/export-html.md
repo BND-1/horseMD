@@ -5,7 +5,7 @@ description: 使用实时预览和多种阅读样式，将当前文档导出为�
 
 # 导出 HTML
 
-<span class="version-badge">适用于 HorseMD v0.12.51</span>
+<span class="version-badge">适用于 HorseMD v0.15.0</span>
 
 ## 打开 HTML 导出中心
 
@@ -20,7 +20,7 @@ HorseMD 会打开独立的 HTML 导出中心。左侧用于调整样式和文档
 
 保存对话框默认打开当前 Markdown 所在文件夹；如果曾为这个文件另选目录，HorseMD 会单独记住它，不会影响其他文档的默认位置。未命名文档使用上一次导出目录。
 
-![HTML 导出中心，左侧为阅读样式设置，右侧为最终网页预览](/images/v0.12.48/html-export.png)
+![HTML 导出中心，左侧为阅读样式设置，右侧为最终网页预览](/images/v0.15.0/html-export.png)
 <span class="image-caption">预览由当前安装版本实际生成；桌面和手机图标可切换预览宽度。</span>
 
 ## 样式设置
@@ -78,8 +78,8 @@ HorseMD 会记住你上次选的样式。下次导出时如果编辑器已经换
 
 为避免文档内容执行程序，导出的 HTML 会移除文档里的脚本、表单、内嵌网页和事件处理器，并附带严格的内容安全策略。只有选了侧边栏目录时，文件里会有 HorseMD 自己的一小段脚本，用来标出当前标题。它适合阅读、归档和分享，不是带 JavaScript 的网站打包器。
 
-::: info 移动端
-HTML 导出第一版只在 Windows、macOS 和 Linux 桌面端提供。
+::: info 手机版
+手机版也能导出 HTML，导出后用系统的分享面板保存或发送，见[手机上导出和分享](/output/mobile-share)。
 :::
 
 ## 导出图片

@@ -28,6 +28,7 @@ export default defineConfig({
       { text: '教程首页', link: '/' },
       { text: '快速开始', link: '/getting-started/' },
       { text: '功能指南', link: '/basics/interface' },
+      { text: 'AI 与终端', link: '/ai/' },
       { text: '加入社区', link: '/community' },
       { text: '官网', link: 'https://horsemd.yangsir.net/' }
     ],
@@ -66,7 +67,7 @@ export default defineConfig({
           { text: '文字与段落格式', link: '/editing/formatting' },
           { text: '表格', link: '/editing/tables' },
           { text: '代码块', link: '/editing/code-blocks' },
-          { text: '公式与 Mermaid', link: '/editing/math-and-mermaid' },
+          { text: '公式与图表', link: '/editing/math-and-mermaid' },
           { text: '图片与图床', link: '/editing/images' },
           { text: '链接与附件', link: '/editing/links-and-attachments' }
         ]
@@ -83,6 +84,17 @@ export default defineConfig({
         ]
       },
       {
+        text: 'AI 与终端',
+        collapsed: false,
+        items: [
+          { text: '总览：怎么选、怎么打开', link: '/ai/' },
+          { text: 'AI 对话', link: '/ai/chat' },
+          { text: 'AI 改写', link: '/ai/rewrite' },
+          { text: '终端与 Agent', link: '/ai/terminal' },
+          { text: '提示词', link: '/ai/prompts' }
+        ]
+      },
+      {
         text: '输出与分享',
         collapsed: true,
         items: [
@@ -90,7 +102,7 @@ export default defineConfig({
           { text: '导出 PDF', link: '/output/export-pdf' },
           { text: '导出 HTML', link: '/output/export-html' },
           { text: '使用 Pandoc 导出', link: '/output/export-pandoc' },
-          { text: '移动端分享', link: '/output/mobile-share' }
+          { text: '手机上导出和分享', link: '/output/mobile-share' }
         ]
       },
       {
@@ -103,7 +115,7 @@ export default defineConfig({
         ]
       },
       {
-        text: '移动端',
+        text: '手机版',
         collapsed: true,
         items: [
           { text: 'iPhone 与 iPad', link: '/mobile/ios' },

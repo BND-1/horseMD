@@ -2,7 +2,7 @@
 title: HorseMD — 一个窗口，装下所有 .md 文件
 description: 免费开源的 Typora 平替 Markdown 编辑器：所见即所得 + 标签页 + 文件树工作区，Windows / macOS / Linux / Android / iOS，MIT 协议
 url: https://horsemd.yangsir.net/
-version: v0.12.46
+version: v0.15.0
 license: MIT
 author: Evan Yang (杨庭毅, @BND-1)
 ---
@@ -22,11 +22,21 @@ author: Evan Yang (杨庭毅, @BND-1)
 | # | 功能 | 说明 | 快捷键 |
 | --- | --- | --- | --- |
 | 01 | 标签页 | 双击一个文件，是多一个标签，不是多一个窗口。 | Ctrl/⌘ Tab |
-| 02 | 文件夹工作区 | 整个文件夹挂在侧边栏，新建、重命名、删除都不用切出去。 | Ctrl/⌘ B |
-| 03 | 所见即所得 | 打字就渲染。表格、代码高亮、LaTeX、Mermaid、任务清单都认。 | / |
+| 02 | 文件夹工作区 | 整个文件夹挂在侧边栏，新建、重命名、删除都不用切出去。 | Ctrl/⌘ Shift B |
+| 03 | 所见即所得 | 打字就渲染。表格、代码高亮、LaTeX、Mermaid、PlantUML、任务清单都认。 | / |
 | 04 | 富文本复制 | 复制自带格式，粘进微信公众号、邮件、Notion 都不丢样式。 | Ctrl/⌘ C |
 
-更多：命令面板（Ctrl+P）、大纲面板（点标题即跳转）、源码模式（切换保持位置）、分屏、查找替换、PDF 导出、Mermaid 全屏灯箱、设置页（排版/主题/拼写/图床）、自定义主题（可迁移 Typora 主题）、标签拖拽排序、会话恢复、外部修改自动重载、中英双语界面。
+更多：命令面板（Ctrl+P）、大纲、全局搜索、源码模式、分屏、多窗口、审阅批注、云同步（坚果云 / WebDAV / S3，可端到端加密）、历史版本、导出 PDF / HTML / 图片 / Word、自定义主题（可迁移 Typora 主题）、外部修改自动合并、中英双语界面。
+
+## 可以用 AI，也可以当它不存在
+
+默认关闭，不打开就完全看不到。用你自己的 key，或者电脑上的本地模型。只有电脑版有。
+
+- **AI 对话**（Ctrl/⌘ Alt J）：和 AI 聊当前文档。Word、Excel、PDF、图片和整个文件夹也能拖进去问，回答一点就插进正文。
+- **AI 改写**（Ctrl/⌘ J）：选中一段，让 AI 换个说法，删改的字都标出来，点「接受」才改。
+- **终端**（Ctrl `）：在稿子旁边开终端，接上 Claude Code 或 Codex。稿子里的批注一点就填进它的输入框，它吐出的文件地址按住 ⌘ / Ctrl 点一下就能打开。
+
+支持 DeepSeek、通义千问、Kimi、智谱、豆包、OpenAI、Claude、Gemini 等 18 家服务，也支持 Ollama 和 LM Studio 本地模型。教程：https://guide.horsemd.yangsir.net/ai/
 
 ## 六套主题
 

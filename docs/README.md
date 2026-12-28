@@ -8,6 +8,7 @@
 
 | 文档 | 内容 |
 | --- | --- |
+| [ai-and-agent-prd.md](./ai-and-agent-prd.md) | AI 对话、AI 改写、终端与 Agent（v0.15.0）：两类用户、交互、安全边界、还没做的部分 |
 | [ai-handoff.md](./ai-handoff.md) | 新 AI / 新开发者接手手册：项目地图、用户习惯、风险区、测试矩阵、网站与发布规则 |
 | [issue-139-line-break-interoperability-plan.md](./issue-139-line-break-interoperability-plan.md) | #139 换行互操作方案、五项独立修复、LF/CRLF复制粘贴/保存冷重开矩阵及0.13.231本机安装证据 |
 | [architecture.md](./architecture.md) | 技术栈、进程模型、目录结构、关键模块与数据流 |

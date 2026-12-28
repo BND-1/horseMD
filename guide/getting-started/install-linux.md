@@ -5,12 +5,12 @@ description: 在 Ubuntu / Debian（.deb）和 Arch Linux（pacman 包）上安�
 
 # Linux 安装
 
-<span class="version-badge">适用于 HorseMD v0.13.29</span>
+<span class="version-badge">适用于 HorseMD v0.15.0</span>
 
 Linux 版提供两种安装包（均为 x86_64 / amd64）：
 
-- **.deb**：Ubuntu、Debian、Linux Mint 等 Debian 系发行版，文件名形如 `horse_0.13.29_amd64.deb`。
-- **.pkg.tar.xz**：Arch Linux、Manjaro、EndeavourOS 等 Arch 系发行版，文件名形如 `horse-0.13.251-x86_64.pkg.tar.xz`（v0.13.251 起提供），安装方法见下方 [Arch Linux](#arch-linux)。
+- **.deb**：Ubuntu、Debian、Linux Mint 等 Debian 系发行版，文件名形如 `horse_版本号_amd64.deb`。
+- **.pkg.tar.xz**：Arch Linux、Manjaro、EndeavourOS 等 Arch 系发行版，文件名形如 `horse-版本号-x86_64.pkg.tar.xz`，安装方法见下方 [Arch Linux](#arch-linux)。
 
 先从[下载正确的版本](/getting-started/download)获取对应的文件。
 
@@ -25,7 +25,7 @@ Linux 版提供两种安装包（均为 x86_64 / amd64）：
 打开终端，进入下载目录执行：
 
 ```bash
-sudo apt install ./horse_0.13.29_amd64.deb
+sudo apt install ./horse_版本号_amd64.deb
 ```
 
 `apt install ./文件名.deb` 会同时安装 HorseMD 和缺少的系统依赖。若已经用
@@ -43,7 +43,7 @@ sudo apt install ./horse_0.13.29_amd64.deb
 在下载目录执行：
 
 ```bash
-sudo pacman -U ./horse-0.13.251-x86_64.pkg.tar.xz
+sudo pacman -U ./horse-版本号-x86_64.pkg.tar.xz
 ```
 
 pacman 会同时安装缺少的系统依赖（gtk3、nss、alsa-lib 等，都来自官方仓库）。安装包未签名，本地安装默认不要求签名；如果你的 `pacman.conf` 把 `LocalFileSigLevel` 设成了 `Required`，请临时改回 `Optional`。
