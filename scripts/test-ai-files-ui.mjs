@@ -169,6 +169,9 @@ try {
   sent = await ask('左上角什么颜色')
   assert.equal(pictures(sent.at(-3)).length, 3, 'still there for a follow-up')
   assert.equal(sent.at(-1).content, '左上角什么颜色', 'plain text stays a string')
+  // Windows: stopping is TerminateProcess, and Chromium writes the key that
+  // encrypts the saved API key 10 s after the very first start.
+  if (onWindows) for (const end = Date.now() + 15_000; Date.now() < end && !(await readFile(join(root, 'profile', 'Local State'), 'utf8').catch(() => '')).includes('encrypted_key');) await sleep(200)
   await stopBuiltElectron(app)
   await start()
   if (!(await js(`Boolean(document.querySelector('.hm-chat')?.offsetParent)`))) await click('[data-assistant-toggle=chat]')
