@@ -249,6 +249,35 @@ function hmTakesWholeTables($from, $to) {
         } finally {
           if (unread) delete unread.readSelectionRange;
         }`
+  },
+  {
+    // A preview drawn later (Mermaid, PlantUML) belongs to the text it was
+    // asked for: when the block's text or language has changed since, the late
+    // answer is dropped instead of covering the newer one.
+    file: /[\\/]@milkdown[\\/]components[\\/]lib[\\/]code-block[\\/]index\.js$/,
+    find: `      () => {
+        const result = props.config.renderPreview(
+          props.language.value,
+          props.text.value,
+          (value) => preview.value = value
+        );`,
+    replace: `      () => {
+        const hmAsked = hmPreviewRun = {};
+        const result = props.config.renderPreview(
+          props.language.value,
+          props.text.value,
+          (value) => {
+            if (hmPreviewRun === hmAsked) preview.value = value;
+          }
+        );`
+  },
+  {
+    file: /[\\/]@milkdown[\\/]components[\\/]lib[\\/]code-block[\\/]index\.js$/,
+    find: `    const preview = ref(null);
+    onMounted(() => {`,
+    replace: `    const preview = ref(null);
+    let hmPreviewRun = null;
+    onMounted(() => {`
   }
 ]
 

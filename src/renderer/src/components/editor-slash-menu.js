@@ -163,6 +163,7 @@ const LANGUAGES = [
   ['dart', ['dart']],
   ['markdown', ['markdown', 'md']],
   ['mermaid', ['mermaid', 'mmd']],
+  ['plantuml', ['plantuml', 'puml']],
   ['diff', ['diff', 'patch']],
   ['dockerfile', ['dockerfile']],
   ['graphql', ['graphql']]

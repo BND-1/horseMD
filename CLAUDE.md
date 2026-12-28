@@ -1062,6 +1062,25 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   preview appears switches it to 代码. View-only, works read-only. Export
   always shows the picture. Highlighted as XML (an `SVG` language entry).
   Locked by `test:svg-codeblock-ui`.
+- **PlantUML code blocks** (#217, 2026-12-28; `lib/plantuml.js`,
+  `editor-plantuml.js`): ```` ```plantuml ```` / `puml`, with or without
+  `@startuml`, drawn by the official `@plantuml/core` (MIT, Java compiled to
+  JavaScript; no Java, no server, 9 MB in the app, loaded with the first
+  diagram). It runs in a hidden iframe with a page of its own
+  (`plantuml.html`, `plantuml-frame.js`), because Graphviz needs
+  `wasm-unsafe-eval`, which the app's page does not get. Left alone the engine
+  adds a `<script>` with the name in `!include <x/y>`:
+  `PLANTUML_STDLIB_LOADER` takes every such request and must never return
+  false. So no `!include` works (C4, AWS… libraries, files, URLs); themes,
+  emoji and icons do. Shown as an `<img>` with the svg block's 图 | 代码
+  switch; the engine's mistake picture becomes one line (第 3 行：…). Dark page =
+  the engine's dark colours; a source with colours of its own
+  (`plantumlHasColors`) stays as written on white paper; enlarged and exported
+  = drawn for white. `@startuml … @enduml` pasted as text makes a block. A
+  preview drawn late is dropped when the block's text changed since
+  (`vite.milkdown-fixes.mjs`, Mermaid too). `.puml` files are not opened.
+  Phones build it but it was not tried on one. Locked by `test:plantuml-ui`,
+  `test:pandoc-figures-ui`.
 - **Plain multi-line paste** (`editor-md-paste.js` `plainTextParagraphs`,
   user report 2026-11-15): a clipboard with only text/plain and no Markdown
   structure (WeChat, Notepad) pastes one paragraph per non-blank line

@@ -3,6 +3,7 @@ import { highlightCodeLines } from '../lib/export-code-highlight.js'
 import { clearDiagramSize, renderMermaidForExport } from './editor-mermaid.js'
 import { svgCodeImage } from './editor-html.js'
 import { isSvgCodeLanguage } from './editor-svg-codeblock.js'
+import { isPlantumlLanguage, renderPlantumlForExport } from '../lib/plantuml.js'
 import { materializeCopiedSoftBreaks } from './editor-copy.js'
 import { parseFrontmatterMapping } from './editor-frontmatter.js'
 
@@ -164,8 +165,8 @@ const materializeMermaidPreview = (block, svgMarkup) => {
 // ```svg (#166): exported as its picture, whichever of 图 / 代码 the block
 // shows — the same image as an inline <svg> (#162): vector in the PDF,
 // embedded in HTML, at its own size (scaled down to the page).
-const materializeSvgCodePreview = (block) => {
-  const image = svgCodeImage(codeBlockText(block))
+const materializeSvgCodePreview = (block, svg = codeBlockText(block)) => {
+  const image = svgCodeImage(svg)
   if (!image) return false
   const doc = block.ownerDocument
   const wrapper = doc.createElement('figure')
@@ -186,6 +187,14 @@ const CODE_PREVIEW_EXPORTERS = [
   {
     matches: isSvgCodeLanguage,
     materialize: (block) => materializeSvgCodePreview(block)
+  },
+  {
+    // A diagram with a mistake in it stays as its code.
+    matches: isPlantumlLanguage,
+    materialize: async (block) => {
+      const svg = await renderPlantumlForExport(codeBlockText(block))
+      return svg ? materializeSvgCodePreview(block, svg) : false
+    }
   },
   {
     matches: isLatexLanguage,

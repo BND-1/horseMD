@@ -18,6 +18,7 @@ import { normalizeDisplayMath } from './editor-math.js'
 import { hasStructuredWebHtml, normalizeWebPasteHtml } from './editor-web-paste.js'
 import { pasteIntoTableCell } from './editor-table-paste.js'
 import { svgCodeImage } from './editor-html.js'
+import { pastedPlantuml } from '../lib/plantuml.js'
 import { latexDelimitersEnabled } from '../lib/latex-delimiters.js'
 import { FRONTMATTER, hasFrontmatter, parseBelowTop } from '../lib/frontmatter-place.js'
 
@@ -70,9 +71,19 @@ const mermaidPaste = (text) => {
 const svgPaste = (text) => {
   const body = String(text || '').replace(/^\s*\n/, '').replace(/\s+$/, '')
   if (!body.includes('\n') || !svgCodeImage(body)) return null
+  return pictureCode('svg', body)
+}
+
+// A whole diagram copied as text (`@startuml` … `@enduml`, a .puml file).
+const plantumlPaste = (text) => {
+  const body = pastedPlantuml(text)
+  return body ? pictureCode('plantuml', body) : null
+}
+
+function pictureCode(language, body) {
   const longest = Math.max(0, ...(body.match(/^ {0,3}`{3,}/gm) || []).map((run) => run.trim().length))
   const fence = '`'.repeat(Math.max(3, longest + 1))
-  return { body, markdown: `${fence}svg\n${body}\n${fence}` }
+  return { language, body, markdown: `${fence}${language}\n${body}\n${fence}` }
 }
 
 const inTableCell = ($pos) => {
@@ -242,12 +253,12 @@ export function attachMdPasteHandler(view, parse, prepareRawMarkdownPaste, markU
     // Before the HTML check: code editors (VS Code) put the code on the
     // clipboard as styled HTML too. A table cell holds no block: the lines
     // join the cell as before.
-    const pastedSvg = svgPaste(text)
-    if (pastedSvg && !inTableCell(view.state.selection.$from)) {
+    const pastedPicture = svgPaste(text) || plantumlPaste(text)
+    if (pastedPicture && !inTableCell(view.state.selection.$from)) {
       const schema = view.state.schema
-      const node = schema.nodes.code_block.create({ language: 'svg' }, schema.text(pastedSvg.body))
+      const node = schema.nodes.code_block.create({ language: pastedPicture.language }, schema.text(pastedPicture.body))
       const cancelRawPaste = prepareRawMarkdownPaste?.({
-        markdown: pastedSvg.markdown,
+        markdown: pastedPicture.markdown,
         from: view.state.selection.from,
         to: view.state.selection.to
       })

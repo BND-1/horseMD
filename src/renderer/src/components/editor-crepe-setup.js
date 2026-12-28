@@ -29,6 +29,8 @@ import { createMermaidPreviewRenderer, createMermaidSplitPlugin } from './editor
 import { remarkMathBlockWithPosition, remarkSingleLineDisplayMath } from '../lib/remark-math-block-position.js'
 import { remarkLatexDelimiters } from '../lib/latex-delimiters.js'
 import { remarkMathFlow } from '../lib/math-flow.js'
+import { plantumlPreview } from './editor-plantuml.js'
+import { isPlantumlLanguage } from '../lib/plantuml.js'
 import { isSvgCodeLanguage, requestSvgCodeBlockScan, svgCodePreviewHtml } from './editor-svg-codeblock.js'
 import {
   tableBreakKeymap,
@@ -100,13 +102,13 @@ import {
   remarkReconstructSubstitution
 } from './editor-criticmarkup-plugins.js'
 
-// A "Mermaid" entry for the code-block language picker. Mermaid has no real
+// "Mermaid" and "PlantUML" entries for the code-block language picker. They have no real
 // CodeMirror language; the picker only needs a language descriptor so users can
-// choose "mermaid" directly.
-const mermaidLanguage = LanguageDescription.of({
-  name: 'Mermaid',
-  alias: ['mermaid', 'mmd'],
-  extensions: ['mmd', 'mermaid'],
+// choose them directly.
+const plainLanguage = (name, alias) => LanguageDescription.of({
+  name,
+  alias,
+  extensions: alias,
   async load() {
     // StreamLanguage.define takes the stream-parser SPEC OBJECT ({token, ...}),
     // and a no-op token MUST consume the stream (readToken throws "failed to
@@ -122,6 +124,8 @@ const mermaidLanguage = LanguageDescription.of({
     }))
   }
 })
+const mermaidLanguage = plainLanguage('Mermaid', ['mermaid', 'mmd'])
+const plantumlLanguage = plainLanguage('PlantUML', ['plantuml', 'puml'])
 
 export function applyImageText(ctx, tt) {
   try {
@@ -277,7 +281,7 @@ export function createConfiguredCrepe({
       })
       return {
         ...v,
-        languages: [mermaidLanguage, ...(svgLanguage ? [svgLanguage] : []), ...(v.languages || [])],
+        languages: [mermaidLanguage, plantumlLanguage, ...(svgLanguage ? [svgLanguage] : []), ...(v.languages || [])],
         renderPreview: (language, text, setPreview) => {
           // The language or text of a block changed: its 图/代码 switch follows.
           requestSvgCodeBlockScan()
@@ -285,6 +289,7 @@ export function createConfiguredCrepe({
             return mermaidRender(language, text, setPreview)
           }
           if (isSvgCodeLanguage(language)) return svgCodePreviewHtml(text, t)
+          if (isPlantumlLanguage(language)) return plantumlPreview(text, setPreview, t)
           return prevRender ? prevRender(language, text, setPreview) : null
         },
         previewOnlyByDefault: true,

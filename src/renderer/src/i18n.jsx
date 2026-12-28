@@ -1243,7 +1243,9 @@ export const STRINGS = {
     'mermaid.diagram': 'Diagram',
     'svgCode.image': 'Image',
     'svgCode.code': 'Code',
-    'svgCode.switch': 'Show the SVG as an image or as code',
+    'svgCode.switch': 'Show as an image or as code',
+    'plantuml.failed': 'PlantUML could not draw this.',
+    'plantuml.line': 'Line {line}: ',
     'svgCode.invalid': 'Not a valid SVG: the block must hold one <svg> element.',
 
     // block types
@@ -2640,7 +2642,9 @@ export const STRINGS = {
     'mermaid.diagram': '图表',
     'svgCode.image': '图',
     'svgCode.code': '代码',
-    'svgCode.switch': '以图或代码显示 SVG',
+    'svgCode.switch': '以图或代码显示',
+    'plantuml.failed': 'PlantUML 画不出这张图。',
+    'plantuml.line': '第 {line} 行：',
     'svgCode.invalid': '无法显示：代码块里应是一个完整的 <svg> 元素。',
 
     'block.turnInto': '转换为',

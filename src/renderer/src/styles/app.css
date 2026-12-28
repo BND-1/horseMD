@@ -9210,6 +9210,13 @@ body.dark .milkdown .ProseMirror .hm-review-card-text {
 .milkdown .milkdown-code-block .preview img.hm-svg-code-image.hm-svg-code-fluid {
   width: 100%;
 }
+/* PlantUML diagrams with colours of their own, on a dark page. */
+.milkdown .milkdown-code-block .preview img.hm-plantuml-paper {
+  box-sizing: content-box;
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff;
+}
 .milkdown .milkdown-code-block .preview .hm-svg-code-error {
   padding: 8px 4px;
   color: var(--crepe-color-error, #c0392b);

@@ -23,6 +23,9 @@ import { hasStructuredWebHtml } from './editor-web-paste.js'
 import { foldedSelectionRange } from './editor-heading-fold.js'
 import { blockRange, deleteBlockRange } from './editor-block-range.js'
 import { mountLinkCard } from './editor-link-card.js'
+import { plantumlSourceOf } from './editor-plantuml.js'
+import { renderPlantumlForExport } from '../lib/plantuml.js'
+import { svgCodeImage } from './editor-html.js'
 import { clearDiagramSize, readMermaidCodeSource, renderMermaidForExport } from './editor-mermaid.js'
 
 const decodeLinkText = (value) => {
@@ -278,8 +281,17 @@ export function mountEditorContentBindings({
     const now = event.timeStamp || Date.now()
     if (lastImageClick.src === src && now - lastImageClick.at < 350) {
       event.preventDefault()
-      setZoom({ type: 'img', src })
       lastImageClick = { src: null, at: 0 }
+      // The enlarged picture stands on white: a diagram drawn for a dark
+      // page is drawn for white first (as Mermaid's below).
+      const diagram = plantumlSourceOf(image)
+      if (diagram) {
+        renderPlantumlForExport(diagram).then((svg) => {
+          if (!isDestroyed?.()) setZoom({ type: 'img', src: svgCodeImage(svg || '')?.src || src })
+        })
+        return
+      }
+      setZoom({ type: 'img', src })
     } else {
       lastImageClick = { src, at: now }
     }

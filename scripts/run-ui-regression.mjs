@@ -368,6 +368,10 @@ const standalone = [
     script: 'scripts/test-svg-render-ui.mjs'
   },
   {
+    name: 'PlantUML code blocks',
+    script: 'scripts/test-plantuml-ui.mjs'
+  },
+  {
     name: '```svg code blocks: 图 | 代码 switch, intrinsic size, export (#166)',
     script: 'scripts/test-svg-codeblock-ui.mjs'
   },

@@ -55,7 +55,10 @@ export default defineConfig({
     },
     build: {
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/renderer/index.html') }
+        input: {
+          index: resolve(__dirname, 'src/renderer/index.html'),
+          plantuml: resolve(__dirname, 'src/renderer/plantuml.html')
+        }
       }
     },
     plugins: [milkdownFixes(), react()]

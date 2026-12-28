@@ -15,7 +15,7 @@
 // on what it is drawn over (editor-mermaid-contrast.js), and every diagram is
 // drawn again when the theme changes (watchAppearance). Rendered SVGs are
 // cached by look::code, so switching back and forth is instant.
-import { mermaidLook, parseColor, sourceChoosesTheme } from '../lib/mermaid-palette.js'
+import { isDarkColor, mermaidLook, parseColor, sourceChoosesTheme } from '../lib/mermaid-palette.js'
 import { fixMermaidContrast } from './editor-mermaid-contrast.js'
 import { needsMermaid, normalizeDiagramEngine, PELE_VARIABLES, peleVariables } from '../lib/pele-look.js'
 import { loadPele, peleReady, renderPele } from '../lib/pele-render.js'
@@ -231,6 +231,12 @@ function noteLook(look) {
 // Theme switches (body classes), custom theme / snippet CSS (<head>) and a
 // late first theme application all re-read the look; when it changed, every
 // diagram in this window is drawn again.
+const appearanceListeners = new Set()
+export function onAppearanceChange(listener) {
+  appearanceListeners.add(listener)
+  watchAppearance()
+}
+export const isPageDark = () => isDarkColor(parseColor(opaqueBackgroundBehind(visibleContent() || document.body)))
 let appearanceObserver = null
 let appearanceTimer = null
 function watchAppearance() {
@@ -238,6 +244,7 @@ function watchAppearance() {
   appearanceObserver = new MutationObserver(() => {
     clearTimeout(appearanceTimer)
     appearanceTimer = setTimeout(() => {
+      for (const listener of appearanceListeners) listener()
       lookCache = null
       const look = currentLook()
       if (lastShownLook === null || look.colorKey === lastShownLook) return

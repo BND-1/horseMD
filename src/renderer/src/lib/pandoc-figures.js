@@ -12,6 +12,7 @@ import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import { remarkMathFlow } from './math-flow.js'
 import { svgCodeImage } from '../components/editor-html.js'
+import { isPlantumlLanguage, renderPlantumlForExport } from './plantuml.js'
 import { renderMermaidForExport } from '../components/editor-mermaid.js'
 import { plainAlignedImages } from './aligned-image.js'
 import { plainAlignedBlocks } from './aligned-block.js'
@@ -118,8 +119,8 @@ export async function collectPandocFigures(markdown, { format, sourcePath = null
     const end = endOf(node)
     if (Number.isInteger(start) && Number.isInteger(end)) {
       const lang = String(node.lang || '').toLowerCase()
-      if (node.type === 'code' && (lang === 'mermaid' || lang === 'svg')) {
-        found.push({ kind: lang, start, end, code: node.value || '' })
+      if (node.type === 'code' && (lang === 'mermaid' || lang === 'svg' || isPlantumlLanguage(lang))) {
+        found.push({ kind: isPlantumlLanguage(lang) ? 'plantuml' : lang, start, end, code: node.value || '' })
         return
       }
       // An <svg> alone in its paragraph (or an HTML block): GFM splits it
@@ -143,6 +144,9 @@ export async function collectPandocFigures(markdown, { format, sourcePath = null
     try {
       if (item.kind === 'mermaid') {
         const svg = await renderMermaidForExport(item.code, { theme: 'default' })
+        image = svg ? svgCodeImage(svg) : null
+      } else if (item.kind === 'plantuml') {
+        const svg = await renderPlantumlForExport(item.code)
         image = svg ? svgCodeImage(svg) : null
       } else if (item.kind === 'svg') {
         image = svgCodeImage(item.code)

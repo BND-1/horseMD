@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- Draws PlantUML diagrams for the app (src/plantuml-frame.js), hidden. A page
+     of its own: the engine runs WebAssembly (Graphviz), which the app's page
+     does not allow, and nothing in here can reach the network. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:"
+    />
+    <title>PlantUML</title>
+  </head>
+  <body>
+    <script type="module" src="/src/plantuml-frame.js"></script>
+  </body>
+</html>

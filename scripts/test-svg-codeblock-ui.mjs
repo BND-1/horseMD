@@ -128,9 +128,8 @@ try {
   // 3. Double-click the picture: the SVG lightbox.
   const at = await app.evaluate(`(() => { const i = ${blocks}[1].querySelector('.preview img'); i.scrollIntoView({ block: 'center' }); const r = i.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
   await sleep(200)
-  await click(at, 1)
-  await sleep(80)
-  await click(at, 2)
+  // Sent at once: a hidden Windows window answers about once a second.
+  await Promise.all([1, 2].flatMap((clickCount) => ['mousePressed', 'mouseReleased'].map((type) => send('Input.dispatchMouseEvent', { type, button: 'left', clickCount, ...at }))))
   const box = await waitFor(() => app.evaluate(`(() => { const i = document.querySelector('.hm-image-lightbox img'); return i ? { vector: i.classList.contains('hm-lightbox-vector') } : null })()`), 'lightbox did not open')
   assert.equal(box.vector, true)
   await pressKey(send, { key: 'Escape' })
