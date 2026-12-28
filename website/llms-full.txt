@@ -146,7 +146,7 @@ npm run dev        # 开发模式（HMR）
 npm run dist       # 打包当前平台安装包
 ```
 
-要求 Node.js ≥ 18。Electron 下载慢可设 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`。
+要求 Node.js ≥ 22。Electron 下载慢可设 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`。
 
 ---
 
