@@ -72,6 +72,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The terminal's native module, for older Linux systems too (see the script).
+      - name: Compile node-pty on Debian 11
+        if: matrix.platform == 'linux'
+        run: |
+          docker run --rm -v "$PWD/node_modules/node-pty:/pty" -v "$PWD/scripts/ci:/ci:ro" \
+            node:22-bullseye bash /ci/build-linux-pty.sh
+
       - name: Build bundles
         run: npm run build
 
@@ -116,6 +123,16 @@ jobs:
           if [ "$HARDLINKS" != "0" ]; then
             dpkg-deb --fsys-tarfile "$DEB_FILE" | tar -tvf - | grep '^h'
             echo "::error::.deb contains $HARDLINKS hard link(s)"
+            exit 1
+          fi
+          # The terminal's module must load on Ubuntu 22.04 / Debian 11.
+          dpkg-deb -x "$DEB_FILE" "$CTRL_DIR/x"
+          PTY=$(find "$CTRL_DIR/x" -name pty.node)
+          test -n "$PTY"
+          GLIBC=$(objdump -T $PTY | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+          echo "pty.node needs $GLIBC"
+          if [ "$(printf '%s\n' "$GLIBC" GLIBC_2.31 | sort -V | tail -1)" != GLIBC_2.31 ]; then
+            echo "::error::pty.node needs $GLIBC: the terminal would not open on older systems"
             exit 1
           fi
           echo "✅ .deb artifact is valid (postinst sets SUID chrome-sandbox, no hard links)"
