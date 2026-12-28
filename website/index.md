@@ -32,14 +32,14 @@ author: Evan Yang (杨庭毅, @BND-1)
 
 明亮、暗夜，以及四套莫兰迪：雾、鼠尾草、玫瑰、暮色。
 
-## 安卓内测，还差 2 位朋友帮忙
+## 安卓内测，还欢迎更多朋友加入
 
-HorseMD 安卓版正在 Google Play 内测。Google 要求新开发者先找 12 个人连续测 14 天，才能正式上架。现在已有 10 人，还差 2 人（12 月 24 日），请大家帮帮忙。需要：一部能用 Google Play 的安卓手机（在国内要能访问 Google），一个 Google 账号。
+HorseMD 安卓版正在 Google Play 内测。Google 要求新开发者找 12 个人连续测 14 天，才能正式上架。现在已经满 12 人（12 月 28 日），正在等满 14 天。中途有人退出就可能要重新等，所以还想再多几位朋友。已经加入的朋友，请先别退出测试。需要：一部能用 Google Play 的安卓手机（在国内要能访问 Google），一个 Google 账号。
 
 1. 用这个 Google 账号打开 https://groups.google.com/g/horsemd-testers ，点「加入群组」
 2. 用同一个账号打开 https://play.google.com/apps/testing/com.horsemd.app ，点「成为测试人员」
 3. 在 Google Play 安装 HorseMD：https://play.google.com/store/apps/details?id=com.horsemd.app （加入测试后才打得开）
-4. 装好后至少留 14 天，别卸载、别退出测试，偶尔打开用用就行
+4. 装好后至少留 14 天，别卸载、别退出测试，平时写东西就用用它
 
 加入后来找我反馈（https://guide.horsemd.yangsir.net/community ），方便凑人数。问题反馈：https://github.com/BND-1/horseMD/issues
 
