@@ -149,6 +149,12 @@ function syncImageInset(wrapper) {
   if (wrapper.style.getPropertyValue('--hm-img-inset-b') !== inset) {
     wrapper.style.setProperty('--hm-img-inset-b', inset)
   }
+  if (wrapper.classList.contains('is-resizing')) return
+  // On a small picture the buttons go above it, and one the handles would
+  // cover has none: a click has to reach the picture (it opens it).
+  const { width, height } = img.getBoundingClientRect()
+  wrapper.classList.toggle('is-small', width > 0 && (width < 160 || height < 72))
+  wrapper.classList.toggle('is-tiny', width > 0 && (width < 48 || height < 48))
 }
 
 function attachHandlesToWrapper(wrapper) {

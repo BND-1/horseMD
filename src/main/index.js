@@ -884,6 +884,8 @@ const terminalService = createTerminalService({
   getPath: () => userCommandPath(),
   getLocale: () => app.getLocale(),
   version: __APP_VERSION__,
+  shell,
+  readMounts: testMountReader().readMounts,
   trace: (step, extra) => traceKind('terminal', step, extra)
 })
 registerTerminalIpc(ipcMain, {

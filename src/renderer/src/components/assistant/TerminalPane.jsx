@@ -5,7 +5,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
-import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import '@xterm/xterm/css/xterm.css'
 import { agentOf } from '../../lib/assistant/agents.js'
@@ -15,14 +14,17 @@ import { fireToast } from '../../ui.js'
 import { copiedFiles, entriesOf } from '../../lib/panel-drop.js'
 import PaneTabs from './PaneTabs.jsx'
 import ContextChip from './ContextChip.jsx'
+import FileLook from './FileLook.jsx'
 import { useSelectedText } from '../../hooks/useSelectedText.js'
 import { afterClosing, freeNumber, programTitle } from '../../lib/assistant/pane-tabs.js'
+import { HM_OPEN_DOCUMENT_EVENT } from '../../lib/link-anchor.js'
 import { listReviewItems } from '../../lib/review-items.js'
 import { clipboardText } from '../../lib/assistant/terminal-clipboard.js'
 import { terminalPixels } from '../../lib/assistant/terminal-pixels.js'
 import { terminalThemeColors } from '../../lib/assistant/terminal-themes.js'
 import { imageExtension, isImage, pastedImages, pathWord } from '../../lib/assistant/terminal-images.js'
 import { attachTerminalWheel } from '../../lib/assistant/terminal-wheel.js'
+import { terminalAddresses } from '../../lib/assistant/terminal-paths.js'
 import { chosen, wrappedCopies } from '../../lib/assistant/terminal-wrapped.js'
 import { agentListens, typingGate } from '../../lib/assistant/typing-gate.js'
 import { annotationPrompt, asOneLine, remotePath, selectionPrompt, sessionNearness, terminalSafeText } from '../../lib/assistant/agent-prompt.js'
@@ -82,12 +84,12 @@ function markCells(box, term, screen, cells) {
 }
 
 // One live terminal: xterm over the process main holds.
-function TerminalView({ spec, visible, theme, onReady, onExit, onTitle, onBell, onTyping, onFiles, onWhole, onFocus }) {
+function TerminalView({ spec, visible, theme, onReady, onExit, onTitle, onBell, onTyping, onFiles, onWhole, onHover, onOpen, onFocus }) {
   const boxRef = useRef(null)
   const live = useRef(null)
   const callbacks = useRef({})
   const focused = useRef(false)
-  callbacks.current = { onReady, onExit, onTitle, onBell, onTyping, onFiles, onWhole }
+  callbacks.current = { onReady, onExit, onTitle, onBell, onTyping, onFiles, onWhole, onHover, onOpen }
   const look = useRef(theme)
   look.current = theme
   const setFocused = (on) => { focused.current = on; window.api.terminalFocus?.(on) }
@@ -96,9 +98,6 @@ function TerminalView({ spec, visible, theme, onReady, onExit, onTitle, onBell, 
     const box = boxRef.current
     const api = window.api
     const mac = api.platform === 'darwin'
-    const openLink = (event, uri) => {
-      if ((mac ? event.metaKey : event.ctrlKey) && /^https?:/i.test(uri)) api.openExternal(uri)
-    }
     let linkUnder = ''
     const term = new Terminal({
       theme: themeOf(box, look.current),
@@ -112,11 +111,11 @@ function TerminalView({ spec, visible, theme, onReady, onExit, onTitle, onBell, 
       macOptionIsMeta: false,
       // Option + drag selects here although the program has the mouse (Shift elsewhere).
       macOptionClickForcesSelection: true,
-      linkHandler: { activate: openLink, hover: (_event, uri) => { linkUnder = uri }, leave: () => { linkUnder = '' } }
+      // Opened by terminalAddresses below, like every other address.
+      linkHandler: { activate: () => {}, allowNonHttpProtocols: true, hover: (_event, uri) => { linkUnder = uri }, leave: () => { linkUnder = '' } }
     })
     const fit = new FitAddon()
     term.loadAddon(fit)
-    term.loadAddon(new WebLinksAddon(openLink))
     term.open(box)
     let id = null
     let ended = false
@@ -130,6 +129,9 @@ function TerminalView({ spec, visible, theme, onReady, onExit, onTitle, onBell, 
     }
     // A path / URL on several rows, of which the program copied the clicked one.
     const wrapped = wrappedCopies(term, box, { link: () => linkUnder })
+    const addresses = terminalAddresses(term, box, {
+      mac, link: () => linkUnder, onHover: (name) => callbacks.current.onHover(name), onOpen: (address) => callbacks.current.onOpen(address)
+    })
     let copies = 0
     const copyWhole = (plan, part) => {
       const copy = copies += 1
@@ -309,6 +311,7 @@ function TerminalView({ spec, visible, theme, onReady, onExit, onTitle, onBell, 
       box.removeEventListener('contextmenu', onContextMenu, true)
       box.removeEventListener('copy', onCopy, true)
       wrapped.dispose()
+      addresses.dispose()
       if (id != null && !ended) api.terminalClose(id)
       if (focused.current) setFocused(false)
       term.dispose()
@@ -528,13 +531,49 @@ function Session({ t, tab, visible, notes, picked, settings, documents, document
   useEffect(() => () => { delete takers.current[tab.id] }, [])
   // Said for a moment only: the foot is also the place of the waiting chip.
   const said = useRef(null)
-  const onWhole = (text) => {
-    const next = { text: /^\w+:\/\//.test(text) ? t('term.copiedUrl') : t('term.copiedPath', { name: nameOf(text) }) }
+  const say = (text, bad = false) => {
+    const next = { text, bad }
     setNotice(next)
     clearTimeout(said.current)
-    said.current = setTimeout(() => setNotice((now) => (now === next ? null : now)), 5000)
+    said.current = setTimeout(() => setNotice((now) => (now === next ? null : now)), bad ? 9000 : 5000)
   }
+  const onWhole = (text) => say(/^\w+:\/\//.test(text) ? t('term.copiedUrl') : t('term.copiedPath', { name: nameOf(text) }))
   useEffect(() => () => clearTimeout(said.current), [])
+
+  // An address clicked with ⌘ (Ctrl elsewhere): main finds the file and says
+  // what to do with it (main/terminal/terminal-open.js).
+  const [over, setOver] = useState('')
+  const [look, setLook] = useState(null)
+  const closeLook = useCallback(() => setLook(null), [])
+  const opening = useRef(false)
+  const onOpen = async (address) => {
+    if (address.url) { window.api.openExternal(address.url); return }
+    if (opening.current || !live) return
+    opening.current = true
+    const { name } = address
+    const { computer } = spec
+    // Only when it takes a while.
+    const slow = setTimeout(() => setNotice({ text: t('term.opening', { name }) }), 500)
+    const off = window.api.onTerminalFetching((message) => {
+      if (message.id !== live.id) return
+      clearTimeout(slow)
+      setNotice({ text: t('term.fetching', { name: message.name, computer }) })
+    })
+    const shared = computers.find((item) => item.host === spec.host)
+    const result = await window.api.terminalOpenAddress(live.id, { paths: address.paths, maps: shared?.local && shared?.remote ? [{ local: shared.local, remote: shared.remote }] : [] }).catch(() => null)
+    clearTimeout(slow)
+    off()
+    opening.current = false
+    if (!result?.ok) {
+      const code = ['missing', 'login', 'unreachable', 'no-ssh', 'folder-there', 'too-large'].includes(result?.code) ? result.code : 'failed'
+      say(t({ unreachable: 'term.unreachable', 'no-ssh': 'term.noSsh' }[code] || `term.address.${code}`, { name: result?.name || name, computer: spec.host ? computer : t('term.thisComputer') }), true)
+      return
+    }
+    setNotice(null)
+    if (result.did === 'tab') window.dispatchEvent(new CustomEvent(HM_OPEN_DOCUMENT_EVENT, { detail: { path: result.path } }))
+    else if (result.did === 'look') setLook(result)
+    else say(t(`term.address.${result.copy && result.did === 'app' ? 'copy' : result.did}`, { name: result.name, computer }))
+  }
   const fill = async (kind) => {
     if (!doc || !live || filling) return
     setFilling(true)
@@ -573,6 +612,8 @@ function Session({ t, tab, visible, notes, picked, settings, documents, document
         onTyping={onTyping}
         onFiles={onFiles}
         onWhole={onWhole}
+        onHover={setOver}
+        onOpen={onOpen}
         onFocus={() => { if (waiting) lookForAgent() }}
         onReady={(ready) => { setLive(ready); onChange({ terminal: ready.id }) }}
         onExit={(message) => { setLive(null); onChange({ ended: message, terminal: null }) }}
@@ -591,7 +632,10 @@ function Session({ t, tab, visible, notes, picked, settings, documents, document
           <button type="button" className="hm-assistant-button primary" onClick={() => again(false)}>{t('term.reconnect')}</button>
         </div>
       )}
+      {look && <FileLook t={t} file={look} computer={spec.computer} onClose={closeLook} />}
       <div className="hm-terminal-foot">
+        {/* Over the words, not instead of them: the foot keeps its height. */}
+        {over && <span className="hm-terminal-over">{t('term.openHint', { key: window.api.platform === 'darwin' ? '⌘' : 'Ctrl', name: over })}</span>}
         {waiting && !notice && (
           <>
             <ContextChip

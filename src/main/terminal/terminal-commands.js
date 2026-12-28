@@ -88,6 +88,20 @@ export function parseHerdr(text) {
   return running.length ? { herdrs: running, sessions: sessions || [] } : null
 }
 
+// The folders its panes work in: of the one in front, then of those beside it
+// (never another project's: its README.md is not the one that was clicked);
+// `terminalId`: of that one only.
+export const herdrPanesCommand = (session) => `${HERDR}${isSessionName(session) ? ` --session ${session}` : ''} pane list`
+export function parseHerdrPanes(text, terminalId = '') {
+  let panes
+  try { panes = JSON.parse(text).result.panes } catch { return [] }
+  if (!Array.isArray(panes)) return []
+  const front = panes.find((pane) => (terminalId ? pane?.terminal_id === terminalId : pane?.focused === true))
+  if (!front) return []
+  const near = (pane) => (pane === front ? 0 : terminalId ? 9 : pane.tab_id === front.tab_id ? 1 : pane.workspace_id === front.workspace_id ? 2 : 9)
+  return panes.filter((pane) => near(pane) < 9).sort((a, b) => near(a) - near(b)).flatMap((pane) => [pane.foreground_cwd, pane.cwd]).filter((cwd) => typeof cwd === 'string' && cwd)
+}
+
 // Names in ~/.ssh/config, for the "add a computer" form.
 export function sshConfigHosts(text) {
   const hosts = []

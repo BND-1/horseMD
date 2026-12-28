@@ -275,11 +275,16 @@
 .hm-terminal .xterm-viewport { background: transparent !important; }
 .hm-terminal-accent { display: none; color: var(--accent); }
 .hm-terminal-copied { position: absolute; z-index: 5; pointer-events: none; border-radius: 2px; background: color-mix(in srgb, var(--accent) 38%, transparent); animation: hm-terminal-copied 1.6s ease-in both; }
+/* The address under the pointer (terminal-paths.js). */
+.hm-terminal-address { position: absolute; z-index: 5; pointer-events: none; border-bottom: 1px solid color-mix(in srgb, currentColor 55%, transparent); }
+.hm-terminal.hm-open-key .hm-terminal-address { border-bottom: 1.5px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.hm-terminal.hm-open-key.hm-over-address .xterm, .hm-terminal.hm-open-key.hm-over-address .xterm * { cursor: pointer !important; }
 @keyframes hm-terminal-copied { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
 .hm-terminal-notice { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; margin: 8px 12px 0; padding: 8px 12px; border-radius: var(--radius-md); background: var(--hover); font-size: 12.5px; line-height: 1.5; }
-.hm-terminal-foot { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--border-soft); }
+.hm-terminal-foot { position: relative; flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--border-soft); }
 .hm-terminal-along { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--panel-muted); font-size: 12px; }
 .hm-terminal-status { flex: 1; min-width: 0; color: var(--panel-muted); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.hm-terminal-over { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; padding: 0 14px; overflow: hidden; white-space: nowrap; background: var(--bg-elevated); color: var(--panel-muted); font-size: 12px; pointer-events: none; }
 .hm-terminal-status.bad { color: var(--panel-danger); }
 .hm-terminal-status .hm-assistant-link { margin-left: 6px; font-size: 12px; }
 
@@ -451,3 +456,19 @@
 @keyframes hm-spot-in { from { background: color-mix(in srgb, var(--accent) 45%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .hm-spot-layer[data-mode=done] .hm-spot-mark, .hm-tip { animation: none; } }
 @media print { .hm-spot-layer, .hm-spot-frame, .hm-tip { display: none; } }
+
+/* ---- a file looked at from the terminal (FileLook.jsx) ---- */
+.hm-look-bar { position: fixed; left: 50%; bottom: 20px; z-index: 2; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; max-width: calc(100vw - 48px); min-height: 38px; padding: 4px 5px 4px 14px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 10px; background: rgba(24, 24, 27, .92); box-shadow: 0 8px 28px rgba(0, 0, 0, .32); color: #fff; font-family: var(--font-ui); font-size: 12.5px; outline: none; }
+.hm-look-name { min-width: 60px; margin-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.hm-look-note { flex: 0 1 auto; margin-right: 8px; color: rgba(255, 255, 255, .74); line-height: 1.4; }
+.hm-look-bar button { flex: 0 0 auto; height: 28px; padding: 0 10px; border-radius: 7px; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+.hm-look-bar button:hover { background: rgba(255, 255, 255, .14); }
+.hm-look-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.hm-image-lightbox:has(.hm-look-bar) { padding: 68px 5vw 76px; }
+.hm-image-lightbox:has(.hm-look-bar) img { max-height: calc(100vh - 144px); }
+.hm-file-look video { max-width: 100%; max-height: 100%; border-radius: 8px; background: #000; box-shadow: 0 12px 48px rgba(0, 0, 0, .5); outline: none; }
+.hm-file-look audio { width: min(520px, 100%); }
+.hm-look-page { width: min(820px, 100%); max-height: 100%; padding: 32px 40px; overflow: auto; border-radius: 10px; background: var(--bg-elevated); color: var(--text); box-shadow: 0 12px 48px rgba(0, 0, 0, .5); cursor: auto; }
+.hm-look-page .hm-chat-markdown { font-size: 15px; }
+.hm-look-page pre { margin: 0; font-family: var(--font-mono); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.hm-look-failed { margin: 0; color: #fff; font-size: 14px; }

@@ -5,24 +5,24 @@
 // `rows`: the screen, per row one string per cell ('' = the second half of a
 // wide character).
 const BORDER = /^[\u2500-\u259f]$/
-const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/
-const STARTS = /^(?:https?:\/\/|file:\/\/|~?\/|\.{1,2}\/|[A-Za-z]:[\\/])/
+export const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/
+export const STARTS = /^(?:https?:\/\/|file:\/\/|~?\/|\.{1,2}\/|[A-Za-z]:[\\/])/
 // Another one begins here. A row may also be cut right before a `/`.
-const ANOTHER = /^(?:https?:\/\/|file:\/\/|~\/|\.{1,2}\/|[A-Za-z]:[\\/]|\/(?:Users|Volumes|Applications|Library|System|private|home|root|tmp|var|opt|etc|usr|mnt)(?:\/|$))/
-const BEFORE = /[(（「『“‘《【<"'`[:：,，。;；、]/
-const AFTER = /[，。；：、！？>"'`|]/
+export const ANOTHER = /^(?:https?:\/\/|file:\/\/|~\/|\.{1,2}\/|[A-Za-z]:[\\/]|\/(?:Users|Volumes|Applications|Library|System|private|home|root|tmp|var|opt|etc|usr|mnt)(?:\/|$))/
+export const BEFORE = /[(（「『“‘《【<"'`[:：,，。;；、]/
+export const AFTER = /[，。；：、！？>"'`|]/
 const PAIRS = { '）': '（', '」': '「', '』': '『', '”': '“', '’': '‘', '》': '《', '】': '【', ')': '(', ']': '[' }
 const LOOKS = /^(?:https?:\/\/|file:\/\/)|[\p{L}\p{N}_)）.~-][\\/][\p{L}\p{N}_(（.-]|^[~.]{0,2}\/[\p{L}\p{N}_.]/u
 const MARKER = /^(?:[-*+>•●○⏺⎿❯]|\d+[.)、])$/
-const EXTENSION = /\.[A-Za-z][A-Za-z0-9]{0,6}$/
+export const EXTENSION = /\.[A-Za-z][A-Za-z0-9]{0,6}$/
 // The program's own margin at the right.
 const MARGIN = 3
 
-const filled = (cell) => cell !== ' ' && cell !== undefined
+export const filled = (cell) => cell !== ' ' && cell !== undefined
 
 // The words' area a cell is in: between two lines that go on in the next row
 // (herdr's sidebar and panes, a table's columns).
-function area(rows, y, x) {
+export function area(rows, y, x) {
   const line = (at, row) => BORDER.test(rows[row]?.[at] || '')
   const goesOn = (at) => line(at, y) && (line(at, y - 1) || line(at, y + 1))
   let from = x
@@ -32,7 +32,7 @@ function area(rows, y, x) {
   return { from, to }
 }
 // The first and the last word of a row there; null: an empty row.
-function ends(row, { from, to }) {
+export function ends(row, { from, to }) {
   let a = from
   while (a <= to && !filled(row[a])) a += 1
   if (a > to) return null
@@ -43,11 +43,13 @@ function ends(row, { from, to }) {
   let last = b
   while (last > a && filled(row[last - 1])) last -= 1
   const text = (start, end) => row.slice(start, end + 1).join('')
-  return { a, b, first: { from: a, to: first, text: text(a, first) }, last: { from: last, to: b, text: text(last, b) } }
+  return { a, b, goesOn: row.goesOn === true, first: { from: a, to: first, text: text(a, first) }, last: { from: last, to: b, text: text(last, b) } }
 }
 // Is the word at the end of `upper` cut there and goes on in `lower`? Only when
 // what follows had no room left.
-function broken(upper, lower, { to }) {
+export function broken(upper, lower, { to }) {
+  // One line of the program that the terminal broke itself.
+  if (upper && lower?.goesOn && to - upper.b < 2) return true
   if (!upper || !lower || lower.a < upper.a || lower.a > upper.a + 4 || MARKER.test(lower.first.text) || ANOTHER.test(lower.first.text)) return false
   const { text } = lower.first
   const piece = WIDE.test(text[0]) ? 2 : (/^\/?[A-Za-z0-9_.]*[^A-Za-z0-9_.]?/.exec(text)[0].length || 1)
@@ -118,7 +120,7 @@ function startOf(text) {
 }
 // Where it ends in `text`, which goes on after `head`. A bracket belongs to a
 // name that opened it: 第1集（改）/剧本.md
-function endOf(head, text) {
+export function endOf(head, text) {
   for (let i = 0; i < text.length; i += 1) {
     if (AFTER.test(text[i])) return i
     const open = PAIRS[text[i]]
@@ -128,7 +130,7 @@ function endOf(head, text) {
   return text.length
 }
 const width = (text) => [...text].reduce((sum, char) => sum + (WIDE.test(char) ? 2 : 1), 0)
-const tidy = (text) => text.replace(/[.,;:!?]+$/, '')
+export const tidy = (text) => text.replace(/[.,;:!?]+$/, '')
 
 // Which reading there is on a disk (`found`, '' = none of them, or not known).
 // A folder that is there proves nothing against a file in it that is not.
@@ -137,27 +139,37 @@ export function chosen(plan, found) {
   return found.length < plan.text.length && /[\\/]$/.test(found) && /^[\x21-\x7e]/.test(plan.text.slice(found.length)) ? plan.text : found
 }
 
+// The screen as `rows`; `near`: only these rows around it are read.
+export function screenRows(term, near = null, around = 8) {
+  const buffer = term.buffer.active
+  return Array.from({ length: term.rows }, (_, y) => {
+    if (near !== null && Math.abs(y - near) > around) return []
+    const line = buffer.getLine(buffer.viewportY + y)
+    const row = Array.from({ length: term.cols }, (_, x) => {
+      const cell = line?.getCell(x)
+      return !cell ? ' ' : cell.getWidth() ? cell.getChars() || ' ' : ''
+    })
+    row.goesOn = line?.isWrapped === true
+    return row
+  })
+}
+// The cell under the pointer.
+export function cellAt(term, box, event) {
+  const screen = box.querySelector('.xterm-screen')?.getBoundingClientRect()
+  if (!screen?.width) return null
+  const x = Math.floor((event.clientX - screen.left) / screen.width * term.cols)
+  const y = Math.floor((event.clientY - screen.top) / screen.height * term.rows)
+  return x >= 0 && y >= 0 && x < term.cols && y < term.rows ? { x, y } : null
+}
+
 // Watches the double clicks of a terminal. `whole(text)`: what was copied at
 // the last one → the plan above or null.
 export function wrappedCopies(term, box, { link = () => '' } = {}) {
   let press = null
-  const screenRows = () => {
-    const buffer = term.buffer.active
-    return Array.from({ length: term.rows }, (_, y) => {
-      const line = buffer.getLine(buffer.viewportY + y)
-      return Array.from({ length: term.cols }, (_, x) => {
-        const cell = line?.getCell(x)
-        return !cell ? ' ' : cell.getWidth() ? cell.getChars() || ' ' : ''
-      })
-    })
-  }
   const onDown = (event) => {
     if (event.button || event.detail < 2) { press = null; return }
-    const screen = box.querySelector('.xterm-screen')?.getBoundingClientRect()
-    if (!screen?.width) return
-    const x = Math.floor((event.clientX - screen.left) / screen.width * term.cols)
-    const y = Math.floor((event.clientY - screen.top) / screen.height * term.rows)
-    press = { x, y, at: Date.now(), rows: screenRows(), link: link() }
+    const cell = cellAt(term, box, event)
+    if (cell) press = { ...cell, at: Date.now(), rows: screenRows(term), link: link() }
   }
   box.addEventListener('mousedown', onDown, true)
   return {

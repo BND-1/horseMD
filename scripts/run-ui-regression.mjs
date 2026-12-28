@@ -700,6 +700,10 @@ const standalone = [
     script: 'scripts/test-terminal-wrapped-ui.mjs'
   },
   {
+    name: 'A file address in the terminal opened with ⌘ / Ctrl + click: a tab, a look, the system, a copy from another computer',
+    script: 'scripts/test-terminal-open-ui.mjs'
+  },
+  {
     name: 'File tree in the order it is dragged into (between rows, into / out of folders, workspace folders, restart)',
     script: 'scripts/test-tree-order-ui.mjs'
   },

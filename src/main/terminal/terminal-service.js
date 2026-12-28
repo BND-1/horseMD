@@ -8,12 +8,13 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, isAbsolute, join } from 'node:path'
 import { herdrListCommand, isDiskPath, isSshHost, parseHerdr, quoteRemotePath, sshConfigHosts, terminalCommand, terminalEnv } from './terminal-commands.js'
 import { dropName, packFiles, putFilesCommand, sendSize } from './terminal-files.js'
+import { createTerminalOpener } from './terminal-open.js'
 import { imageFileName, MAX_IMAGE_BYTES, putImageCommand, putImagePath, saveImageHere } from './terminal-images.js'
 
 const size = (value, fallback, max) => Math.max(2, Math.min(max, Math.round(Number(value)) || fallback))
 const pixels = (...sides) => { const [width, height] = sides.map((side) => Math.min(20_000, Math.round(Number(side)) || 0)); return width > 0 && height > 0 ? { width, height } : {} }
 
-export function createTerminalService({ fork, modulePath, getPath, getLocale = () => '', version = '', trace = () => {}, platform = process.platform, env = process.env }) {
+export function createTerminalService({ fork, modulePath, getPath, getLocale = () => '', version = '', shell: system = null, readMounts, trace = () => {}, platform = process.platform, env = process.env }) {
   const terminals = new Map()
   let host = null
   let nextId = 1
@@ -42,7 +43,7 @@ export function createTerminalService({ fork, modulePath, getPath, getLocale = (
       if (!entry) return
       if (message.event === 'data') entry.send('terminal:data', { id: message.id, data: message.data })
       else if (message.event === 'process') { entry.process?.(message.name); entry.process = null }
-      else if (message.event === 'opened') trace('opened', { id: message.id, kind: entry.kind, pid: message.pid })
+      else if (message.event === 'opened') { entry.pid = message.pid; trace('opened', { id: message.id, kind: entry.kind, pid: message.pid }) }
       else if (message.event === 'exit') finish(message.id, { code: message.code ?? null, ...(message.error ? { error: message.error } : {}) })
     })
     current.on('exit', () => {
@@ -65,7 +66,7 @@ export function createTerminalService({ fork, modulePath, getPath, getLocale = (
     const id = nextId++
     const cwd = await folder(command.cwd || '')
     const environment = await childEnv()
-    terminals.set(id, { send, owner, kind: spec.kind, host: spec.host || '', shell: basename(command.file) })
+    terminals.set(id, { spec, cwd: spec.host ? '' : cwd, send, owner, kind: spec.kind, host: spec.host || '', shell: basename(command.file) })
     if (!host) start()
     post({ cmd: 'open', id, ...command, cwd, env: environment, cols: size(cols, 80, 1000), rows: size(rows, 24, 500), ...pixels(width, height) })
     return id
@@ -97,8 +98,11 @@ export function createTerminalService({ fork, modulePath, getPath, getLocale = (
     })
   }
 
+  const openAddress = createTerminalOpener({ runOnce, childEnv, shell: system, platform, trace, ...(readMounts ? { readMounts } : {}) })
+
   return {
     open,
+    openAddress: (id, request) => openAddress(terminals.get(id), request, (name) => terminals.get(id)?.send('terminal:fetching', { id, name })),
     write: (id, data) => post({ cmd: 'write', id, data: String(data) }),
     resize: (id, cols, rows, width, height) => post({ cmd: 'resize', id, cols: size(cols, 80, 1000), rows: size(rows, 24, 500), ...pixels(width, height) }),
     drawn: (id, length) => post({ cmd: 'drawn', id, length: Number(length) || 0 }),
@@ -215,6 +219,7 @@ export function registerTerminalIpc(ipcMain, { service, isMainWindow, isTrustedS
   ipcMain.handle('terminal:putImage', (event, id, bytes, extension) => (isMainWindow(event) && service.owns(id, event.sender.id) ? service.putImage(id, bytes, extension) : refuse))
   ipcMain.handle('terminal:sendFile', (event, id, path) => (isMainWindow(event) && service.owns(id, event.sender.id) ? service.sendFile(id, path) : refuse))
   ipcMain.handle('terminal:firstPath', (event, id, paths) => (isMainWindow(event) && service.owns(id, event.sender.id) ? service.firstPath(id, paths) : ''))
+  ipcMain.handle('terminal:openAddress', (event, id, request) => (isMainWindow(event) && service.owns(id, event.sender.id) ? service.openAddress(id, request) : refuse))
   ipcMain.handle('terminal:clipboardImage', (event) => (isMainWindow(event) ? clipboardHasImage() : false))
   ipcMain.handle('terminal:busy', (event, id) => (isMainWindow(event) ? service.busy(id ?? null) : []))
   // The settings window tests a computer too.

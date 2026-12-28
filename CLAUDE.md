@@ -1419,7 +1419,10 @@ guide/                 VitePress user tutorial + versioned current-app screensho
     (natural width) and `--hm-img-r` (ratio) on the wrapper
     (`vite.milkdown-fixes.mjs`), app.css makes the width min(own, column) ×
     ratio, at most the column, height auto. Never set a pixel height on an
-    image block again. Locked by `test:image-column-width-ui`. A lone inline image with marks (a linked
+    image block again. Without that floor the buttons and handles covered a
+    small picture and no click reached it: `is-small` puts the buttons above it,
+    `is-tiny` (< 48 px) has no handles. Locked by `test:image-column-width-ui`,
+    `test:wheel-font-size-ui`. A lone inline image with marks (a linked
     image `[![](a)](url)`, bold, highlight) gets no presets and no handles:
     an image block has no marks and the conversion dropped the link; the
     conversion uses `imageBlockAttrs` (what the parse gives). The corner
@@ -3808,6 +3811,23 @@ guide/                 VitePress user tutorial + versioned current-app screensho
     for (`terminal:firstPath`: here, else over ssh) and another reading that
     exists replaces the guess. Locked by `test:terminal-wrapped`,
     `test:terminal-wrapped-ui`.
+    A file address clicked with ⌘ / Ctrl opens (user 2026-12-28; no IDE: no
+    code editing, running, projects). The screen gives READINGS
+    (`lib/assistant/terminal-paths.js`, longest first: rows broken by the
+    program, brackets, Chinese glued to it, `:12:5`, OSC 8), the disk says which
+    one is there (`main/terminal/terminal-open.js`). Relative paths: herdr's pane
+    in front, then its tab and workspace; a local shell's cwd (lsof / proc; not
+    on Windows). Markdown / UTF-8 text → a tab (`hm:open-document`); picture,
+    film, sound → `FileLook.jsx` over the window (`Lightbox.jsx`, shared with the
+    editor); documents → the system; a program is never started, only shown in
+    its folder (a script is text; links are followed first). Another computer:
+    the shared folder's own file when size and time agree, else a read-only copy
+    (≤ 300 MB, 7 days) that is only looked at and says so. The click is taken in
+    the capture phase: the program in the terminal does not get it.
+    `linkHandler.activate` stays a no-op (xterm's own asks with confirm()).
+    Not found: a word in the middle of a name with blanks. Locked by
+    `test:terminal-open` (11 550 clicks: paths × words around × widths × every
+    cell), `test:terminal-open-ui`.
     填入批注 saves the document, maps the path (`remotePath`),
     checks the file there and never presses Enter. It gives the notes and the
     file's path ONLY (`annotationPrompt`; user 2026-12-26: what to do with them

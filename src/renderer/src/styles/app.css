@@ -7819,6 +7819,13 @@ body.hm-table-resizing * {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+.milkdown .milkdown-image-block > .image-wrapper.is-small .operation {
+  top: auto;
+  right: 50%;
+  bottom: 100%;
+  transform: translateX(50%);
+}
+.milkdown .milkdown-image-block > .image-wrapper.is-tiny > .hm-image-resize-handle { display: none; }
 .milkdown .ProseMirror[contenteditable='false'] .milkdown-image-block > .image-wrapper > .hm-image-resize-handle,
 .milkdown .ProseMirror[contenteditable='false'] .milkdown-image-block > .image-wrapper > .hm-image-resize-badge,
 .app.is-mobile .milkdown .milkdown-image-block > .image-wrapper > .hm-image-resize-handle,

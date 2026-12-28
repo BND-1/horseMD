@@ -166,6 +166,8 @@ const api = {
   terminalSessions: (host) => ipcRenderer.invoke('terminal:sessions', host),
   terminalFileExists: (host, path) => ipcRenderer.invoke('terminal:fileExists', host, path),
   terminalFirstPath: (id, paths) => ipcRenderer.invoke('terminal:firstPath', id, paths),
+  terminalOpenAddress: (id, request) => ipcRenderer.invoke('terminal:openAddress', id, request),
+  onTerminalFetching: on('terminal:fetching'),
   terminalPutImage: (id, bytes, extension) => ipcRenderer.invoke('terminal:putImage', id, bytes, extension),
   terminalSendFile: (id, path) => ipcRenderer.invoke('terminal:sendFile', id, path),
   terminalClipboardImage: () => ipcRenderer.invoke('terminal:clipboardImage'),

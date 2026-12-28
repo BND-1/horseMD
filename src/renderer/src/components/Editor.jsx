@@ -48,7 +48,7 @@ import { REVIEW_KINDS } from './editor-review.js'
 import { createEditorApi } from './editor-api.js'
 import { aiRangeAnchor, clearAiRange, replaceAiRange, startAiRange } from './editor-ai-range.js'
 import { clearInsertSpot, insertAnswer, previewInsert, revealInserted, undoInserted } from './editor-insert-spot.js'
-import { useEditorLightboxControls } from './editor-lightbox.js'
+import Lightbox from './Lightbox.jsx'
 import { imageMenuItems, runImageMenuAction } from './editor-image-menu.js'
 import { uploadLocalImages } from './editor-image-upload.js'
 import { IMAGE_RESIZE_PRESETS, setImageRatio } from './editor-image-resize.js'
@@ -147,24 +147,6 @@ let startWaiting = null
  *   - Status bar:      always-visible switcher (wired from App via onReady)
  *   - Plus Crepe's built-in slash menu (`/`) and block handle.
  */
-// SVG images (#162) are vector: open them fitted to the window, keeping their
-// ratio, instead of at the 300×150 an SVG without a width defaults to.
-const isVectorImageSrc = (src) => /^data:image\/svg\+xml|\.svg(?:[?#]|$)/i.test(src || '')
-const fitVectorLightboxImage = (event) => {
-  const image = event.currentTarget
-  if (!image.classList.contains('hm-lightbox-vector')) return
-  const width = image.naturalWidth
-  const height = image.naturalHeight
-  if (!width || !height) return
-  const maxHeight = parseFloat(getComputedStyle(image).maxHeight)
-  const scale = Math.min(
-    (window.innerWidth * 0.9) / width,
-    (Number.isFinite(maxHeight) ? maxHeight : window.innerHeight * 0.95 - 64) / height
-  )
-  image.style.width = `${width * scale}px`
-  image.style.height = `${height * scale}px`
-}
-
 export default function Editor({
   initialContent,
   docPath,
@@ -297,20 +279,6 @@ export default function Editor({
   }, [ctxMenuOpen])
   // Lightbox: the image src currently shown enlarged, or null.
   const [zoom, setZoom] = useState(null)
-  // Mermaid-lightbox pan/zoom state (refs so dragging doesn't re-render per frame).
-  // Adapted from @digyear's PR #27 (Mermaid fullscreen lightbox).
-  const lightboxScaleRef = useRef(1)
-  const lightboxContentRef = useRef(null)
-  const lightboxTranslateRef = useRef({ x: 0, y: 0 })
-  const [lightboxScale, setLightboxScale] = useState(1)
-  const { fitToWindow, showActualSize, zoomIn, zoomOut } = useEditorLightboxControls({
-    zoom,
-    setZoom,
-    scaleRef: lightboxScaleRef,
-    translateRef: lightboxTranslateRef,
-    contentRef: lightboxContentRef,
-    setScaleLabel: setLightboxScale
-  })
   // False until Crepe has parsed and rendered the document — drives the loading
   // skeleton. Only large documents (which actually take a moment to render) show
   // it, so small files never flash a placeholder.
@@ -3207,48 +3175,7 @@ export default function Editor({
         </>
       )}
 
-      {zoom && (
-        <div
-          className="hm-image-lightbox"
-          onClick={() => setZoom(null)}
-          role="dialog"
-          aria-modal="true"
-        >
-          {zoom.type === 'svg'
-            ? <div ref={lightboxContentRef} className="hm-lightbox-svg" dangerouslySetInnerHTML={{ __html: zoom.html }} onClick={(e) => e.stopPropagation()} />
-            : <img ref={lightboxContentRef} src={zoom.src} alt="" className={isVectorImageSrc(zoom.src) ? 'hm-lightbox-vector' : undefined} onLoad={fitVectorLightboxImage} onClick={(e) => e.stopPropagation()} />
-          }
-          <div className="hm-lightbox-controls" onClick={(e) => e.stopPropagation()}>
-            <button title={t('lightbox.zoomOut')} aria-label={t('lightbox.zoomOut')} onClick={zoomOut}>
-              <Icon name="search-minus" size={18} />
-            </button>
-            <span className="hm-lightbox-scale" aria-live="polite">{Math.round(lightboxScale * 100)}%</span>
-            <button title={t('lightbox.zoomIn')} aria-label={t('lightbox.zoomIn')} onClick={zoomIn}>
-              <Icon name="search-plus" size={18} />
-            </button>
-            <span className="hm-lightbox-control-divider" />
-            <button title={t('lightbox.fit')} aria-label={t('lightbox.fit')} onClick={fitToWindow}>
-              <Icon name="expand" size={17} />
-            </button>
-            <button
-              className="hm-lightbox-actual"
-              title={t('lightbox.actual')}
-              aria-label={t('lightbox.actual')}
-              onClick={showActualSize}
-            >
-              1:1
-            </button>
-          </div>
-          <button
-            className="hm-lightbox-close"
-            title={t('lightbox.close')}
-            aria-label={t('lightbox.close')}
-            onClick={() => setZoom(null)}
-          >
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
-          </button>
-        </div>
-      )}
+      {zoom && <Lightbox zoom={zoom} onClose={setZoom} t={t} />}
     </>
   )
 }
