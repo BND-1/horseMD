@@ -47,7 +47,12 @@ const readRenderedColumnWidths = (table) => {
   return widths
 }
 
-const applyColumnGroupWidths = (table, widths) => {
+// 宽表自动换行: the table is as wide as the text, a dragged edge divides that
+// width anew between the two columns beside it (#215; Word, Google Docs).
+const fitsText = () => document.body.classList.contains('hm-table-auto-wrap')
+
+// `shares`: the columns' parts of the whole, used by 宽表自动换行 (app.css).
+const applyColumnGroupWidths = (table, widths, shares = widths) => {
   const wrapper = table.closest('.table-wrapper')
   const pendingScrollLeft = wrapper?.__horsemdTableScrollLeft
   const scrollLeft = Number.isFinite(pendingScrollLeft)
@@ -70,6 +75,9 @@ const applyColumnGroupWidths = (table, widths) => {
     const cssWidth = `${width}px`
     if (col.style.width !== cssWidth) col.style.width = cssWidth
   })
+  const whole = shares?.reduce((total, width) => total + width, 0)
+  if (shares) shares.forEach((width, index) => colgroup.children[index].style.setProperty('--hm-col-share', `${width / whole * 100}%`))
+  table.toggleAttribute('data-hm-column-shares', Boolean(shares))
 
   const tableWidth = `${Math.ceil(widths.reduce((total, width) => total + width, 0))}px`
   if (table.style.width !== tableWidth) table.style.width = tableWidth
@@ -131,29 +139,33 @@ const getColumnResizeAtPointer = (view, event, side) => {
 // the default TableView, so its native live-resize path has no persistent
 // colgroup to update. Keeping the final transaction here lets the preview stay
 // DOM-only while retaining the standard data-colwidth document format.
-const persistColumnWidth = (view, resize, width, beforeDispatch = null) => {
+// `widths`: by column; the others stay as they are.
+const persistColumnWidths = (view, resize, widths, beforeDispatch = null) => {
   const $cell = view.state.doc.resolve(resize.cellPos)
   const table = $cell.node(-1)
   const map = TableMap.get(table)
   const tableStart = $cell.start(-1)
   const tr = view.state.tr
-  for (let row = 0; row < map.height; row += 1) {
-    const mapIndex = row * map.width + resize.column
-    if (row && map.map[mapIndex] === map.map[mapIndex - map.width]) continue
-    const pos = map.map[mapIndex]
-    const cell = table.nodeAt(pos)
-    if (!cell) continue
-    const attrs = cell.attrs
-    const index = attrs.colspan === 1 ? 0 : resize.column - map.colCount(pos)
-    if (attrs.colwidth?.[index] === width) continue
-    const colwidth = attrs.colwidth ? attrs.colwidth.slice() : Array(attrs.colspan).fill(0)
-    colwidth[index] = width
+  for (const pos of new Set(map.map)) {
+    const { attrs } = table.nodeAt(pos)
+    const first = map.colCount(pos)
+    const colwidth = Array.from({ length: attrs.colspan }, (_, index) => widths[first + index] ?? attrs.colwidth?.[index] ?? 0)
+    if (colwidth.every((width, index) => width === (attrs.colwidth?.[index] ?? 0))) continue
     tr.setNodeMarkup(tableStart + pos, null, { ...attrs, colwidth })
   }
   if (!tr.docChanged) return false
   if (typeof beforeDispatch === 'function') beforeDispatch()
   view.dispatch(tr)
   return true
+}
+
+// A column added since has no width of its own: an average one. With only a
+// few set (dragged while tables scrolled) they say nothing about the rest.
+const columnShares = (stored, columns) => {
+  const known = stored.filter(Boolean)
+  if (known.length <= columns - known.length) return null
+  const average = known.reduce((total, width) => total + width, 0) / known.length
+  return Array.from({ length: columns }, (_, index) => stored[index] || average)
 }
 
 const syncRenderedTableColumnWidths = (host) => {
@@ -167,6 +179,7 @@ const syncRenderedTableColumnWidths = (host) => {
       table.style.removeProperty('width')
       table.style.removeProperty('min-width')
       delete table.dataset.hmColumnWidths
+      table.removeAttribute('data-hm-column-shares')
       return
     }
 
@@ -178,7 +191,7 @@ const syncRenderedTableColumnWidths = (host) => {
       storedWidths[index] || renderedWidths[index] || 1
     ))
     table.dataset.hmColumnWidths = 'true'
-    applyColumnGroupWidths(table, columnWidths)
+    applyColumnGroupWidths(table, columnWidths, columnShares(storedWidths, columnWidths.length))
   })
 }
 
@@ -693,10 +706,10 @@ const mountTableHandleBounds = ({ view, host, scrollEl, cleanups, markUserEdit, 
     return null
   }
   // A column edge that can be dragged: any cell's right edge, a left edge
-  // after the first column.
+  // after the first column. The table's own right edge only where it may grow.
   const resizableEdge = (event, cell) => {
     const rect = cell.getBoundingClientRect()
-    if (Math.abs(rect.right - event.clientX) <= edgeZone) return true
+    if (Math.abs(rect.right - event.clientX) <= edgeZone) return !fitsText() || Boolean(cell.nextElementSibling)
     return Math.abs(event.clientX - rect.left) <= edgeZone && cell.cellIndex > 0
   }
   let edgeBlock = null
@@ -706,11 +719,9 @@ const mountTableHandleBounds = ({ view, host, scrollEl, cleanups, markUserEdit, 
     edgeBlock = block
     edgeBlock?.classList.add('hm-col-edge')
   }
-  // 宽表自动换行 ignores column widths (Settings): no resize there.
-  const resizeOff = () => !view.editable || document.body.classList.contains('hm-table-auto-wrap')
   const onEdgeHover = (event) => {
     if (event.buttons || resizeIntent?.active) return
-    if (resizeOff()) return setEdgeBlock(null)
+    if (!view.editable) return setEdgeBlock(null)
     const cell = cellAtPointer(event)
     setEdgeBlock(cell && resizableEdge(event, cell) ? cell.closest('.milkdown-table-block') : null)
   }
@@ -731,7 +742,7 @@ const mountTableHandleBounds = ({ view, host, scrollEl, cleanups, markUserEdit, 
   // enters resize mode, as before). A click without movement changes nothing;
   // Crepe's add-column「+」sits above the header on the same line.
   const onColumnResizeMouseDown = (event) => {
-    if (event.button !== 0 || resizeOff()) return
+    if (event.button !== 0 || !view.editable) return
     const cell = cellAtPointer(event)
     if (!cell || !host.contains(cell)) return
     const rect = cell.getBoundingClientRect()
@@ -774,12 +785,17 @@ const mountTableHandleBounds = ({ view, host, scrollEl, cleanups, markUserEdit, 
         // original edge. The guide follows the previewed column boundary.
         moveEvent.preventDefault()
         moveEvent.stopPropagation()
-        const width = Math.max(25, Math.round(intent.startWidth + moveEvent.clientX - intent.startX))
+        const { column } = intent.resize
+        // What this column gets its neighbour gives.
+        const pair = fitsText() ? measuredWidths[column] + measuredWidths[column + 1] : Infinity
+        const width = clamp(Math.round(intent.startWidth + moveEvent.clientX - intent.startX), 25, pair - 25)
         if (width === intent.currentWidth) return
         intent.currentWidth = width
         if (!intent.table.isConnected) return
         const widths = intent.widths.slice()
-        widths[intent.resize.column] = width
+        widths[column] = width
+        if (pair < Infinity) widths[column + 1] = pair - width
+        intent.widthsNow = widths
         intent.table.dataset.hmColumnPreview = 'true'
         applyColumnGroupWidths(intent.table, widths)
         updateResizeGuide(intent)
@@ -804,11 +820,13 @@ const mountTableHandleBounds = ({ view, host, scrollEl, cleanups, markUserEdit, 
         finished.table.dataset.hmColumnPreview = ''
         removeResizeGuide(finished)
         // The layout binding intercepts this boundary press before the editor's
-        // normal pointer-intent listener sees it. `persistColumnWidth` invokes
+        // normal pointer-intent listener sees it. `persistColumnWidths` invokes
         // markUserEdit only after it has built a real docChanged transaction,
         // but still before dispatch, so a no-op hold cannot leave false dirty
         // state and a real resize is captured by SourceSyncTransactionJournal.
-        persistColumnWidth(view, finished.resize, finished.currentWidth, markUserEdit)
+        // The parts of a whole need every column.
+        const widths = fitsText() ? (finished.widthsNow || []).map(Math.round) : { [finished.resize.column]: finished.currentWidth }
+        persistColumnWidths(view, finished.resize, widths, markUserEdit)
         requestAnimationFrame(() => requestAnimationFrame(() => {
           schedule({ syncColumnWidths: true })
         }))

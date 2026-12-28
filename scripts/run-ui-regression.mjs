@@ -125,6 +125,10 @@ const standalone = [
     script: 'scripts/test-table-ragged-ui.mjs'
   },
   {
+    name: '宽表自动换行: a dragged column edge divides the width between two columns, the table never leaves the text (#215, LF + CRLF)',
+    script: 'scripts/test-table-wrap-resize-ui.mjs'
+  },
+  {
     name: 'Update icon: the GitHub icon becomes an update icon while a newer release exists, stays after the prompt is closed, a click shows the prompt and starts the download',
     script: 'scripts/test-update-icon-ui.mjs'
   },

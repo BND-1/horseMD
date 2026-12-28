@@ -167,7 +167,9 @@ export function mountTableInsertButtons({ view, host, cleanups, markUserEdit, on
   }
 
   const onPointerMove = (event) => {
-    if (event.buttons || document.body.classList.contains('hm-table-resizing')) return
+    // The boundary it marks is being dragged away.
+    if (document.body.classList.contains('hm-table-resizing')) return hideAll()
+    if (event.buttons) return
     if (!view.editable) return hideAll()
     const over = event.target
     if (over === col.button || over === row.button || col.button.contains(over) || row.button.contains(over)) return keep()

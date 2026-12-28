@@ -7507,8 +7507,8 @@ body.dark .milkdown .hm-pair-highlight { background: #7a6c12; }
 
 /* Readers can opt into a print-like wide-table layout in Settings. Keep the
    table inside the writing column and wrap cells instead of exposing a local
-   horizontal scroll surface. Explicit resize widths are intentionally ignored
-   in this mode so a previously resized table cannot still overflow. */
+   horizontal scroll surface. Dragged widths count as parts of the whole, so a
+   resized table cannot overflow (#215). */
 body.hm-table-auto-wrap .milkdown .milkdown-table-block .table-wrapper {
   overflow-x: hidden;
 }
@@ -7522,6 +7522,19 @@ body.hm-table-auto-wrap .milkdown .ProseMirror .milkdown-table-block table.child
 }
 body.hm-table-auto-wrap .milkdown .ProseMirror .milkdown-table-block colgroup.hm-column-widths col {
   width: auto !important;
+}
+body.hm-table-auto-wrap .milkdown .ProseMirror .milkdown-table-block table.children[data-hm-column-widths='true'],
+body.hm-table-auto-wrap .milkdown .ProseMirror .milkdown-table-block table.children[data-hm-column-preview='true'] {
+  table-layout: auto;
+}
+body.hm-table-auto-wrap .milkdown .ProseMirror .milkdown-table-block table.children[data-hm-column-shares] {
+  table-layout: fixed;
+}
+body.hm-table-auto-wrap .milkdown .ProseMirror .milkdown-table-block table.children[data-hm-column-shares] > colgroup.hm-column-widths > col {
+  width: var(--hm-col-share) !important;
+}
+body.hm-table-auto-wrap .milkdown .ProseMirror .milkdown-table-block table.children[data-hm-column-shares] :is(th, td) {
+  overflow-wrap: anywhere;
 }
 body.hm-table-auto-wrap .milkdown .ProseMirror .milkdown-table-block th,
 body.hm-table-auto-wrap .milkdown .ProseMirror .milkdown-table-block td {

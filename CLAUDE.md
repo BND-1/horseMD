@@ -1518,7 +1518,11 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `col-resize` (`hm-col-edge` on the block); a press there that moves ≥ 2 px
   sideways resizes at once (the 220 ms hold still works; only > 10 px of
   vertical movement with no sideways one cancels; a click changes nothing);
-  off under 宽表自动换行. Widths stay
+  under 宽表自动换行 (#215)
+  the table stays as wide as the text: the dragged edge divides the width of
+  the two columns beside it (Word), its own right edge is fixed, every column's
+  width is stored and drawn as its part of the whole (`--hm-col-share`; only
+  when most columns have one). Locked by `test:table-wrap-resize-ui`. Widths stay
   editor-only `colwidth` (GFM has no spelling; lost on reopen, like Typora).
   Locked by `test:table-add-ui`; `test:table-scroll-ui` checks the rest.
 - **Typed tables** (`editor-table-typed.js`, pure `lib/typed-table-row.js`;
