@@ -3,26 +3,43 @@
 // moment the question is sent. Bounded in files, characters, size and time: a
 // folder may be a whole disk, or a share that answers slowly.
 import fs from 'node:fs/promises'
-import { basename, extname, join } from 'node:path'
+import { basename, join } from 'node:path'
 import { IGNORED_DIRS } from '../filesystem.js'
-import { isWord, wordText } from './office-text.js'
+import { isOffice, needsResaving } from '../../shared/ai/office-files.js'
+import { readOffice } from './office-file.js'
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024
-const MAX_WORD_BYTES = 100 * 1024 * 1024 // mostly its pictures
+const MAX_OFFICE_BYTES = 100 * 1024 * 1024 // mostly its pictures
 const MAX_LISTED = 2000
 const MAX_READ = 300
 const MAX_MS = 15_000
-const TEXT = /^\.(md|markdown|mdx|txt|csv|tsv|json|ya?ml|toml|xml|html?|css|jsx?|mjs|cjs|tsx?|py|rb|go|rs|java|kt|swift|c|h|cc|cpp|cs|php|sh|sql|tex|rst|org|log|ini|conf|srt|vtt)$/i
+
+// Any file with text in it, whatever its name says: UTF-8, UTF-16 with its
+// mark, else GB 18030 (tables from a Chinese Excel). null = no text.
+export function decodeText(bytes) {
+  const wide = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : ''
+  if (!wide && bytes.subarray(0, 8192).includes(0)) return null
+  for (const encoding of wide ? [wide] : ['utf-8', 'gb18030']) {
+    try { return new TextDecoder(encoding, { fatal: true }).decode(bytes) } catch { /* the next one */ }
+  }
+  return null
+}
 
 async function readText(path) {
   const stat = await fs.stat(path)
   if (!stat.isFile()) return null
-  const word = isWord(path)
-  if (stat.size > (word ? MAX_WORD_BYTES : MAX_FILE_BYTES)) return { error: 'too-big' }
-  const bytes = await fs.readFile(path)
-  if (word) return wordText(bytes)
-  if (bytes.subarray(0, 8192).includes(0)) return { error: 'not-text' }
-  return { text: bytes.toString('utf8').replace(/^\uFEFF/, '') }
+  if (needsResaving(path)) return { error: 'resave' }
+  if (isOffice(path)) return stat.size > MAX_OFFICE_BYTES ? { error: 'too-big' } : readOffice(path, stat)
+  if (stat.size > MAX_FILE_BYTES) {
+    // A film is not "too large".
+    const file = await fs.open(path)
+    try {
+      const { buffer, bytesRead } = await file.read(Buffer.alloc(8192), 0, 8192, 0)
+      return { error: buffer.subarray(0, bytesRead).includes(0) ? 'not-text' : 'too-big' }
+    } finally { await file.close() }
+  }
+  const text = decodeText(await fs.readFile(path))
+  return text === null ? { error: 'not-text' } : { text }
 }
 
 // The Markdown files under a folder, nearest first: a folder's own files come
@@ -57,10 +74,9 @@ async function listFolder(root, { markdownPattern, until }) {
 }
 
 // → one result per item: { path, kind, name, files: [{ path, rel, text }],
-//   total, names, chars, complete, error, pictures (in a Word file: only
-//   marked in its text) }. `live`: path → text of documents
-// open in the editor, which count as they are on screen. `exclude`: sent
-// already (the document being worked in).
+//   total, names, chars, complete, error, pages (slides), sheets }. `live`:
+// path → text of documents open in the editor, which count as they are on
+// screen. `exclude`: sent already (the document being worked in).
 export async function collectAttachments(items, { markdownPattern, budget = 300_000, live = {}, exclude = [], texts = true, maxMs = MAX_MS } = {}) {
   const until = Date.now() + maxMs
   const seen = new Set(exclude)
@@ -79,7 +95,6 @@ export async function collectAttachments(items, { markdownPattern, budget = 300_
         if (!texts) continue // only counted: the chip under the field
         list = found
       } else {
-        if (!TEXT.test(extname(path)) && !markdownPattern.test(path) && !isWord(path)) { result.error = 'not-text'; continue }
         list = [{ path, rel: basename(path) }]
       }
       for (const [at, file] of list.entries()) {
@@ -93,11 +108,12 @@ export async function collectAttachments(items, { markdownPattern, budget = 300_
         }
         seen.add(file.path)
         const text = read.text.slice(0, left)
-        if (text.length < read.text.length) result.complete = false
+        if (text.length < read.text.length || read.cut) result.complete = false
         left -= text.length
-        if (read.pictures) result.pictures = (result.pictures || 0) + read.pictures
+        const about = read.pages ? `演示文稿，共 ${read.pages} 页` : read.sheets ? `电子表格，共 ${read.sheets} 个工作表，每行的格子用制表符隔开` : ''
+        if (about) Object.assign(result, { pages: read.pages, sheets: read.sheets })
         result.chars += text.length
-        result.files.push(texts ? { ...file, text } : { path: file.path, rel: file.rel })
+        result.files.push(texts ? { ...file, text, ...(about ? { about } : {}) } : { path: file.path, rel: file.rel })
       }
     } catch (error) {
       result.error = error?.code === 'ENOENT' ? 'missing' : 'unreadable'

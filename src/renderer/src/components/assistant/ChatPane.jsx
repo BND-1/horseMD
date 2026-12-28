@@ -10,6 +10,7 @@ import { copyToClipboard, fireToast } from '../../ui.js'
 import { baseName } from '../../paths.js'
 import { copiedFiles, entriesOf } from '../../lib/panel-drop.js'
 import { isPdf, readPdf } from '../../lib/assistant/pdf-text.js'
+import { isOffice } from '../../../../shared/ai/office-files.js'
 import { isPictureName, MAX_PICTURES, preparePicture } from '../../lib/assistant/pictures.js'
 import { isImage, pastedImages } from '../../lib/assistant/terminal-images.js'
 import { useChats } from '../../hooks/useChats.js'
@@ -141,7 +142,7 @@ export default function ChatPane({ t, visible, documents, document: doc, service
   }
   const toNewest = () => { scroll.current.stick = true; setAway(false); follow() }
 
-  const notRead = (name, code) => t({ locked: 'chat.locked', 'too-big': 'chat.tooBig', 'not-text': 'chat.notText' }[code] || 'chat.unreadable', { name, names: name })
+  const notRead = (name, code) => t({ locked: 'chat.locked', 'too-big': 'chat.tooBig', 'not-text': 'chat.notText', resave: 'chat.resave', 'only-pictures': 'chat.onlyPictures' }[code] || 'chat.unreadable', { name, names: name })
   // The attached files as text, as they are now.
   const gather = async (doc, markdown, items) => {
     const files = items.filter((item) => item.kind === 'tab').map((item) => ({ rel: item.name, text: documents.markdown(item.id) })).filter((file) => file.text)
@@ -327,7 +328,7 @@ export default function ChatPane({ t, visible, documents, document: doc, service
       }
       window.api.aiCollect([{ path: item.path }], { texts: false }).then((result) => {
         const found = result?.items?.[0]
-        if (found?.kind === 'file' && found.error) { known(null); fireToast(notRead(item.name, found.error)) } else if (found) known({ total: found.total, more: !found.complete })
+        if (found?.kind === 'file' && found.error) { known(null); fireToast(notRead(item.name, found.error)) } else if (found) known({ total: found.total, more: !found.complete, pages: found.pages, sheets: found.sheets })
       }, () => {})
     }
   }, [edit, t])
@@ -504,7 +505,7 @@ export default function ChatPane({ t, visible, documents, document: doc, service
             {withSelection && chip('selection', t('chat.withSelection'), { count: t('chat.count', { n: picked.size.toLocaleString() }), onRemove: picked.drop })}
             {attachments.map((item) => chip(item.kind, item.name, {
               title: item.path || item.name,
-              count: isPdf(item.path) ? (item.pages ? t(item.scanned ? 'chat.pdfScan' : 'chat.pdfPages', { n: item.pages }) : t('chat.reading')) : item.kind !== 'folder' ? '' : item.total === undefined ? t('chat.counting') : t('chat.filesIn', { n: `${item.total}${item.more ? '+' : ''}` }),
+              count: item.pages ? t(item.scanned ? 'chat.pdfScan' : 'chat.pdfPages', { n: item.pages }) : item.sheets ? t('chat.sheets', { n: item.sheets }) : isPdf(item.path) || (item.total === undefined && isOffice(item.path)) ? t('chat.reading') : item.kind !== 'folder' ? '' : item.total === undefined ? t('chat.counting') : t('chat.filesIn', { n: `${item.total}${item.more ? '+' : ''}` }),
               onRemove: () => toggle(item)
             }))}
           </div>

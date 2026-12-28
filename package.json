@@ -300,7 +300,7 @@
     "test:s3-electron-sync": "node scripts/test-s3-electron-sync.mjs",
     "test:watchers": "node scripts/test-main-watchers.mjs",
     "test:criticmarkup": "node scripts/test-strike-guard.mjs && node scripts/test-substitution-headless.mjs",
-    "test:core": "npm run test:security && npm run test:pdf-export && npm run test:document-export && npm run test:ai-core && npm run test:editor-registry && npm run test:filesystem && npm run test:watchers && npm run test:external-edits && npm run test:tree-order && npm run test:network-volume && npm run test:share-places && npm run test:source-map && npm run test:review && npm run test:criticmarkup && npm run test:editor-input && npm run test:ui-layout",
+    "test:core": "npm run test:security && npm run test:pdf-export && npm run test:document-export && npm run test:ai-core && npm run test:ai-office && npm run test:editor-registry && npm run test:filesystem && npm run test:watchers && npm run test:external-edits && npm run test:tree-order && npm run test:network-volume && npm run test:share-places && npm run test:source-map && npm run test:review && npm run test:criticmarkup && npm run test:editor-input && npm run test:ui-layout",
     "cap:sync": "npm run build:mobile && cap sync",
     "cap:ios": "npm run build:mobile && cap sync ios && cap open ios",
     "cap:android": "npm run build:mobile && cap sync android && cap open android",
@@ -552,6 +552,7 @@
     "test:assistant-core": "node scripts/test-assistant-core.mjs",
     "test:ai-service": "node scripts/test-ai-service.mjs",
     "test:ai-chats": "node scripts/test-ai-chats.mjs",
+    "test:ai-office": "node scripts/test-ai-office.mjs",
     "test:ai-ui": "node scripts/test-ai-ui.mjs",
     "test:ai-files-ui": "node scripts/test-ai-files-ui.mjs",
     "test:ai-insert-ui": "node scripts/test-ai-insert-ui.mjs",
@@ -606,10 +607,17 @@
     "electron": "^45.8.2",
     "electron-builder": "^25.1.8",
     "electron-vite": "^3.0.0",
+    "officeparser": "8.9.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "remark-gfm": "^4.0.1",
-    "vite": "^6.0.7"
+    "vite": "^6.0.7",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "overrides": {
+    "officeparser": {
+      "pdfjs-dist": "$pdfjs-dist"
+    }
   },
   "build": {
     "appId": "com.horsemd.app",
@@ -770,6 +778,7 @@
       "out/main/workspace-watcher-host.cjs",
       "out/main/chunks/**",
       "out/main/terminal-host.cjs",
+      "out/main/office-reader.cjs",
       "node_modules/node-pty/**"
     ]
   }

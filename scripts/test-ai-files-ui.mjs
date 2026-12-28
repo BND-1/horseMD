@@ -1,15 +1,16 @@
-// Word, PDF and pictures in AI 对话 (docs/ai-and-agent-prd.md §5.7), in the
+// Word, Excel, slides, PDF and pictures in AI 对话 (docs/ai-and-agent-prd.md §5.7), in the
 // real app against a stand-in service: what is attached, shown and sent.
 //   1. .docx / .doc / PDF (Chinese by a named font) / a scan / a locked PDF;
 //   2. pictures from the disk and pasted: small ones in the field, sent before
 //      the text, small enough, the right way up, without what a phone wrote in;
 //   3. a question of pictures only, large view, follow-up, retry, edit, restart;
-//   4. a model that cannot see; the files go away with the conversation.
+//   4. a model that cannot see; the files go away with the conversation;
+//   5. Excel, slides, OpenDocument, text in any encoding.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { access, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { PDFDocument } from 'pdf-lib'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { sleep } from './lib/cdp.mjs'
@@ -194,9 +195,29 @@ try {
   await click('[data-chat-models]')
   await until(`document.querySelector('[data-chat-service][aria-expanded=true]')`, 'the models open')
   ai.state.refuse = null
+  await js(`document.querySelector('[data-chat-models]').click()`)
+  // 5. Excel, slides, any text; what cannot be read is said and goes away.
+  await writeFile(join(root, '中文表.csv'), Buffer.from([0xb3, 0xc7, 0xca, 0xd0, 0x2c, 0x31, 0x32]))
+  await writeFile(join(root, '老.ppt'), 'old')
+  await drop(join(fixtures, 'budget.xlsx'), join(fixtures, 'launch.pptx'), join(fixtures, 'contract.odt'), join(root, '中文表.csv'))
+  await until(`${chip('budget.xlsx')}?.innerText.includes('4 个工作表') && ${chip('launch.pptx')}?.innerText.includes('5 页')`, 'sheets and slides counted')
+  for (const [file, words] of [[join(fixtures, 'locked.xlsx'), '有密码'], [join(root, '老.ppt'), '先另存为'], [join(fixtures, 'only-pictures.pptx'), '里只有图片']]) {
+    await drop(file)
+    await until(`document.body.innerText.includes(${JSON.stringify(words)}) && !${chip(basename(file))}`, `${words}: said`)
+  }
+  await shot('office')
+  const office = (await ask('总共多少'))[0].content
+  assert.match(office, /<file path="budget\.xlsx" about="电子表格，共 4 个工作表[^"]*">\n\[工作表：一季度\]\n日期\t项目[^]*12,000\.00\t25%/)
+  assert.match(office, /<file path="launch\.pptx" about="演示文稿，共 5 页">\n\[第 1 页\]\n# 新品发布[^]*\| 二月 \| 180 \|/)
+  assert.match(office, /<file path="contract\.odt">\n[^]*第一章 总则/)
+  assert.match(office, /<file path="中文表\.csv">\n城市,12\n/)
+  for (const name of ['budget.xlsx', 'launch.pptx', 'contract.odt', '中文表.csv']) await js(`${chip(name)}.querySelector('button').click()`)
+  await until(`!document.querySelector('[data-chip=file]')`, 'taken away again')
+
   const folder = join(root, 'profile', 'ai', 'pictures')
   const [chat] = await readdir(folder)
   assert.equal((await readdir(join(folder, chat))).length, 3, 'only what was sent is kept')
+  await sleep(1000) // the last change is written; the window's own remove cancels it
   await js(`window.api.aiChatRemove(${JSON.stringify(chat)})`)
   await access(join(folder, chat)) // 撤销 can still bring it back
   await sleep(16_000)

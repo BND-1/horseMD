@@ -3700,8 +3700,14 @@ guide/                 VitePress user tutorial + versioned current-app screensho
     answer: no symbol shows, text never goes back). The chat's own buttons
     are a portal into the panel's head (`slot`).
   - Word, PDF, pictures in the chat (user 2026-12-28; "no complexity, best
-    practice": libraries, not parsers of ours). Word → `main/ai/office-text.js`
-    (mammoth → HTML, word-extractor for .doc; told apart by the first bytes).
+    practice": libraries, not parsers of ours). Office files →
+    `main/ai/office-text.js`: Word (mammoth → HTML, word-extractor for .doc;
+    told apart by the first bytes), tables (SheetJS from its own server: npm's
+    `xlsx` is old), slides / odt / rtf / epub (`officeparser/slim`); read in a
+    thread (`office-reader.js`, unpacked from the asar), else 100 000 rows stop
+    every window for 1.6 s. Which files: `shared/ai/office-files.js`; .ppt /
+    .key / .pages are told to be saved anew. Any other file with text in it is
+    text (`decodeText`: UTF-8, UTF-16, GB 18030), whatever its name.
     PDF → `lib/assistant/pdf-text.js` in the window (pdf.js; the character maps
     come through `ai:cMap` from node_modules, without them a PDF that only
     names its Chinese font has no text); pages without text go as pictures.
@@ -3829,7 +3835,7 @@ guide/                 VitePress user tutorial + versioned current-app screensho
     `{文件}` and `{file}` alike; a text without its main token gets the content
     at the end. Fixed, and said on the page: the rewrite's output rules (the
     card replaces text with the answer) and the chat's safety line.
-  Not done: per-change review of an Agent's edits (PRD 4.4), phones. Locked by `test:ai-service`, `test:ai-chats`, `test:ai-ui`, `test:ai-files-ui`,
+  Not done: per-change review of an Agent's edits (PRD 4.4), phones. Locked by `test:ai-service`, `test:ai-chats`, `test:ai-office`, `test:ai-ui`, `test:ai-files-ui`,
   `test:assistant-core`, `test:prompt-settings-ui`, `test:terminal-commands`,
   `test:terminal-ui` (a
   stand-in `ssh` / `herdr`; PowerShell on Windows), `test:panel-contrast-ui`.
