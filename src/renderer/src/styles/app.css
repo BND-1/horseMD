@@ -2155,6 +2155,23 @@ body.hm-row-resizing { cursor: var(--hm-row-resize); user-select: none; }
   color: var(--faint);
 }
 
+/* A workspace folder on a share that is not connected (useSharePlaces.js). */
+.tree-row.is-away .tree-label,
+.tree-row.is-away .tree-icon { color: var(--muted); }
+.tree-connect {
+  flex: none;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.tree-connect:hover { background: var(--active); }
+
 .tree {
   flex: 1;
   overflow-y: auto;

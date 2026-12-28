@@ -5,8 +5,10 @@
 import fs from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import { IGNORED_DIRS } from '../filesystem.js'
+import { isWord, wordText } from './office-text.js'
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024
+const MAX_WORD_BYTES = 100 * 1024 * 1024 // mostly its pictures
 const MAX_LISTED = 2000
 const MAX_READ = 300
 const MAX_MS = 15_000
@@ -15,8 +17,10 @@ const TEXT = /^\.(md|markdown|mdx|txt|csv|tsv|json|ya?ml|toml|xml|html?|css|jsx?
 async function readText(path) {
   const stat = await fs.stat(path)
   if (!stat.isFile()) return null
-  if (stat.size > MAX_FILE_BYTES) return { error: 'too-big' }
+  const word = isWord(path)
+  if (stat.size > (word ? MAX_WORD_BYTES : MAX_FILE_BYTES)) return { error: 'too-big' }
   const bytes = await fs.readFile(path)
+  if (word) return wordText(bytes)
   if (bytes.subarray(0, 8192).includes(0)) return { error: 'not-text' }
   return { text: bytes.toString('utf8').replace(/^\uFEFF/, '') }
 }
@@ -53,7 +57,8 @@ async function listFolder(root, { markdownPattern, until }) {
 }
 
 // → one result per item: { path, kind, name, files: [{ path, rel, text }],
-//   total, names, chars, complete, error }. `live`: path → text of documents
+//   total, names, chars, complete, error, pictures (in a Word file: only
+//   marked in its text) }. `live`: path → text of documents
 // open in the editor, which count as they are on screen. `exclude`: sent
 // already (the document being worked in).
 export async function collectAttachments(items, { markdownPattern, budget = 300_000, live = {}, exclude = [], texts = true, maxMs = MAX_MS } = {}) {
@@ -74,7 +79,7 @@ export async function collectAttachments(items, { markdownPattern, budget = 300_
         if (!texts) continue // only counted: the chip under the field
         list = found
       } else {
-        if (!TEXT.test(extname(path)) && !markdownPattern.test(path)) { result.error = 'not-text'; continue }
+        if (!TEXT.test(extname(path)) && !markdownPattern.test(path) && !isWord(path)) { result.error = 'not-text'; continue }
         list = [{ path, rel: basename(path) }]
       }
       for (const [at, file] of list.entries()) {
@@ -90,6 +95,7 @@ export async function collectAttachments(items, { markdownPattern, budget = 300_
         const text = read.text.slice(0, left)
         if (text.length < read.text.length) result.complete = false
         left -= text.length
+        if (read.pictures) result.pictures = (result.pictures || 0) + read.pictures
         result.chars += text.length
         result.files.push(texts ? { ...file, text } : { path: file.path, rel: file.rel })
       }

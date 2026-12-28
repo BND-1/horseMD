@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { dirName as parentDir, normalizePathKey } from '../paths.js'
 import { withoutImageFolders } from '../lib/tree-image-folders.js'
+import { movedPath } from '../lib/moved-path.js'
+import { PLACES_MOVED_EVENT } from './useSharePlaces.js'
 import { collapsedToRoots, openWholeTree, treeFoldAction } from '../lib/tree-fold.js'
 
 // Folders on a network share (user report 2026-12-10: the Air shows the
@@ -47,8 +49,15 @@ export function useSidebarTree({ folderRoots, activePath, refreshNonce, onDirRel
   const readListing = useCallback(async (dir, options) =>
     withoutImageFolders(await window.api.readDir(dir, options), (path) => window.api.readDir(path)), [])
 
+  // A folder that cannot be read (its share is not connected) keeps what it
+  // showed.
   const loadDir = useCallback(async (dir) => {
-    const nodes = await readListing(dir)
+    let nodes
+    try {
+      nodes = await readListing(dir, { strict: true })
+    } catch {
+      nodes = childrenRef.current[dir] || []
+    }
     setChildrenMap((current) => ({ ...current, [dir]: nodes }))
     return nodes
   }, [readListing])
@@ -142,6 +151,23 @@ export function useSidebarTree({ folderRoots, activePath, refreshNonce, onDirRel
     roots.forEach((root) => { if (!before.has(root) || !childrenRef.current[root]) loadDir(root) })
   }, [folderRootsKey, loadDir, stopExpanding])
 
+  // The share these folders are on is mounted at another address now
+  // (useSharePlaces.js): the tree stays as it is open, and is read again.
+  useEffect(() => {
+    const onMoved = ({ detail: { from, to } }) => {
+      const at = (path) => movedPath(path, from, to)
+      const dirs = Object.keys(childrenRef.current).filter((dir) => at(dir) !== dir)
+      shownRootsRef.current = shownRootsRef.current.map(at)
+      setExpanded((current) => new Set([...current].map(at)))
+      setChildrenMap((current) => Object.fromEntries(Object.entries(current).map(([dir, nodes]) => (
+        at(dir) === dir ? [dir, nodes] : [at(dir), nodes.map((node) => ({ ...node, path: at(node.path) }))]
+      ))))
+      dirs.forEach((dir) => loadDir(at(dir)))
+    }
+    window.addEventListener(PLACES_MOVED_EVENT, onMoved)
+    return () => window.removeEventListener(PLACES_MOVED_EVENT, onMoved)
+  }, [loadDir])
+
   useEffect(() => {
     if (refreshNonce === 0) return
     Object.keys(childrenRef.current).forEach((dir) => loadDir(dir))
@@ -169,7 +195,7 @@ export function useSidebarTree({ folderRoots, activePath, refreshNonce, onDirRel
       cancelled = true
       window.removeEventListener('focus', check)
     }
-  }, [folderRootsKey])
+  }, [folderRootsKey, refreshNonce])
 
   // The open folders on a share, read again (see the top of this file).
   useEffect(() => {

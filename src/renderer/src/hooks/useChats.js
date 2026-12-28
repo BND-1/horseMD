@@ -7,6 +7,8 @@ import { afterClosing } from '../lib/assistant/pane-tabs.js'
 const OPEN_KEY = 'horsemd.assistant.chats.v1'
 const loadOpen = () => { try { return JSON.parse(localStorage.getItem(OPEN_KEY)) || {} } catch { return {} } }
 
+// `messages[].pictures`: [{ id, name, w, h, thumb }]; the pictures themselves are
+// files of their own (main/ai/picture-store.js).
 const blank = () => ({ id: crypto.randomUUID(), title: '', about: '', created: Date.now(), updated: Date.now(), messages: [], attachments: [] })
 // Text only; the state of a question that was cut off by a quit is over.
 const settled = (chat) => ({

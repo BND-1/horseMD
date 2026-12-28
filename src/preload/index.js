@@ -43,7 +43,7 @@ const api = {
   setUiZoom: (percent) => ipcRenderer.sendSync('window:uiZoom', percent),
   onUiZoomStep: on('window:uiZoomStep'),
   // dialogs
-  openFiles: () => ipcRenderer.invoke('dialog:openFiles'),
+  openFiles: (kind) => ipcRenderer.invoke('dialog:openFiles', kind),
   openAttachments: () => ipcRenderer.invoke('dialog:openAttachments'),
   openFolder: () => ipcRenderer.invoke('dialog:openFolder'),
   saveAs: (defaultName) => ipcRenderer.invoke('dialog:saveAs', defaultName),
@@ -93,6 +93,8 @@ const api = {
   readDir: (dir, options) => ipcRenderer.invoke('fs:readDir', dir, options),
   findMovedFile: (path, content) => ipcRenderer.invoke('fs:findMoved', path, content),
   networkPaths: (paths) => ipcRenderer.invoke('fs:networkPaths', paths),
+  checkPlaces: (query) => ipcRenderer.invoke('places:check', query),
+  connectPlace: (path) => ipcRenderer.invoke('places:connect', path),
   listFiles: (root) => ipcRenderer.invoke('fs:listFiles', root),
   openFolderTree: (dir) => ipcRenderer.invoke('fs:openFolderTree', dir),
   getPathForDroppedFile: (file) => webUtils.getPathForFile(file),
@@ -143,6 +145,13 @@ const api = {
   aiChatSave: (chat) => ipcRenderer.invoke('ai:chatSave', chat),
   aiChatRemove: (id) => ipcRenderer.invoke('ai:chatRemove', id),
   aiCollect: (items, options) => ipcRenderer.invoke('ai:collect', items, options),
+  // Pictures of a conversation (main/ai/picture-store.js); PDFs and pictures
+  // read from the disk (main/ai/media-files.js).
+  aiPictureSave: (chatId, bytes, type) => ipcRenderer.invoke('ai:pictureSave', chatId, bytes, type),
+  aiPictureRead: (chatId, id) => ipcRenderer.invoke('ai:pictureRead', chatId, id),
+  aiPictureRemove: (chatId, id) => ipcRenderer.invoke('ai:pictureRemove', chatId, id),
+  aiReadMedia: (path, known) => ipcRenderer.invoke('ai:readMedia', path, known),
+  aiCMap: (name) => ipcRenderer.invoke('ai:cMap', name),
   onAiEvent: on('ai:event'),
   onAiChanged: on('ai:changed'),
   // Terminal panel (main/terminal/terminal-service.js), main window only.

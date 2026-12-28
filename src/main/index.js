@@ -10,11 +10,13 @@ import { registerDocumentIpc } from './documents.js'
 import { registerFileSystemIpc } from './filesystem.js'
 import { registerSyncWorkspaceIpc } from './sync-workspaces.js'
 import { registerSyncServiceIpc, SyncService } from './sync-service.js'
-import { initHistory, registerHistoryIpc, syncHistory } from './history/history-service.js'
+import { historyStore, initHistory, registerHistoryIpc, syncHistory } from './history/history-service.js'
 import { createElectronRequest } from './sync/electron-request.js'
 import { registerUpdater } from './updater.js'
 import { registerDefaultApp } from './default-app.js'
 import { registerWatcherIpc } from './watchers.js'
+import { createSharePlaces, registerSharePlacesIpc, testMountReader } from './share-places.js'
+import { networkVolumes } from './network-volume.js'
 import { registerPictureVersionsIpc } from './picture-versions.js'
 import { createWatchHost } from './workspace-watch-host.js'
 import { terminalHostModulePath, watchHostModulePath } from './workspace-watcher.js'
@@ -22,6 +24,8 @@ import { registerGlobalSearchIpc } from './globalsearch.js'
 import { createAiService, registerAiIpc } from './ai/ai-service.js'
 import { createChatStore } from './ai/chat-store.js'
 import { collectAttachments } from './ai/attachments.js'
+import { createMediaFiles } from './ai/media-files.js'
+import { createPictureStore } from './ai/picture-store.js'
 import { createTerminalService, registerTerminalIpc } from './terminal/terminal-service.js'
 import { registerImageActionIpc } from './image-actions.js'
 import { registerEditCommandIpc } from './edit-commands.js'
@@ -831,9 +835,22 @@ const folderWatchHost = createWatchHost({
   modulePath: watchHostModulePath(),
   trace: (step, extra) => traceKind('watch', step, extra)
 })
+// The share behind a workspace folder's address (share-places.js).
+const sharePlaces = createSharePlaces({
+  file: () => join(app.getPath('userData'), 'shares.json'),
+  // The versions kept of the files there follow to the new address.
+  onMoved: (from, to) => {
+    traceKind('watch', 'share-moved', { from, to })
+    return historyStore()?.movePath(from, to)
+  },
+  onMountsChanged: () => networkVolumes.forget(),
+  ...testMountReader()
+})
+registerSharePlacesIpc(ipcMain, { places: sharePlaces, shell, isTrustedSender: isAppSender })
 registerWatcherIpc(ipcMain, {
   sendToRenderer,
   markdownExtensions: MD_EXTS,
+  isVolumeAway: (path) => sharePlaces.fileAway(path),
   folderWatcher: (dir, extensions) => folderWatchHost.watch(dir, extensions)
 })
 
@@ -850,6 +867,13 @@ const aiService = createAiService({
 registerAiIpc(ipcMain, {
   service: aiService,
   chats: createChatStore({ getUserDataPath: () => app.getPath('userData') }),
+  pictures: createPictureStore({ getUserDataPath: () => app.getPath('userData') }),
+  readMedia: createMediaFiles({ thumbnail: async (path) => (await nativeImage.createThumbnailFromPath(path, { width: 2000, height: 2000 })).toPNG() }),
+  // The characters of Chinese and Japanese fonts that a PDF only names.
+  readCMap: (name) => {
+    if (!/^[\w-]{1,60}$/.test(name)) throw new Error('Not a character map.')
+    return fs.readFile(join(__dirname, '..', '..', 'node_modules', 'pdfjs-dist', 'cmaps', `${name}.bcmap`))
+  },
   collect: (items, { budget, live, exclude, texts } = {}) => collectAttachments(items, { markdownPattern: MD_RE, budget, live, exclude, texts }),
   isTrustedSender: isAppSender,
   broadcast: (channel, payload) => windows.broadcast(channel, payload)

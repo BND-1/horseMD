@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { movedPath } from '../lib/moved-path.js'
 import {
   dirName,
   isAbsolutePath,
@@ -51,6 +52,14 @@ export function useWorkspace({ initialFolderRoots, setSidebarOpen, watchFolders 
     ))
   }, [])
 
+  // The share a folder is on is mounted at another address now
+  // (useSharePlaces.js). One that was added again there becomes one with it.
+  const moveFolders = useCallback((from, to) => {
+    setFolderRoots((prev) => (prev.some((root) => movedPath(root, from, to) !== root)
+      ? sanitizeFolderRoots(prev.map((root) => movedPath(root, from, to)))
+      : prev))
+  }, [])
+
   const openFolder = useCallback(async () => {
     const dir = await window.api.openFolder()
     if (dir) addFolder(dir)
@@ -77,6 +86,19 @@ export function useWorkspace({ initialFolderRoots, setSidebarOpen, watchFolders 
     // listAllRoots is keyed by the same stable root string.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [folderRootsKey])
+
+  // Folders that could not be reached are there again: their watchers were
+  // started on nothing, and their files were never listed.
+  const reviveFolders = useCallback((roots) => {
+    if (!roots.length) return
+    if (watchFolders) {
+      for (const root of roots) {
+        Promise.resolve(window.api.watchStop(root)).then(() => window.api.watchStart(root)).catch(() => {})
+      }
+    }
+    bumpRefresh()
+    listAllRoots()
+  }, [watchFolders, bumpRefresh, listAllRoots])
 
   // The tree read a folder on a network share again and found other entries
   // (useSidebarTree.js): that folder's files in the quick-open list are
@@ -118,6 +140,8 @@ export function useWorkspace({ initialFolderRoots, setSidebarOpen, watchFolders 
     addFolder,
     removeFolder,
     reorderFolders,
+    moveFolders,
+    reviveFolders,
     files,
     refreshNonce,
     bumpRefresh,

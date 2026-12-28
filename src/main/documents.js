@@ -17,11 +17,12 @@ export function registerDocumentIpc(ipcMain, { getMainWindow, getUserDataPath, g
   const pandocExport = createPandocExportService({ getMainWindow, getParentWindow, getUserDataPath })
   const imageExport = createImageExportService({ getMainWindow, getParentWindow, getHtmlPreview: htmlExport.getPreview })
   const trusted = (event) => !isTrustedSender || isTrustedSender(event)
-  ipcMain.handle('dialog:openFiles', async (event) => {
+  ipcMain.handle('dialog:openFiles', async (event, kind) => {
     const res = await dialog.showOpenDialog(getParentWindow(event), {
       defaultPath: lastDialogDir(),
       properties: ['openFile', 'multiSelections'],
-      filters: [
+      // For AI 对话 any kind: a filter would hide what it can read.
+      filters: kind === 'any' ? [] : [
         { name: 'Markdown', extensions: markdownExtensions },
         { name: 'All Files', extensions: ['*'] }
       ]

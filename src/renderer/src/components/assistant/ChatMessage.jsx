@@ -5,6 +5,7 @@ import { aiErrorText } from '../../lib/assistant/ai-client.js'
 import { ServiceMark } from './ServiceMark.jsx'
 import IconAction from './IconAction.jsx'
 import MarkdownView from './MarkdownView.jsx'
+import Pictures from './Pictures.jsx'
 
 export const CONTEXT_ICONS = { document: 'file', file: 'file', tab: 'file', folder: 'folder', selection: 'text-select' }
 
@@ -64,14 +65,16 @@ export default memo(function ChatMessage({ message, index, last, busy, act, t })
   const [drawing, setDrawing] = useState(running)
   const drawn = useCallback(() => setDrawing(false), [])
   if (message.role === 'user') {
+    const pictures = message.pictures?.length > 0 && <Pictures items={message.pictures} onOpen={act.view} t={t} />
     return (
       <div className="hm-chat-message user">
+        {message.text && pictures}
         <div className="hm-chat-own">
           <div className="hm-chat-actions">
             {!busy && <IconAction icon="pencil" label={t('chat.edit')} data-chat-edit onClick={() => act.edit(index)} />}
-            <IconAction icon="copy" label={t('assistant.copy')} doneLabel={t('assistant.copied')} onClick={() => window.api.copyText(message.label || message.text)} />
+            {message.text && <IconAction icon="copy" label={t('assistant.copy')} doneLabel={t('assistant.copied')} onClick={() => window.api.copyText(message.label || message.text)} />}
           </div>
-          <div className="hm-chat-question">{message.label || message.text}</div>
+          {message.text ? <div className="hm-chat-question">{message.label || message.text}</div> : pictures}
         </div>
         {message.context?.length > 0 && <Context items={message.context} t={t} />}
       </div>
@@ -86,7 +89,7 @@ export default memo(function ChatMessage({ message, index, last, busy, act, t })
         <div className={`hm-chat-bubble${message.error && !message.text ? ' failed' : ''}`}>
           {message.text && <MarkdownView text={message.text} running={running} onDrawn={drawn} t={t} />}
           {running && !message.text && <span className="hm-chat-dots" role="status" aria-label={t('chat.waiting')}><i /><i /><i /></span>}
-          {message.error && !live && <p className="hm-assistant-error" role="alert"><Icon name="alert" size={14} /><span>{aiErrorText(t, message.error)}</span></p>}
+          {message.error && !live && <p className="hm-assistant-error" role="alert"><Icon name="alert" size={14} /><span>{aiErrorText(t, message.error)}{last && message.error.code === 'no-pictures' && <><br /><button type="button" className="hm-assistant-link" data-chat-models onClick={() => act.models()}>{t('chat.otherModel')}</button></>}</span></p>}
         </div>
       )}
       {!live && message.state === 'stopped' && <p className="hm-chat-note">{t('chat.stopped')}</p>}

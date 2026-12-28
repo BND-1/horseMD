@@ -513,9 +513,9 @@ try {
   assert.ok(!material.includes(root))
   await chatDone()
   assert.match(await js(`document.querySelector('.hm-chat-context').innerText`), /b\.md[^]*行程/)
-  // Dropped from the system: not a text file → said, not kept.
+  // Dropped from the system: cannot be read → said, not kept.
   await js(`(() => { const d = new DataTransfer(); d.setData('application/x-horsemd-path', ${JSON.stringify(join(trip, '表.bin'))}); document.querySelector('.hm-chat-composer').dispatchEvent(new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true })) })()`)
-  await until(`document.body.innerText.includes('不是文字文件') && !document.querySelector('[data-chip=file]')`, 'binary refused')
+  await until(`document.body.innerText.includes('读不了。可以添加') && !document.querySelector('[data-chip=file]')`, 'binary refused')
 
   // 9. Thinking, an answer as it comes, stop, edit.
   ai.state.delay = 30

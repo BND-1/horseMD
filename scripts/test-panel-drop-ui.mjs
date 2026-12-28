@@ -7,7 +7,7 @@
 //      one paste, no Enter; another one → a copy with the same name and bytes,
 //      a folder too, or the place in the shared folder; a failure is said;
 //   3. conversation: no service → said; attached from anywhere on the panel;
-//      a file that is not text is refused; copied files pasted.
+//      a file it cannot read is refused; copied files pasted.
 import assert from 'node:assert/strict'
 import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -46,7 +46,7 @@ exec /bin/sh -c "$last"
   await chmod(join(stubs, 'ssh'), 0o755)
   await writeFile(join(home, '.zshrc'), `export PATH="${stubs}:$PATH"\nPS1='%% '\n`)
 }
-const word = join(out, "合同 v2 (终稿)'$x.docx")
+const word = join(out, "合同 v2 (终稿)'$x.zip")
 const bytes = Buffer.from(Array.from({ length: 300_000 }, (_, i) => (i * 7) % 256))
 await writeFile(word, bytes)
 const picture = join(out, '截图.png')
@@ -232,7 +232,7 @@ try {
   await mouse('mouseReleased', { x: 5, y: 5 })
   await until(`document.querySelectorAll('[data-chip=file]').length === 2 && document.querySelector('.hm-chat-composer')`, 'from the tree, with the history open')
   await drop(files(word), '.hm-chat-list', '加到这个对话')
-  await until(`document.body.innerText.includes('不是文字文件')`, 'not text: said')
+  await until(`document.body.innerText.includes('读不了。可以添加')`, 'cannot be read: said')
   assert.deepEqual(await chips(), ['笔记.md', '资料 夹', 'tree.md'])
   await shot('chat')
   await click('.hm-chat-composer textarea')

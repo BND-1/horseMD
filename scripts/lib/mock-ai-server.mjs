@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 
 export async function startMockAi({ key = 'sk-good' } = {}) {
   const requests = []
-  const state = { answer: () => '好', delay: 0, thoughts: '' }
+  const state = { answer: () => '好', delay: 0, thoughts: '', refuse: null }
   const server = createServer(async (req, res) => {
     let body = ''
     for await (const part of req) body += part
@@ -18,6 +18,11 @@ export async function startMockAi({ key = 'sk-good' } = {}) {
     if (req.url.endsWith('/models')) {
       res.writeHead(200, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ data: [{ id: 'mock-large' }, { id: 'mock-small' }, { id: 'mock-embedding-1' }, { id: 'mock-image-1' }] }))
+      return
+    }
+    if (state.refuse) {
+      res.writeHead(state.refuse.status, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: { message: state.refuse.message } }))
       return
     }
     res.writeHead(200, { 'content-type': 'text/event-stream' })

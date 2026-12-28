@@ -1,5 +1,5 @@
 // Pictures pasted or dropped into the terminal (main/terminal/terminal-images.js).
-const IMAGE_RE = /\.(png|jpe?g|gif|webp|bmp|svg|heic|avif|tiff)$/i
+export const IMAGE_RE = /\.(png|jpe?g|gif|webp|bmp|svg|heic|avif|tiff)$/i
 export const isImage = (file) => file.type?.startsWith('image/') || IMAGE_RE.test(file.name || '')
 
 // What to take from a paste: a screenshot, a copied picture, picture files

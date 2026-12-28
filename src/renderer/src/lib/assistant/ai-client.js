@@ -4,11 +4,13 @@
 // while it comes, and the last ones can arrive after the result.
 let counter = 0
 
-export function runAi({ system, messages, serviceId, model }, onPart) {
+// `messages`: [{ role, content, pictures: [{ id } | { bytes }] }]; an id is one
+// of the conversation `chatId`.
+export function runAi({ system, messages, serviceId, model, chatId }, onPart) {
   counter += 1
   const requestId = `r${counter}`
   const off = window.api.onAiEvent((part) => { if (part?.requestId === requestId) onPart(part) })
-  const done = window.api.aiRun(requestId, { system, messages, serviceId, model })
+  const done = window.api.aiRun(requestId, { system, messages, serviceId, model, chatId })
     .catch((error) => ({ ok: false, code: 'failed', detail: String(error?.message || error), text: '' }))
     .finally(() => off?.())
   return { done, cancel: () => window.api.aiCancel(requestId) }
@@ -17,14 +19,14 @@ export function runAi({ system, messages, serviceId, model }, onPart) {
 export function aiErrorText(t, { code, detail } = {}) {
   const key = `aiError.${code}`
   const text = t(key)
-  return `${text === key ? t('aiError.failed') : text}${detail ? `\n${detail}` : ''}`
+  return `${text === key ? t('aiError.failed') : text}${detail && code !== 'no-pictures' ? `\n${detail}` : ''}`
 }
 
 // Characters of the user's own material in one question, all of it together.
 export const MATERIAL_MAX = 300_000
 const attribute = (text) => String(text || '').replace(/["<>\n]/g, '')
 
-// `files`: [{ rel, text }], `folders`: [{ name, names, total }] — names only,
+// `files`: [{ rel, text, about }], `folders`: [{ name, names, total }] — names only,
 // never where they are on this computer.
 export function chatSystem({ title, markdown, selection, files = [], folders = [], rules = '' }) {
   const parts = [
@@ -35,7 +37,7 @@ export function chatSystem({ title, markdown, selection, files = [], folders = [
   if (rules.trim()) parts.push(`用户的固定要求，每次都照做：\n${rules.trim()}`)
   if (files.length) parts.push('用到某个文件里的内容时，说明是哪个文件。')
   for (const folder of folders) parts.push(`<folder name="${attribute(folder.name)}" files="${folder.total}">\n${folder.names.join('\n')}\n</folder>`)
-  for (const file of files) parts.push(`<file path="${attribute(file.rel)}">\n${file.text}\n</file>`)
+  for (const file of files) parts.push(`<file path="${attribute(file.rel)}"${file.about ? ` about="${attribute(file.about)}"` : ''}>\n${file.text}\n</file>`)
   if (markdown) parts.push(`用户正在写的文档：\n<document title="${attribute(title)}">\n${markdown.slice(0, MATERIAL_MAX)}\n</document>`)
   if (selection) parts.push(`用户选中了这一段：\n<selection>\n${selection.slice(0, MATERIAL_MAX)}\n</selection>`)
   return { system: parts.join('\n\n'), truncatedTo: markdown && markdown.length > MATERIAL_MAX ? MATERIAL_MAX : 0 }

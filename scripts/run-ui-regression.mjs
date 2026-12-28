@@ -684,6 +684,10 @@ const standalone = [
     script: 'scripts/test-ai-ui.mjs'
   },
   {
+    name: 'Word, PDF, scans and pictures in AI chat: attached, shown, sent, kept, a model that cannot see (stand-in service)',
+    script: 'scripts/test-ai-files-ui.mjs'
+  },
+  {
     name: 'Settings › 提示词: every ready-made text changed, hidden, added to, restored; used at once in chat, rewrite, comment card',
     script: 'scripts/test-prompt-settings-ui.mjs'
   },
@@ -734,6 +738,10 @@ const standalone = [
   {
     name: 'File tree on a network share follows changes made by another machine (new / deleted / renamed files, quick open, reopen, focus); a local folder keeps its watcher only',
     script: 'scripts/test-network-tree-ui.mjs'
+  },
+  {
+    name: 'A workspace folder on a share that drops, comes back at another address, or is not connected at the start; a folder added before a kill',
+    script: 'scripts/test-share-places-ui.mjs'
   },
   {
     name: '全部展开 / 全部折叠 of the file tree: answers at once on a slow share, a click always changes the tree, stop, limit',

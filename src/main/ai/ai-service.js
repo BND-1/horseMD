@@ -24,6 +24,13 @@ export class AiError extends Error {
   }
 }
 
+// A model that takes text only says so in many ways, some services with 500.
+const PICTURE = 'image|vision|visual|multi-?modal|picture|图片|图像|视觉|多模态'
+const NO = "not|n't|\\bno\\b|without|only|unknown|unsupported|missing|invalid|不支持|不能|无法|仅支持|不接受"
+const NO_PICTURES = new RegExp(`(${NO}).{0,100}(${PICTURE})|(${PICTURE}).{0,100}(${NO})|unknown variant|(content|expected).{0,60}(must be|to be|expected|a|valid) string`, 'i')
+const PICTURE_ITSELF = /too (large|big|small)|exceed|dimension|resolution|corrupt|could not process|decode|download|过大|太大|超过|尺寸/i
+export const refusesPictures = (code, text) => (code === 'rejected' || code === 'model' || code === 'server') && NO_PICTURES.test(text) && !PICTURE_ITSELF.test(text)
+
 const codeForStatus = (status, text) => {
   if (status === 402 || /insufficient|balance|quota|余额|欠费/i.test(text)) return 'quota'
   // Gemini and Grok answer a wrong key with 400.
@@ -48,15 +55,30 @@ const cleanMessages = (messages) => {
   const out = []
   for (const message of Array.isArray(messages) ? messages : []) {
     const content = String(message?.content || '')
-    if (!content.trim()) continue
-    const role = message.role === 'assistant' ? 'assistant' : 'user'
+    const role = message?.role === 'assistant' ? 'assistant' : 'user'
+    const pictures = role === 'user' && Array.isArray(message?.pictures) ? message.pictures : []
+    if (!content.trim() && !pictures.length) continue
+    const before = out[out.length - 1]
     // A stopped or failed answer leaves two questions in a row.
-    if (out.length && out[out.length - 1].role === role) out[out.length - 1].content += `\n\n${content}`
-    else out.push({ role, content })
+    if (before?.role === role) {
+      before.content += `\n\n${content}`
+      before.pictures = [...before.pictures, ...pictures]
+    } else out.push({ role, content, pictures })
   }
   while (out[0]?.role === 'assistant') out.shift()
   return out
 }
+
+// `pictures`: [{ type, data }], base64. A message without any stays a plain
+// string: not every service takes a list of parts.
+const openAiMessage = ({ role, content, pictures }) => ({
+  role,
+  content: pictures.length ? [...pictures.map(({ type, data }) => ({ type: 'image_url', image_url: { url: `data:${type};base64,${data}` } })), ...(content.trim() ? [{ type: 'text', text: content }] : [])] : content
+})
+const claudeMessage = ({ role, content, pictures }) => ({
+  role,
+  content: pictures.length ? [...pictures.map(({ type, data }) => ({ type: 'image', source: { type: 'base64', media_type: type, data } })), ...(content.trim() ? [{ type: 'text', text: content }] : [])] : content
+})
 
 export function createAiService({ getUserDataPath, safeStorage, request, trace = () => {}, idleMs = IDLE_MS }) {
   const configPath = () => join(getUserDataPath(), 'ai', 'services.json')
@@ -212,7 +234,7 @@ export function createAiService({ getUserDataPath, safeStorage, request, trace =
     const response = await send(`${target.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', ...bearer(target) },
-      body: JSON.stringify({ model: target.model, stream: true, messages: [...(system ? [{ role: 'system', content: system }] : []), ...messages] }),
+      body: JSON.stringify({ model: target.model, stream: true, messages: [...(system ? [{ role: 'system', content: system }] : []), ...messages.map(openAiMessage)] }),
       signal
     })
     alive()
@@ -262,7 +284,7 @@ export function createAiService({ getUserDataPath, safeStorage, request, trace =
       // The document stands in the system text: the next question about it
       // reads it from the cache.
       ...(system ? { system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] } : {}),
-      messages
+      messages: messages.map(claudeMessage)
     }, { signal })
     stream.on('streamEvent', (event) => {
       alive()
@@ -292,6 +314,7 @@ export function createAiService({ getUserDataPath, safeStorage, request, trace =
     let result
     let answer = ''
     let service = ''
+    let pictures = 0
     const pass = (part) => {
       if (part.type === 'text') answer += part.text
       emit(part)
@@ -300,6 +323,7 @@ export function createAiService({ getUserDataPath, safeStorage, request, trace =
       const text = String(system || '')
       const clean = cleanMessages(messages)
       if (!clean.length) throw new AiError('empty')
+      pictures = clean.reduce((sum, message) => sum + message.pictures.length, 0)
       if (clean.reduce((sum, message) => sum + message.content.length, text.length) > MAX_CHARS) throw new AiError('too-long')
       const id = serviceId || (await read()).defaultId
       if (!id) throw new AiError('no-service')
@@ -311,13 +335,13 @@ export function createAiService({ getUserDataPath, safeStorage, request, trace =
       result = { ok: true, ...(await send(target, { system: text, messages: clean }, { signal: controller.signal, alive, emit: pass })) }
     } catch (error) {
       const cause = failure(error, controller.signal)
-      result = { ok: false, code: cause.code, detail: cause.detail }
+      result = { ok: false, code: pictures && refusesPictures(cause.code, cause.detail) ? 'no-pictures' : cause.code, detail: cause.detail }
     } finally {
       clearTimeout(timer)
       running.delete(requestId)
     }
     // Never the text, the address or the key.
-    trace('request', { service, ms: Date.now() - started, ok: result.ok, ...(result.ok ? {} : { code: result.code }) })
+    trace('request', { service, ms: Date.now() - started, ok: result.ok, ...(pictures ? { pictures } : {}), ...(result.ok ? {} : { code: result.code }) })
     return { ...result, text: answer }
   }
 
@@ -328,7 +352,7 @@ export function createAiService({ getUserDataPath, safeStorage, request, trace =
   }
 }
 
-export function registerAiIpc(ipcMain, { service, chats, collect, isTrustedSender, broadcast }) {
+export function registerAiIpc(ipcMain, { service, chats, pictures, collect, readMedia, readCMap, isTrustedSender, broadcast }) {
   const handle = (channel, run) => ipcMain.handle(channel, async (event, ...args) => {
     if (!isTrustedSender(event)) return { ok: false, code: 'untrusted' }
     try { return await run(event, ...args) } catch (error) {
@@ -341,17 +365,41 @@ export function registerAiIpc(ipcMain, { service, chats, collect, isTrustedSende
   handle('ai:remove', async (_event, id) => changed(await service.remove(id)))
   handle('ai:setDefault', async (_event, id) => changed(await service.setDefault(id)))
   handle('ai:models', async (_event, draft) => ({ ok: true, models: await service.models(draft) }))
-  handle('ai:chats', async () => ({ ok: true, chats: await chats.list() }))
+  // A question names its pictures; pages of a scanned PDF come along as bytes.
+  const load = async (chatId, message) => ({
+    ...message,
+    pictures: (await Promise.all((Array.isArray(message?.pictures) ? message.pictures : []).slice(0, 40).map(async (picture) => {
+      const { type, bytes } = picture.id ? await pictures.read(chatId, picture.id).catch(() => ({})) : { type: 'image/jpeg', bytes: picture.bytes }
+      return bytes && { type, data: Buffer.from(bytes).toString('base64') }
+    }))).filter(Boolean)
+  })
+  let swept = false
+  handle('ai:chats', async () => {
+    const list = await chats.list()
+    if (!swept) { swept = true; pictures.sweep(new Set(list.map((chat) => chat.id))) }
+    return { ok: true, chats: list }
+  })
+  handle('ai:pictureSave', async (_event, chatId, bytes, type) => ({ ok: true, id: await pictures.save(chatId, bytes, type) }))
+  handle('ai:pictureRead', async (_event, chatId, id) => ({ ok: true, ...(await pictures.read(chatId, id)) }))
+  handle('ai:pictureRemove', async (_event, chatId, id) => { await pictures.remove(chatId, id); return { ok: true } })
+  handle('ai:readMedia', (_event, path, known) => readMedia(path, known))
+  handle('ai:cMap', async (_event, name) => ({ ok: true, bytes: await readCMap(name) }))
   handle('ai:chatRead', async (_event, id) => ({ ok: true, chat: await chats.read(id) }))
   handle('ai:chatSave', async (_event, chat) => ({ ok: true, chats: await chats.save(chat) }))
-  handle('ai:chatRemove', async (_event, id) => ({ ok: true, chats: await chats.remove(id) }))
+  handle('ai:chatRemove', async (_event, id) => {
+    const list = await chats.remove(id)
+    // Its pictures a little later: 撤销 brings the conversation back.
+    setTimeout(async () => { const now = await chats.list().catch(() => null); if (now && !now.some((chat) => chat.id === id)) pictures.removeChat(id).catch(() => {}) }, 15_000).unref?.()
+    return { ok: true, chats: list }
+  })
   handle('ai:collect', async (_event, items, options) => ({ ok: true, items: await collect(items, options || {}) }))
-  handle('ai:run', (event, requestId, payload) => {
+  handle('ai:run', async (event, requestId, payload) => {
     const { sender } = event
     const id = `${sender.id}:${requestId}`
     const gone = () => service.cancel(id)
     sender.once('destroyed', gone)
-    return service.run(id, payload || {}, (part) => {
+    const messages = await Promise.all((Array.isArray(payload?.messages) ? payload.messages : []).map((message) => load(payload.chatId, message)))
+    return service.run(id, { ...payload, messages }, (part) => {
       if (!sender.isDestroyed()) sender.send('ai:event', { requestId, ...part })
     }).finally(() => sender.removeListener('destroyed', gone))
   })

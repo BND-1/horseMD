@@ -9,6 +9,9 @@ import { Icon } from '../icons.jsx'
 import { copyToClipboard, fireToast } from '../../ui.js'
 import { baseName } from '../../paths.js'
 import { copiedFiles, entriesOf } from '../../lib/panel-drop.js'
+import { isPdf, readPdf } from '../../lib/assistant/pdf-text.js'
+import { isPictureName, MAX_PICTURES, preparePicture } from '../../lib/assistant/pictures.js'
+import { isImage, pastedImages } from '../../lib/assistant/terminal-images.js'
 import { useChats } from '../../hooks/useChats.js'
 import { useSelectedText } from '../../hooks/useSelectedText.js'
 import { chatSystem, MATERIAL_MAX, runAi } from '../../lib/assistant/ai-client.js'
@@ -21,16 +24,20 @@ import ChatMessage from './ChatMessage.jsx'
 import ContextChip from './ContextChip.jsx'
 import ContextPicker from './ContextPicker.jsx'
 import PaneTabs from './PaneTabs.jsx'
+import Pictures, { PictureViewer } from './Pictures.jsx'
 
 const SUGGESTIONS = ['summary', 'unclear', 'titles']
 const LOGOS = ['deepseek', 'qwen', 'kimi', 'doubao', 'claude', 'openai', 'gemini', 'ollama']
 const THOUGHTS_MAX = 40_000
 const keyOf = (item) => item.path || item.id
+const NO_PICTURES = []
 
 export default function ChatPane({ t, visible, documents, document: doc, services, slot, drops, onOpenSettings }) {
   const chats = useChats()
   const { chat, edit } = chats
   const [drafts, setDrafts] = useState({})
+  const [shots, setShots] = useState({}) // conversation → pictures of the next question
+  const [viewing, setViewing] = useState(null) // a picture shown large
   const [editing, setEditing] = useState(null) // { chat, index } of a sent question
   const [choice, setChoice] = useState(null) // { serviceId, model } for a new conversation
   const [unread, setUnread] = useState({}) // answered while another was in front
@@ -40,6 +47,7 @@ export default function ChatPane({ t, visible, documents, document: doc, service
   const [picking, setPicking] = useState(false)
   const [away, setAway] = useState(false) // scrolled up from the newest text
   const openServices = useRef(null)
+  const pastedEmpty = useRef(false)
   const running = useRef(new Map())
   const listRef = useRef(null)
   const inputRef = useRef(null)
@@ -51,6 +59,7 @@ export default function ChatPane({ t, visible, documents, document: doc, service
   const picked = useSelectedText({ documents, id: doc?.id, visible })
   const withSelection = picked.size > 0
   const draft = drafts[chatId] || ''
+  const pictures = shots[chatId] || NO_PICTURES
   const last = messages[messages.length - 1]
   const busy = last?.state === 'running'
   const changing = editing?.chat === chatId ? editing.index : null
@@ -132,26 +141,39 @@ export default function ChatPane({ t, visible, documents, document: doc, service
   }
   const toNewest = () => { scroll.current.stick = true; setAway(false); follow() }
 
+  const notRead = (name, code) => t({ locked: 'chat.locked', 'too-big': 'chat.tooBig', 'not-text': 'chat.notText' }[code] || 'chat.unreadable', { name, names: name })
   // The attached files as text, as they are now.
   const gather = async (doc, markdown, items) => {
     const files = items.filter((item) => item.kind === 'tab').map((item) => ({ rel: item.name, text: documents.markdown(item.id) })).filter((file) => file.text)
-    const paths = items.filter((item) => item.path)
-    if (!paths.length) return { files, folders: [], notes: [] }
-    const used = markdown.length + files.reduce((sum, file) => sum + file.text.length, 0)
-    const result = await window.api.aiCollect(paths.map(({ path }) => ({ path })), { budget: Math.max(20_000, MATERIAL_MAX - used), live: documents.unsaved(), exclude: markdown && doc?.path ? [doc.path] : [] })
-    if (!result?.ok) return { files, folders: [], notes: [t('chat.unreadable', { names: paths.map((item) => item.name).join('、') })] }
-    const read = result.items.flatMap((item) => item.files)
-    const failed = result.items.filter((item) => item.error).map((item) => item.name)
     const notes = []
-    if (failed.length) notes.push(t('chat.unreadable', { names: failed.join('、') }))
+    const pages = [] // of scans, as pictures
+    let used = markdown.length + files.reduce((sum, file) => sum + file.text.length, 0)
+    for (const item of items.filter((each) => isPdf(each.path))) {
+      try {
+        const pdf = await readPdf(item.path)
+        const text = pdf.text.slice(0, Math.max(20_000, MATERIAL_MAX - used))
+        const drawn = pdf.pictures.slice(0, Math.max(0, MAX_PICTURES - pages.length))
+        used += text.length
+        pages.push(...drawn)
+        files.push({ rel: item.name, text, about: [`PDF，共 ${pdf.pages} 页`, drawn.length && `第 ${drawn.map((each) => each.page).join('、')} 页没有文字，按顺序作为图片附在最后一个问题里`].filter(Boolean).join('；') })
+        if (text.length < pdf.text.length || pdf.read < pdf.pages) notes.push(t('chat.pdfPartly', { name: item.name, n: text.length.toLocaleString() }))
+        if (drawn.length < pdf.textless) notes.push(t('chat.pdfScanPartly', { name: item.name, total: pdf.textless, n: drawn.length }))
+      } catch (error) { notes.push(notRead(item.name, error.code)) }
+    }
+    const paths = items.filter((item) => item.path && !isPdf(item.path))
+    if (!paths.length) return { files, folders: [], notes, pages }
+    const result = await window.api.aiCollect(paths.map(({ path }) => ({ path })), { budget: Math.max(20_000, MATERIAL_MAX - used), live: documents.unsaved(), exclude: markdown && doc?.path ? [doc.path] : [] })
+    if (!result?.ok) return { files, folders: [], pages, notes: [...notes, t('chat.unreadable', { names: paths.map((item) => item.name).join('、') })] }
+    const read = result.items.flatMap((item) => item.files)
+    notes.push(...result.items.filter((item) => item.error).map((item) => notRead(item.name, item.error)))
     if (result.items.some((item) => !item.complete)) notes.push(t('chat.partly', { read: read.length, total: result.items.reduce((sum, item) => sum + item.total, 0), n: result.items.reduce((sum, item) => sum + item.chars, 0).toLocaleString() }))
-    return { files: [...files, ...read], folders: result.items.filter((item) => item.kind === 'folder' && !item.error), notes }
+    return { files: [...files, ...read], folders: result.items.filter((item) => item.kind === 'folder' && !item.error), notes, pages }
   }
 
   // `label`: what the conversation shows for a `/` command's long request.
-  const ask = async (question, history = messages, label = '') => {
+  const ask = async (question, history = messages, label = '', shown = pictures) => {
     const text = question.trim()
-    if (!text || busy || !service) return
+    if ((!text && !shown.length) || busy || !service || shown.some((item) => !item.id)) return
     const id = chatId
     const selection = withSelection ? documents.selectionText(doc.id) : ''
     const markdown = withDoc ? documents.markdown(doc.id) : ''
@@ -160,8 +182,8 @@ export default function ChatPane({ t, visible, documents, document: doc, service
       ...(selection ? [{ kind: 'selection' }] : []),
       ...attachments.map(({ kind, name, path }) => ({ kind, name, path }))
     ]
-    const past = [...history, { role: 'user', text, label, context }]
-    const name = label && doc ? `${label} · ${doc.title}` : label || text
+    const past = [...history, { role: 'user', text, label, context, ...(shown.length ? { pictures: shown } : {}) }]
+    const name = label && doc ? `${label} · ${doc.title}` : label || text || t('chat.image')
     scroll.current.stick = true
     edit(id, (now) => ({
       title: now.title || name.replace(/\s+/g, ' ').slice(0, 60),
@@ -172,6 +194,7 @@ export default function ChatPane({ t, visible, documents, document: doc, service
       messages: [...past, { role: 'assistant', text: '', state: 'running', service: service.service, model: service.model }]
     }), { soon: 0 })
     setDrafts((all) => ({ ...all, [id]: '' }))
+    setShots(({ [id]: _sent, ...all }) => all)
     setEditing(null)
     setPicking(false)
 
@@ -201,15 +224,25 @@ export default function ChatPane({ t, visible, documents, document: doc, service
       }), { soon: 0 })
       if (inFront.current !== id) setUnread((all) => ({ ...all, [id]: true }))
     }
-    const { files, folders, notes } = await gather(doc, markdown, attachments).catch(() => ({ files: [], folders: [], notes: [] }))
+    const { files, folders, notes, pages } = await gather(doc, markdown, attachments).catch(() => ({ files: [], folders: [], notes: [], pages: [] }))
     if (job.canceled) { finish({ ok: false, code: 'canceled', text: '' }, []); return }
     const { system, truncatedTo } = chatSystem({ title: doc?.title, markdown, selection, files, folders, rules: getPrompts().chatRules })
     if (truncatedTo) notes.push(t('chat.docTruncated', { n: truncatedTo.toLocaleString() }))
+    // The newest pictures; what a request may hold has a limit.
+    let room = Math.max(shown.length, MAX_PICTURES - pages.length)
+    const asked = past.filter((message) => message.text || message.pictures?.length).reverse().map((message) => {
+      const all = message.pictures || []
+      const sent = all.slice(0, room)
+      room -= sent.length
+      return { role: message.role, content: [message.text, sent.length < all.length && '[这里还有较早的图片，没有再发送]'].filter(Boolean).join('\n\n'), pictures: sent.map((picture) => ({ id: picture.id })) }
+    }).reverse()
+    asked.at(-1).pictures.push(...pages.map(({ bytes }) => ({ bytes })))
     job.request = runAi({
       system,
+      chatId: id,
       serviceId: service.id,
       model: service.model,
-      messages: past.filter((message) => message.text).map((message) => ({ role: message.role, content: message.text }))
+      messages: asked
     }, (part) => {
       if (part.type === 'text') {
         if (thinkingSince && !thoughtMs) thoughtMs = Date.now() - thinkingSince
@@ -226,7 +259,7 @@ export default function ChatPane({ t, visible, documents, document: doc, service
   const stop = () => running.current.get(chatId)?.cancel()
   const retry = () => {
     const from = messages.findLastIndex((message) => message.role === 'user')
-    if (from >= 0) ask(messages[from].text, messages.slice(0, from), messages[from].label)
+    if (from >= 0) ask(messages[from].text, messages.slice(0, from), messages[from].label, messages[from].pictures || NO_PICTURES)
   }
   // What the document shows says it went well; only a failure needs a message.
   const insert = (text) => {
@@ -244,21 +277,57 @@ export default function ChatPane({ t, visible, documents, document: doc, service
     insert,
     preview,
     retry,
-    edit(index) { setEditing({ chat: chatId, index }); setDraft(messages[index].text); focus() }
+    models: () => openServices.current?.(),
+    edit(index) {
+      setEditing({ chat: chatId, index })
+      setDraft(messages[index].text)
+      setShots((all) => ({ ...all, [chatId]: messages[index].pictures || NO_PICTURES }))
+      focus()
+    }
   }
   const act = useMemo(() => ({
-    insert: (text) => actions.current.insert(text), preview: (text) => actions.current.preview(text), previewEnd: () => documents.previewEnd(), retry: () => actions.current.retry(), edit: (index) => actions.current.edit(index)
+    insert: (text) => actions.current.insert(text), preview: (text) => actions.current.preview(text), previewEnd: () => documents.previewEnd(), retry: () => actions.current.retry(), edit: (index) => actions.current.edit(index), models: () => actions.current.models(), view: setViewing
   }), [documents])
-  const stopEditing = () => { setEditing(null); setDraft('') }
+  const stopEditing = () => { setEditing(null); setDraft(''); setShots(({ [chatId]: _back, ...all }) => all) }
+
+  // Pictures belong to the next question: made small, kept by the main process,
+  // shown above the field. `sources`: [{ path, file, name }].
+  const addPictures = async (id, sources) => {
+    const room = MAX_PICTURES - (shots[id]?.length || 0)
+    if (sources.length > room) fireToast(t('chat.tooManyPictures', { n: MAX_PICTURES }))
+    const change = (key, next) => setShots((all) => ({ ...all, [id]: (all[id] || []).flatMap((item) => (item.key === key ? next || [] : item)) }))
+    const items = sources.slice(0, Math.max(0, room)).map((source) => ({ source, key: crypto.randomUUID(), name: source.name || t('chat.image') }))
+    setShots((all) => ({ ...all, [id]: [...(all[id] || []), ...items.map(({ key, name }) => ({ key, name }))] }))
+    for (const { source, key, name } of items) {
+      try {
+        const read = source.path ? await window.api.aiReadMedia(source.path) : null
+        if (read && !read.ok) throw read
+        const { bytes, type, ...about } = await preparePicture(read ? new Blob([read.bytes], /\.svg$/i.test(name) ? { type: 'image/svg+xml' } : {}) : source.file, name)
+        const saved = await window.api.aiPictureSave(id, bytes, type)
+        if (!saved?.ok) throw saved
+        change(key, { id: saved.id, name, ...about })
+      } catch (error) { change(key, null); fireToast(notRead(name, error?.code)) }
+    }
+  }
+  const dropPicture = (picture) => {
+    setShots((all) => ({ ...all, [chatId]: pictures.filter((item) => item !== picture) }))
+    // One of a sent question being changed stays with that question.
+    if (picture.id && !messages.some((message) => message.pictures?.some((item) => item.id === picture.id))) window.api.aiPictureRemove(chatId, picture.id)
+    focus()
+  }
 
   const attach = useCallback((id, items) => {
     edit(id, (now) => ({ attachments: [...now.attachments, ...items.filter((item) => !now.attachments.some((entry) => keyOf(entry) === keyOf(item)))] }))
     for (const item of items) {
       if (!item.path) continue
       const known = (change) => edit(id, (now) => ({ attachments: change === null ? now.attachments.filter((entry) => entry.path !== item.path) : now.attachments.map((entry) => (entry.path === item.path ? { ...entry, ...change } : entry)) }))
+      if (isPdf(item.path)) {
+        readPdf(item.path).then(({ pages, scanned }) => known({ pages, scanned }), (error) => { known(null); fireToast(notRead(item.name, error.code)) })
+        continue
+      }
       window.api.aiCollect([{ path: item.path }], { texts: false }).then((result) => {
         const found = result?.items?.[0]
-        if (found?.kind === 'file' && found.error) { known(null); fireToast(t(found.error === 'not-text' ? 'chat.notText' : 'chat.unreadable', { name: item.name, names: item.name })) } else if (found) known({ total: found.total, more: !found.complete })
+        if (found?.kind === 'file' && found.error) { known(null); fireToast(notRead(item.name, found.error)) } else if (found) known({ total: found.total, more: !found.complete })
       }, () => {})
     }
   }, [edit, t])
@@ -267,20 +336,30 @@ export default function ChatPane({ t, visible, documents, document: doc, service
     if (attachments.some((entry) => keyOf(entry) === keyOf(item))) edit(chatId, (now) => ({ attachments: now.attachments.filter((entry) => keyOf(entry) !== keyOf(item)) }))
     else attach(chatId, [item])
   }
+  const add = (id, items) => {
+    const isShot = (item) => item.kind === 'file' && isPictureName(item.path)
+    const files = items.filter((item) => !isShot(item))
+    const images = items.filter(isShot)
+    if (files.length) attach(id, files)
+    if (images.length) addPictures(id, images)
+  }
   const fromDisk = async (kind) => {
     const id = chatId
-    const paths = kind === 'folder' ? [await window.api.openFolder()].filter(Boolean) : await window.api.openFiles()
-    if (paths.length) { attach(id, paths.map((path) => ({ kind, path, name: baseName(path) }))); setPicking(false) }
+    const paths = kind === 'folder' ? [await window.api.openFolder()].filter(Boolean) : await window.api.openFiles('any')
+    if (paths.length) { add(id, paths.map((path) => ({ kind, path, name: baseName(path) }))); setPicking(false) }
     focus()
   }
   // Files and folders dropped anywhere on the panel, from the file tree or the system.
   const take = async (entries) => {
     const id = chatId
-    const lost = entries.filter((entry) => !entry.path).map((entry) => entry.file.name)
+    // A screenshot, or a picture dragged out of a page, is no file on the disk.
+    const loose = entries.filter((entry) => !entry.path && isImage(entry.file))
+    const lost = entries.filter((entry) => !entry.path && !loose.includes(entry)).map((entry) => entry.file.name)
     if (lost.length) fireToast(t('chat.unreadable', { names: lost.join('、') }))
     const found = await window.api.classifyDroppedPaths(entries.map((entry) => entry.path).filter(Boolean))
     setView('chat')
-    attach(id, found.map(({ path, type }) => ({ kind: type === 'dir' ? 'folder' : 'file', path, name: baseName(path) })))
+    if (loose.length) addPictures(id, loose.map(({ file }) => ({ file })))
+    add(id, found.map(({ path, type }) => ({ kind: type === 'dir' ? 'folder' : 'file', path, name: baseName(path) })))
     focus()
   }
   drops.current.chat = services.items.length ? { hint: 'chat.drop', take } : { hint: 'chat.dropNone', take: () => {} }
@@ -291,17 +370,18 @@ export default function ChatPane({ t, visible, documents, document: doc, service
     if (gone) fireToast(t('chat.deleted'), { sticky: true, duration: 7000, action: { label: t('chat.undo'), run: () => chats.restore(gone) } })
   }
   // An empty tab makes room for what is opened from it.
-  const openChat = async (id) => { if (await chats.open(id, messages.length || draft || attachments.length ? null : chatId)) setView('chat') }
+  const openChat = async (id) => { if (await chats.open(id, messages.length || draft || attachments.length || pictures.length ? null : chatId)) setView('chat') }
   const closeChat = (id) => {
     chats.close(id)
     places.current.delete(id)
     setDrafts(({ [id]: _gone, ...all }) => all)
+    setShots(({ [id]: _gone, ...all }) => all)
     setPicking(false)
   }
 
   const runCommand = (command, extra = '') => {
     if (!command.run) {
-      if (!withSelection && !withDoc && !attachments.length) { fireToast(t('chat.noDoc')); return }
+      if (!withSelection && !withDoc && !attachments.length && !pictures.length) { fireToast(t('chat.noDoc')); return }
       ask(commandPrompt(command, extra, t, { selection: withSelection, attached: !withDoc }), messages, [command.name, extra].filter(Boolean).join(' · '))
       return
     }
@@ -424,11 +504,12 @@ export default function ChatPane({ t, visible, documents, document: doc, service
             {withSelection && chip('selection', t('chat.withSelection'), { count: t('chat.count', { n: picked.size.toLocaleString() }), onRemove: picked.drop })}
             {attachments.map((item) => chip(item.kind, item.name, {
               title: item.path || item.name,
-              count: item.kind !== 'folder' ? '' : item.total === undefined ? t('chat.counting') : t('chat.filesIn', { n: `${item.total}${item.more ? '+' : ''}` }),
+              count: isPdf(item.path) ? (item.pages ? t(item.scanned ? 'chat.pdfScan' : 'chat.pdfPages', { n: item.pages }) : t('chat.reading')) : item.kind !== 'folder' ? '' : item.total === undefined ? t('chat.counting') : t('chat.filesIn', { n: `${item.total}${item.more ? '+' : ''}` }),
               onRemove: () => toggle(item)
             }))}
           </div>
         )}
+        {pictures.length > 0 && <Pictures items={pictures} onOpen={setViewing} onRemove={dropPicture} t={t} />}
         <textarea
           ref={inputRef}
           rows={1}
@@ -437,8 +518,15 @@ export default function ChatPane({ t, visible, documents, document: doc, service
           aria-label={t('chat.placeholder')}
           onChange={onChange}
           onPaste={(event) => {
-            const files = copiedFiles(event.clipboardData, window.api.getPathForDroppedFile)
-            if (files.length) { event.preventDefault(); take(entriesOf(files, window.api.getPathForDroppedFile)) }
+            // Now and then the event comes empty although the clipboard is
+            // full (see TerminalPane): asked for once more.
+            const again = !event.clipboardData.types.length && !pastedEmpty.current
+            pastedEmpty.current = again
+            if (again) { setTimeout(() => { if (document.activeElement === inputRef.current) window.api.editCommand('paste') }, 200); return }
+            const pathOf = window.api.getPathForDroppedFile
+            const images = pastedImages(event.clipboardData, pathOf)
+            const files = images.length ? images : copiedFiles(event.clipboardData, pathOf)
+            if (files.length) { event.preventDefault(); take(entriesOf(files, pathOf)) }
           }}
           aria-controls={commands?.length ? 'hm-chat-commands' : undefined}
           onKeyDown={onKeyDown}
@@ -449,9 +537,10 @@ export default function ChatPane({ t, visible, documents, document: doc, service
           <ServiceMenu services={services} service={service} onPick={pickService} onManage={onOpenSettings} menuRef={openServices} t={t} />
           {busy
             ? <button type="button" className="hm-chat-send" data-chat-stop aria-label={t('assistant.stop')} data-tip={t('assistant.stop')} onClick={stop}><i /></button>
-            : <button type="button" className="hm-chat-send" aria-label={t('chat.send')} data-tip={t('chat.send')} disabled={!draft.trim()} onClick={send}><Icon name="arrow-up" size={16} /></button>}
+            : <button type="button" className="hm-chat-send" aria-label={t('chat.send')} data-tip={t('chat.send')} disabled={(!draft.trim() && !pictures.length) || pictures.some((item) => !item.id)} onClick={send}><Icon name="arrow-up" size={16} /></button>}
         </div>
       </div>
+      {viewing && <PictureViewer chatId={chatId} picture={viewing} onClose={() => { setViewing(null); focus() }} t={t} />}
     </div>
   )
 }

@@ -67,7 +67,12 @@ export default function Sidebar({
   onAddToWorkspace,
   onOpenSyncSettings,
   onStopSync,
-  workspaceRootPaths = []
+  workspaceRootPaths = [],
+  // Workspace folders that cannot be reached now (useSharePlaces.js), and
+  // those of them whose share can be connected from here.
+  awayPaths = [],
+  connectablePaths = [],
+  onConnectFolder
 }) {
   const touchUi = window.api?.platform === 'ios' || window.api?.platform === 'android'
   const cloud = variant === 'cloud'
@@ -96,6 +101,8 @@ export default function Sidebar({
   const cloudRootSet = new Set(cloudRootPaths.map(normalizePathKey))
   const unconnectedSet = new Set(unconnectedPaths.map(normalizePathKey))
   const workspaceRootSet = new Set(workspaceRootPaths.map(normalizePathKey))
+  const awaySet = new Set(awayPaths.map(normalizePathKey))
+  const connectableSet = new Set(connectablePaths.map(normalizePathKey))
   const isRootPath = (p) => rootSet.has(normalizePathKey(p))
   const syncRootForPath = (path) => {
     // 云空间's folders are in cloud sync already: no 加入云同步 item there.
@@ -572,6 +579,8 @@ export default function Sidebar({
     const isDropTarget = isDir && drop?.into === node.path
     const line = drop?.line?.path === node.path ? drop.line : null
     const isRoot = isRootPath(node.path)
+    const away = isRoot && awaySet.has(normalizePathKey(node.path))
+    const connectable = away && connectableSet.has(normalizePathKey(node.path))
     const canDrag = !renaming && !touchUi && (!isRoot || (place.roots && Boolean(onReorderRoots) && folderRoots.length > 1))
     const self = { node, place, depth }
     const inner = isDir && isOpen ? entriesOf(node.path) || [] : []
@@ -579,7 +588,7 @@ export default function Sidebar({
       <div key={node.path}>
         <div
           ref={isActive ? activeRowRef : undefined}
-          className={`tree-row${isActive ? ' active' : ''}${isDropTarget ? ' drag-over' : ''}${line ? ` drop-${line.edge}` : ''}`}
+          className={`tree-row${isActive ? ' active' : ''}${isDropTarget ? ' drag-over' : ''}${line ? ` drop-${line.edge}` : ''}${away ? ' is-away' : ''}`}
           style={{ paddingLeft: rowIndent(depth), '--drop-left': line ? `${rowIndent(line.depth)}px` : undefined }}
           data-path={node.path}
           // Focusable on click, so F2 renames the row the user picked
@@ -668,6 +677,20 @@ export default function Sidebar({
           {!renaming && cloud && isRoot && unconnectedSet.has(normalizePathKey(node.path)) && (
             <span className="tree-note">{t('cloud.notConnected')}</span>
           )}
+          {!renaming && away && (
+            <span className="tree-note tree-away" title={t(connectable ? 'workspace.awayHint' : 'workspace.missingHint')}>
+              {t(connectable ? 'workspace.away' : 'workspace.missing')}
+            </span>
+          )}
+          {!renaming && connectable && onConnectFolder && (
+            <button
+              type="button"
+              className="tree-connect"
+              onClick={(e) => { e.stopPropagation(); onConnectFolder(node.path) }}
+            >
+              {t('workspace.connect')}
+            </button>
+          )}
           {!renaming && cloudRootSet.has(normalizePathKey(node.path)) && (
             <span className="tree-cloud-badge" title={t('cloud.badge')} aria-label={t('cloud.badge')}>
               <Icon name="cloud" size={13} />
@@ -682,7 +705,7 @@ export default function Sidebar({
         {isDir && isOpen && childrenMap[node.path]?.length === 0 &&
           !(creating && creating.dir === node.path) && (
             <div className="tree-empty tree-empty-nested" style={{ paddingLeft: 8 + (depth + 1) * 14 }}>
-              {t('side.emptyFolder')}
+              {t(connectable ? 'workspace.awayHint' : away ? 'workspace.missingHint' : 'side.emptyFolder')}
             </div>
           )}
       </div>

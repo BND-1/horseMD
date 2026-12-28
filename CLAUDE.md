@@ -3328,6 +3328,31 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `test:network-tree-ui`. Also: main-process network calls
   use Electron's `net.fetch` (Chromium stack), not Node's global `fetch` (its
   c-ares resolver can abort an unsigned app under launchd).
+- **A share that comes and goes** (`main/share-places.js`,
+  `hooks/useSharePlaces.js`; user report 2026-12-28: after a dropped
+  connection or a restart the folder had to be added to the workspace again).
+  macOS mounts a share as `/Volumes/<name>-1` while its old place is taken and
+  as `<name>` after a restart; the workspace kept the address (the Air's
+  session had `-1`, the share was at the plain name), and documents open there
+  were dropped from the session and 最近打开 by a start without the share.
+  - The share behind an address is kept in `userData/shares.json`: server,
+    share name, birth time of its top folder (the server's own date, the same
+    by Bonjour name, IP address or Tailscale). Same name + same server or
+    birth time = the same share; its folders, tabs, recents, caret places, tree
+    order and history follow without a question (`followShare`). An address
+    from before that: the name without macOS's number, one candidate only. Two
+    servers with one share name are never mixed up; nothing moves halfway.
+  - Not connected: the folder stays with what it showed, 未连接 + 连接 (`smb://…`
+    handed to the system). Documents of the last session wait
+    (`waitingFilesRef`, still in the saved session) and open when it is back.
+    A folder that is really gone says 找不到.
+  - Asked at start, on focus, when a watched folder changed, and every 4 s
+    while something is on a share or away. No answer in 3 s says nothing.
+  - A changed list of workspace folders goes to disk within seconds
+    (`keepOnDisk`): before, a kill soon after 添加文件夹 lost it.
+  Not done: secondary windows, cloud-sync folders on a share (registered by
+  path). Locked by `test:share-places`, `test:share-places-ui`
+  (`HORSEMD_TEST_MOUNTS` = a file with `mount`'s output).
 - **Don't commit `dist/` or `out/`** (gitignored). `build/icon.*` IS tracked.
 - **Chinese / English document fonts**: `settings.fontWrite` is the Chinese
   font, `settings.fontWriteLatin` the English one; `writeFontStack(latin,
@@ -3674,6 +3699,19 @@ guide/                 VitePress user tutorial + versioned current-app screensho
     read again; a new mark needs a case in `test:ai-chats` (every prefix of an
     answer: no symbol shows, text never goes back). The chat's own buttons
     are a portal into the panel's head (`slot`).
+  - Word, PDF, pictures in the chat (user 2026-12-28; "no complexity, best
+    practice": libraries, not parsers of ours). Word → `main/ai/office-text.js`
+    (mammoth → HTML, word-extractor for .doc; told apart by the first bytes).
+    PDF → `lib/assistant/pdf-text.js` in the window (pdf.js; the character maps
+    come through `ai:cMap` from node_modules, without them a PDF that only
+    names its Chinese font has no text); pages without text go as pictures.
+    Pictures → `lib/assistant/pictures.js` (≤ 2000 px, drawn anew: upright,
+    no EXIF), stored at once in `userData/ai/pictures/<chat>`
+    (`picture-store.js`), named in `messages[].pictures`, sent again with every
+    follow-up (20 a request); main turns ids into base64 (`load` in
+    ai-service.js), before the text; a message without any stays a string. A
+    4xx / 5xx that says so → `no-pictures` (`refusesPictures`). Locked by
+    `test:ai-files-ui`, `test:ai-service`.
   - 插入文档 of an answer (user 2026-12-26: it went in with no caret in the
     text — to the document's first line, off screen — and nothing said where;
     `editor-insert-spot.js`, source mode `lib/assistant/source-insert.js`,
@@ -3744,8 +3782,8 @@ guide/                 VitePress user tutorial + versioned current-app screensho
     they were opened in the editor) are the panel's, wherever on it they are let
     go: `useDropOpen` leaves `.hm-assistant` out, `AssistantPanel` takes the
     drag and hands `[{ file, path }]` (`lib/panel-drop.js`) to the pane in front
-    (`drops`), with words of its own over it. Conversation = attached (text
-    only); terminal = the paths, one paste, no Enter. A tree row carries
+    (`drops`), with words of its own over it. Conversation =
+    attached; terminal = the paths, one paste, no Enter. A tree row carries
     `application/x-horsemd-path` and allows `move` only (another `dropEffect`
     refuses the drop). On another computer (`terminal-files.js`): the place in
     the shared folder when it is there, else a copy by tar over ssh in
@@ -3791,7 +3829,7 @@ guide/                 VitePress user tutorial + versioned current-app screensho
     `{文件}` and `{file}` alike; a text without its main token gets the content
     at the end. Fixed, and said on the page: the rewrite's output rules (the
     card replaces text with the answer) and the chat's safety line.
-  Not done: per-change review of an Agent's edits (PRD 4.4), phones. Locked by `test:ai-service`, `test:ai-chats`, `test:ai-ui`,
+  Not done: per-change review of an Agent's edits (PRD 4.4), phones. Locked by `test:ai-service`, `test:ai-chats`, `test:ai-ui`, `test:ai-files-ui`,
   `test:assistant-core`, `test:prompt-settings-ui`, `test:terminal-commands`,
   `test:terminal-ui` (a
   stand-in `ssh` / `herdr`; PowerShell on Windows), `test:panel-contrast-ui`.

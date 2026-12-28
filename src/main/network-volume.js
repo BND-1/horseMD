@@ -21,7 +21,7 @@ export function parseMacMounts(text) {
   const mounts = []
   for (const line of String(text || '').split('\n')) {
     const match = /^(.*?) on (.+) \(([^,()]+)(?:,[^()]*)?\)$/.exec(line.trim())
-    if (match) mounts.push({ mountPoint: match[2], type: match[3].trim().toLowerCase() })
+    if (match) mounts.push({ device: match[1], mountPoint: match[2], type: match[3].trim().toLowerCase() })
   }
   return mounts
 }
@@ -109,7 +109,9 @@ export function createNetworkVolumes({
     await lookUp(path)
     return true
   }
-  return { isNetworkPath, refresh }
+  // The mount table changed (share-places.js reads it more often).
+  const forget = () => { cache = null }
+  return { isNetworkPath, refresh, forget }
 }
 
 export const networkVolumes = createNetworkVolumes()

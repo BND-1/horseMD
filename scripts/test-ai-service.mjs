@@ -5,7 +5,7 @@ import { createServer } from 'node:http'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createAiService } from '../src/main/ai/ai-service.js'
+import { createAiService, refusesPictures } from '../src/main/ai/ai-service.js'
 
 const seen = []
 let mode = 'ok'
@@ -130,6 +130,20 @@ try {
   assert.ok(!JSON.stringify(seen.at(-1).headers).includes('from-the-environment'))
   assert.equal(seen.at(-1).body.system[0].text, '文档')
   assert.deepEqual(await service.models({ id: claude.id }), ['m1', 'm2'])
+  // Pictures come before the text; a message without any stays as it was.
+  const eye = { type: 'image/png', data: 'QUJD' }
+  const seeing = [{ role: 'user', content: '', pictures: [eye] }, { role: 'assistant', content: '猫' }, { role: 'user', content: '几只', pictures: [eye, eye] }]
+  await ask({ serviceId: claude.id, messages: seeing })
+  const image = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'QUJD' } }
+  assert.deepEqual(seen.at(-1).body.messages.map((message) => message.content), [[image], '猫', [image, image, { type: 'text', text: '几只' }]])
+  await ask({ serviceId: first.id, messages: seeing })
+  const url = { type: 'image_url', image_url: { url: 'data:image/png;base64,QUJD' } }
+  assert.deepEqual(seen.at(-1).body.messages.map((message) => message.content), [[url], '猫', [url, url, { type: 'text', text: '几只' }]])
+  for (const [text, want] of [
+    ['messages[1]: unknown variant `image_url`, expected `text`', true], ['No endpoints found that support image input', true], ['this model does not support vision', true],
+    ['当前模型不支持图片输入', true], ['messages.content must be a string', true], ['image dimensions exceed max allowed size', false], ['Could not process image', false], ['maximum context length is 8192', false]
+  ]) assert.equal(refusesPictures('rejected', text), want, text)
+  assert.equal(refusesPictures('auth', 'no image'), false)
   mode = 'refusal'
   assert.equal((await ask({ serviceId: claude.id })).code, 'refusal')
   mode = 401

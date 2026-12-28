@@ -11,6 +11,8 @@
 //   len       — tab.content.length at save time, used as a cheap fingerprint.
 //   scrollTop — the scroll container's scrollTop for exact viewport restore.
 
+import { movedPath } from './moved-path.js'
+
 const DOC_POS_KEY = 'horsemd.docpos.v1'
 const DOC_POS_MAX = 300
 
@@ -63,4 +65,17 @@ export const flushDocPositionSave = () => {
   } catch {
     // Quota / private mode — the live session still restores tabs.
   }
+}
+
+// The share the documents are on is mounted at another address now.
+export const moveDocPositions = (from, to) => {
+  flushDocPositionSave()
+  const all = readAll()
+  const moved = Object.entries(all).filter(([path]) => movedPath(path, from, to) !== path)
+  if (!moved.length) return
+  for (const [path, position] of moved) {
+    delete all[path]
+    all[movedPath(path, from, to)] = position
+  }
+  try { localStorage.setItem(DOC_POS_KEY, JSON.stringify(all)) } catch { /* quota */ }
 }

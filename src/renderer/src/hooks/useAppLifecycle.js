@@ -21,6 +21,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isTabDirty } from '../lib/tab-state.js'
 import { LS, genId, isHeavyDoc, isNewerVersion } from '../paths.js'
+import { movedPath } from '../lib/moved-path.js'
 import { diskDelay, pendingRestore, sameUntitled, withPendingRestore } from '../lib/session-snapshot.js'
 import { HM_TOAST_EVENT } from '../ui.js'
 import { welcomeDoc } from '../onboarding.js'
@@ -72,7 +73,14 @@ export function useAppLifecycle({
   setSidebarMode,
   setSidebarOpen,
   setHome,
-  tRef
+  tRef,
+  // Files of the last session on a share that is not connected yet: they stay
+  // in the session and open once it is (useSharePlaces.js).
+  waitingRef,
+  // The one of them that was in front.
+  waitingActiveRef,
+  onSharesMoved,
+  onFilesWaiting
 }) {
   const [update, setUpdate] = useState(null)
   // The first-run welcome tab: { id, lang, mobile } (see the language effect).
@@ -101,11 +109,15 @@ export function useAppLifecycle({
   // An untitled document's text exists only in the session, and Chromium
   // holds a localStorage write back — 6 minutes for a 1 MB session that
   // changes often. Have it written to disk soon after the text changed.
-  const diskRef = useRef({ untitled: [], timer: 0 })
-  const keepOnDisk = useCallback((untitled) => {
+  // The same for the workspace's folders: one added just before the computer
+  // went down was not in the workspace afterwards.
+  const diskRef = useRef({ untitled: [], folders: (folderRoots || []).join('\n'), timer: 0 })
+  const keepOnDisk = useCallback((untitled, roots = []) => {
     const disk = diskRef.current
-    if (sameUntitled(disk.untitled, untitled)) return
+    const folders = roots.join('\n')
+    if (sameUntitled(disk.untitled, untitled) && disk.folders === folders) return
     disk.untitled = untitled
+    disk.folders = folders
     if (disk.timer || !window.api?.flushStorage) return
     disk.timer = setTimeout(() => {
       disk.timer = 0
@@ -150,12 +162,17 @@ export function useAppLifecycle({
       // can still miss some.
       const openPaths = tabsRef.current.map((t) => t.path).filter(Boolean)
       const snapshot = withPendingRestore({ ...sessionRef.current, openPaths, untitled }, restoringRef.current)
+      const waiting = (waitingRef?.current || []).filter((path) => !snapshot.openPaths.includes(path))
+      if (waiting.length) {
+        snapshot.openPaths = [...snapshot.openPaths, ...waiting]
+        snapshot.activePath ||= waitingActiveRef.current
+      }
       localStorage.setItem(LS, JSON.stringify(snapshot))
-      keepOnDisk(snapshot.untitled)
+      keepOnDisk(snapshot.untitled, snapshot.folderRoots)
     } catch {
       /* quota / serialization failure — skip this snapshot */
     }
-  }, [tabsRef, isSecondary, keepOnDisk])
+  }, [tabsRef, isSecondary, keepOnDisk, waitingRef, waitingActiveRef])
 
   // Register the launch-file listener before the restore effect below calls
   // appReady(). Main delivers queued argv/open-file paths immediately on that
@@ -194,12 +211,27 @@ export function useAppLifecycle({
     // Restore silently: skip files that were deleted/moved since last session
     // without popping an error for each one.
     if (paths.length) {
-      openPaths(paths, true).catch(() => {}).then(() => {
+      let activePath = session.activePath
+      // A share can be somewhere else than last time, or not connected yet.
+      const reachable = async () => {
+        const places = await window.api.checkPlaces?.({ roots: folderRoots, files: paths }).catch(() => null)
+        if (!places) return paths
+        waitingRef.current = paths.filter((path) => places.away.includes(path))
+        for (const { from, to } of places.moved) onSharesMoved(from, to)
+        const at = (path) => places.moved.reduce((now, { from, to }) => (now === path ? movedPath(path, from, to) : now), path)
+        activePath = activePath && at(activePath)
+        return paths.filter((path) => !places.away.includes(path)).map(at)
+      }
+      reachable().then((there) => openPaths(there, true)).catch(() => {}).then(() => {
         addUntitled()
         restoringRef.current = null
-        if (session.activePath) {
+        if (waitingRef?.current.length) {
+          waitingActiveRef.current = activePath
+          onFilesWaiting()
+        }
+        if (activePath) {
           setTabs((prev) => {
-            const t = prev.find((x) => x.path === session.activePath)
+            const t = prev.find((x) => x.path === activePath)
             if (t) setActiveId(t.id)
             return prev
           })

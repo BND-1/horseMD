@@ -41,6 +41,8 @@ import { useFindReplace } from './hooks/useFindReplace.js'
 import { useGlobalSearch } from './hooks/useGlobalSearch.js'
 import { useOutline } from './hooks/useOutline.js'
 import { useOutlineFolds } from './hooks/useOutlineFolds.js'
+import { movedPath } from './lib/moved-path.js'
+import { PLACES_MOVED_EVENT, useSharePlaces } from './hooks/useSharePlaces.js'
 import { useAppLifecycle } from './hooks/useAppLifecycle.js'
 import { useColDrag } from './hooks/useColDrag.js'
 import { forgetRecentPath, rememberRecentPath, useFileOps } from './hooks/useFileOps.js'
@@ -612,6 +614,7 @@ export default function App() {
     renameTabFile,
     commitTabRename,
     retargetTabs,
+    followShare,
     openMovedFile,
     duplicateTabFile,
     deleteTabFile,
@@ -628,6 +631,7 @@ export default function App() {
     addFolder,
     removeFolder,
     reorderFolders,
+    reviveFolders,
     files,
     refreshNonce,
     bumpRefresh,
@@ -1240,6 +1244,32 @@ export default function App() {
   // flushSession is also used by the window-close guard; update/toast/
   // dismissUpdate/setToast feed the JSX. These are read only inside effect/event
   // closures, so defining them here is safe (resolved at commit/call time).
+  // Folders and documents on a network share that comes and goes.
+  const waitingFilesRef = useRef([])
+  // The one of them that was in front.
+  const waitingActiveRef = useRef(null)
+  const moveShare = useCallback((from, to) => {
+    window.dispatchEvent(new CustomEvent(PLACES_MOVED_EVENT, { detail: { from, to } }))
+    waitingActiveRef.current = movedPath(waitingActiveRef.current, from, to)
+    followShare(from, to)
+  }, [followShare])
+  const openReturnedFiles = async (paths) => {
+    const active = tabsRef.current.some((tab) => tab.id === activeIdRef.current) ? activeIdRef.current : null
+    await openPaths(paths, true)
+    const shown = active || tabsRef.current.find((tab) => tab.path && tab.path === waitingActiveRef.current)?.id
+    if (shown) setActiveId(shown)
+    if (active) setHome(homeState)
+  }
+  const sharePlaces = useSharePlaces({
+    enabled: !isSecondary && !isMobile,
+    folderRoots,
+    refreshNonce,
+    tabsRef,
+    waitingRef: waitingFilesRef,
+    onMoved: moveShare,
+    onFoldersBack: reviveFolders,
+    onFilesBack: openReturnedFiles
+  })
   const { update, quietUpdate, availableUpdate, dismissUpdate, hideUpdate, showUpdate, toast, setToast, flushSession, stopWindowSession } = useAppLifecycle({
     session,
     isSecondary,
@@ -1264,7 +1294,11 @@ export default function App() {
     setSidebarMode,
     setSidebarOpen,
     setHome,
-    tRef
+    tRef,
+    waitingRef: waitingFilesRef,
+    onSharesMoved: moveShare,
+    waitingActiveRef,
+    onFilesWaiting: sharePlaces.lookAgain
   })
   // In-app update download (#164). Closing the prompt while a download runs
   // only hides it (the version is not dismissed); it comes back when the
@@ -1812,6 +1846,9 @@ export default function App() {
                 onAddFolder={openFolder}
                 onRemoveFolder={removeFolder}
                 onReorderRoots={reorderFolders}
+                awayPaths={sharePlaces.away}
+                connectablePaths={sharePlaces.canConnect}
+                onConnectFolder={sharePlaces.connect}
                 activePath={activePath}
                 onOpenFile={(p) => { openPaths([p]); if (isMobile) setSidebarOpen(false) }}
                 onOpenRight={isMobile ? undefined : openFileRight}

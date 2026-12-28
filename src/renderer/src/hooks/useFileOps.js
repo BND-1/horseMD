@@ -32,7 +32,8 @@ import {
 import { fireToast } from '../ui.js'
 import { HM_OPEN_DOCUMENT_EVENT, findHeadingByAnchor, scrollHeadingIntoView } from '../lib/link-anchor.js'
 import { syncReportAction } from '../lib/sync-diagnostics.js'
-import { getSavedDocPosition } from '../lib/doc-positions.js'
+import { getSavedDocPosition, moveDocPositions } from '../lib/doc-positions.js'
+import { movedPath, oncePerPath } from '../lib/moved-path.js'
 import { mapOffsetThroughChange } from '../lib/offset-through-change.js'
 import { mergeText } from '../lib/three-way-merge.js'
 import { saveSourceSyncRecovery } from '../lib/source-sync-recovery.js'
@@ -203,6 +204,13 @@ export function useFileOps({
         // recents list so the dead link disappears, and show a friendly message
         // instead of the raw IPC error.
         const missing = e?.message?.includes('ENOENT')
+        // On a share or disk that is not connected: nothing is known about
+        // the file, so it stays in the list.
+        const places = await window.api.checkPlaces?.({ files: [path] }).catch(() => null)
+        if (places?.away.length) {
+          if (!silent) window.alert(tRef.current('error.fileAway', { name: baseName(path) }))
+          continue
+        }
         forgetRecentPath(setRecents, path)
         // Startup restore skips missing files quietly; an explicit open (clicking
         // a Recent, File > Open) still tells the user what happened.
@@ -471,6 +479,29 @@ export function useFileOps({
       return { ...r, path, name: baseName(path), dir: dirName(path) }
     }))
   }, [tabsRef, setTabs, setRecents])
+
+  // The share these documents are on is mounted at another address now
+  // (useSharePlaces.js). One that is open at the new address already, and has
+  // nothing unsaved at the old one, is not kept twice.
+  const followShare = useCallback((from, to) => {
+    const open = new Set(tabsRef.current.map((tab) => tab.path).filter(Boolean))
+    const twice = new Map()
+    for (const tab of tabsRef.current) {
+      const path = movedPath(tab.path, from, to)
+      if (tab.path && path !== tab.path && open.has(path) && !isTabDirty(tab)) {
+        twice.set(tab.id, tabsRef.current.find((other) => other.path === path).id)
+      }
+    }
+    if (twice.size) {
+      tabsRef.current = tabsRef.current.filter((tab) => !twice.has(tab.id))
+      setTabs((prev) => prev.filter((tab) => !twice.has(tab.id)))
+      setActiveId((id) => twice.get(id) || id)
+    }
+    moveDocPositions(from, to)
+    retargetTabs(from, to)
+    setRecents((prev) => oncePerPath(prev))
+    workspace.moveFolders(from, to)
+  }, [tabsRef, setTabs, setActiveId, setRecents, retargetTabs, workspace.moveFolders])
 
   const duplicateTabFile = useCallback(async (id) => {
     const tab = tabsRef.current.find((t) => t.id === id)
@@ -1146,6 +1177,7 @@ export function useFileOps({
     renameTabFile,
     commitTabRename,
     retargetTabs,
+    followShare,
     openMovedFile,
     duplicateTabFile,
     deleteTabFile,
