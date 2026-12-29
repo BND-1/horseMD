@@ -272,6 +272,7 @@ assert.match(html, /<article id="write" class="doc markdown-body"><h1 id="h1">�
   assert.ok(article.includes('<th>头</th><th><br></th>'), 'header cells: text; an empty cell keeps a line')
   assert.ok(article.includes('<td><strong>粗</strong> 体</td>'))
   assert.ok(article.includes('<td><p>a</p><p>b</p></td>'), 'a cell with two paragraphs is left as it is')
+  assert.equal(typoraExportHtml('<td style="text-align: center;"><p>b</p></td>'), '<td style="text-align: center;">b</td>', 'a cell keeps the side of its column')
   assert.equal(typoraExportHtml('<li><div><div><div>raw</div></div></div></li>'), '<li><div>raw</div></li>', 'a raw HTML block first in an item keeps its own div')
   assert.equal(typoraExportHtml('<pre><code>x</code></pre>'), '<pre><code>x</code></pre>', 'only our fenced blocks')
 

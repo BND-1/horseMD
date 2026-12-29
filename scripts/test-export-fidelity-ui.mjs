@@ -27,6 +27,9 @@ await fs.writeFile(doc, [
   '<p align="center">居中段落 <strong>粗</strong></p>', '',
   '<h2 align="right">靠右标题</h2>', '',
   '双链 [[笔记|别名]] 与 **[[夹/另一篇]]** 完，`[[码]]`', '',
+  '| 无 | 左 | 中 | 右 |', '| --- | :--- | :-: | --: |', '| n1 | l1 | c1 | r1 |', '',
+  '<table><tr><td align="center">h1</td><td style="text-align:right">h2</td><td>h3</td></tr></table>', '',
+  '| نام | سن | شهر |', '| --- | :--- | :-: |', '| الف | دو | سه |', '',
   '```javascript', '// 注释', 'function sum(items) {', '  return items.length', '}', '```', '',
   '$$', 'x^2', '$$', ''
 ].join('\n'))
@@ -57,6 +60,19 @@ const openExport = async (label) => {
   await sleep(300)
   await chooseContextExportFormat(evaluate, label)
 }
+const sideOf = (html, text) => {
+  const tag = html.match(new RegExp(`<t[dh]([^>]*)>(?:<p[^>]*>)?${text}<`))
+  assert.ok(tag, `cell ${text}`)
+  return tag[1].match(/text-align:\s*(\w+)/)?.[1] || ''
+}
+const checkTables = (html, where, header = '') => {
+  const sides = (...cells) => cells.map((text) => sideOf(html, text)).join(' ')
+  assert.equal(sides('无', '中', '右'), `${header} center right`, `${where}: header cells`)
+  assert.equal(sides('n1', 'l1', 'c1', 'r1'), '  center right', `${where}: columns`)
+  assert.equal(sides('h1', 'h2', 'h3'), 'center right ', `${where}: raw HTML table`)
+  // From right to left: a column that says nothing starts on the right, `:---` is left.
+  assert.equal(sides('الف', 'دو', 'سه'), ' left center', `${where}: a table from right to left`)
+}
 // Shared by both formats: the snapshot's figure, code rows and colours.
 const checkSnapshot = (html, where) => {
   assert.ok(!/<input/i.test(html), `${where}: no <input> (the caption box)`)
@@ -69,6 +85,8 @@ const checkSnapshot = (html, where) => {
   // `[[笔记]]` (2026-12-29): its words, no brackets, no link.
   assert.match(html, /双链 别名 与 <strong>夹\/另一篇<\/strong> 完/, `${where}: wiki links as words`)
   assert.ok(html.includes('[[码]]') && !/hm-wiki/.test(html), `${where}: code as written, nothing of the editor's drawing`)
+  // The side a table column was given (2026-12-29: every column came out left).
+  checkTables(html, where)
   const rows = html.match(/class="hm-code-line"/g) || []
   assert.equal(rows.length, 4, `${where}: one row per code line`)
   assert.match(html, /<span style="color:#c678dd">function<\/span>/, `${where}: keyword coloured like the editor`)
@@ -88,6 +106,12 @@ try {
   checkSnapshot(await evaluate('window.__horsemdLastPdfPreview.source.html'), 'PDF')
   await evaluate(`document.querySelector('.hm-pdf-studio .hm-pdf-close').click()`)
   await waitFor(`!document.querySelector('.hm-pdf-studio')`, 'PDF studio closed')
+
+  // A rich copy (公众号, mail): the same sides; a header cell says left itself.
+  const copied = await evaluate(`(() => { const e = [...document.querySelectorAll('.ProseMirror')].find((n) => n.offsetParent); e.focus(); getSelection().selectAllChildren(e)
+    const d = new DataTransfer(); e.dispatchEvent(new ClipboardEvent('copy', { clipboardData: d, bubbles: true, cancelable: true })); getSelection().collapse(e.querySelector('p').firstChild, 0); return d.getData('text/html') })()`)
+  checkTables(copied, 'copy', 'left')
+  assert.equal(sideOf(copied, 'نام'), 'right', 'copy: the header of a table from right to left')
 
   // HTML: the saved file, with its template rules.
   await openExport('网页')

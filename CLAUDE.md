@@ -3525,6 +3525,9 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   @codemirror/language-data parser; ivory / white rules skipped for paper);
   HTML block math is `display: block math` (plain `block` left it
   left-aligned). Locked by `test:export-fidelity-ui`.
+  A table column's side (2026-12-29: exports and the rich copy dropped it,
+  every column came out left): `lib/table-cell-align.js` reads it from the
+  cell, written back as an inline `text-align` as Typora does; same test.
   YAML front matter (user report 2026-11-16: an agent SKILL.md exported
   without its header): the snapshot removed the editor card as a control.
   It now becomes `<section class="hm-frontmatter-export">` (the card's key /

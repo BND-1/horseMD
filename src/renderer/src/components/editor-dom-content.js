@@ -156,9 +156,10 @@ export function mountEditorContentBindings({
         selection?.focusNode?.parentElement?.closest('ol')
       )
       materializeCopiedImageBlocks(wrapper)
-      inlineRichStyles(wrapper, { selectionOrderedLists })
       const around = range?.commonAncestorContainer
-      writeDirections((around?.nodeType === 1 ? around : around?.parentElement)?.closest('[dir]') || view.dom, wrapper.children)
+      const flow = (around?.nodeType === 1 ? around : around?.parentElement)?.closest('[dir]') || view.dom
+      inlineRichStyles(wrapper, { selectionOrderedLists, rtl: flow.getAttribute('dir') === 'rtl' })
+      writeDirections(flow, wrapper.children)
       // Plain text must be derived AFTER the clipboard transform: Milkdown's
       // in-item marker span ("1.") becomes its own line in the raw clone, so
       // text-only paste targets showed the number split from its text.

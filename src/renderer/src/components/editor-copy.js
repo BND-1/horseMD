@@ -3,6 +3,7 @@
 // (WeChat, email, Notion…).
 
 import { DOMSerializer } from '@milkdown/prose/model'
+import { cellAlign } from '../lib/table-cell-align.js'
 
 const COPY_STYLES = {
   H1: 'font-size:1.8em;font-weight:700;line-height:1.3;margin:0.6em 0 0.4em;',
@@ -29,7 +30,7 @@ const COPY_STYLES = {
   OL: 'padding-left:1.6em;margin:0.6em 0;list-style-position:inside;list-style-type:decimal;',
   LI: 'margin:0.3em 0;line-height:1.7;display:list-item;list-style-position:inside;',
   TABLE: 'border-collapse:collapse;margin:0.6em 0;',
-  TH: 'border:1px solid #d0d7de;padding:6px 12px;background:#f6f8fa;font-weight:700;text-align:left;',
+  TH: 'border:1px solid #d0d7de;padding:6px 12px;background:#f6f8fa;font-weight:700;',
   TD: 'border:1px solid #d0d7de;padding:6px 12px;',
   HR: 'border:none;border-top:1px solid #d0d7de;margin:1em 0;',
   IMG: 'max-width:100%;'
@@ -299,15 +300,21 @@ export function materializeCopiedCodeBlocks(clone, range, view) {
   return true
 }
 
-export function inlineRichStyles(root, { selectionOrderedLists = false } = {}) {
+// `rtl`: the copied place goes from right to left (a block that says otherwise
+// has its own `dir`).
+export function inlineRichStyles(root, { selectionOrderedLists = false, rtl = false } = {}) {
   cleanCopiedTables(root)
   replaceListLabels(root)
   root.querySelectorAll('*').forEach((el) => {
+    const tag = el.tagName
+    const cell = tag === 'TD' || tag === 'TH'
+    const cellRtl = cell && (el.closest('[dir]')?.getAttribute('dir') || (rtl ? 'rtl' : 'ltr')) === 'rtl'
+    // A header cell is centred where nothing is said (the browser's own rule).
+    const cellSide = cell && (cellAlign(el, cellRtl) || (tag === 'TH' ? (cellRtl ? 'right' : 'left') : ''))
     // strip editor-only attributes
     el.removeAttribute('class')
     el.removeAttribute('contenteditable')
 
-    const tag = el.tagName
     if (tag === 'CODE') {
       // Inline code vs. code inside a <pre> block.
       if (el.closest('pre')) {
@@ -321,7 +328,7 @@ export function inlineRichStyles(root, { selectionOrderedLists = false } = {}) {
       return
     }
     const style = COPY_STYLES[tag]
-    if (style) el.setAttribute('style', style)
+    if (style) el.setAttribute('style', cellSide ? `${style}text-align:${cellSide};` : style)
     // An aligned paragraph / heading (段落对齐) keeps its side as CSS too:
     // 公众号 and mail keep `text-align`, some drop the `align` attribute.
     const align = /^(?:P|H[1-6])$/.test(tag) && el.getAttribute('data-hm-align')

@@ -1,3 +1,4 @@
+import { cellAlign } from '../lib/table-cell-align.js'
 import { writeDirections } from './editor-text-direction.js'
 import { loadKatex } from '../lib/katex-lazy.js'
 import { highlightCodeLines } from '../lib/export-code-highlight.js'
@@ -500,9 +501,13 @@ const stripEditorAttributes = (clone) => {
     // A text colour (#210) is content: the colour as the file says it, not
     // what a dark theme shows instead.
     const textColor = el.classList.contains('hm-text-color') ? el.style.color : ''
+    // So is the side a table column was given (the templates start every cell
+    // where its text does).
+    const align = cellAlign(el, el.closest('[dir]')?.getAttribute('dir') === 'rtl')
     el.removeAttribute('class')
     if (!preserveTableStyle) el.removeAttribute('style')
     if (textColor) el.style.color = textColor
+    if (align) el.style.textAlign = align
     el.removeAttribute('contenteditable')
     ;[...el.attributes].forEach((attribute) => {
       if (
