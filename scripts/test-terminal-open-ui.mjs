@@ -203,7 +203,7 @@ try {
   assert.equal(await readFile(received, 'utf8').catch(() => ''), '', 'the program saw none of these clicks')
   await click('页面里有什么', false)
   if (!windows) {
-    for (let i = 0; i < 40 && !(await readFile(received, 'utf8').catch(() => '')); i += 1) await sleep(50)
+    for (let i = 0; i < 40 && !(await readFile(received, 'utf8').catch(() => '')).endsWith('m'); i += 1) await sleep(50)
     assert.match(await readFile(received, 'utf8'), /^\x1b\[<0;\d+;\d+M\x1b\[<0;\d+;\d+m$/, 'any other click is its own')
     // With the key where no address is: its own too.
     await rm(received)
