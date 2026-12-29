@@ -119,7 +119,7 @@ Linux job 安装桌面构建依赖，打包后执行 `dpkg-deb --info`；由于 
 | 档位 | 什么时候 | 跑什么 |
 |---|---|---|
 | 小改动 | 只改一个功能点 | 这个功能自己的测试 + 直接相关的几个（例如粘贴改动跑三个粘贴测试） |
-| 核心改动 | 编辑器核心、富文本写回源码（reprint / serializer / validator）、App.jsx 外壳、主进程的启动 / 退出 / 会话 | `npm run test:ui-regression`（`HM_KEEP_GOING=1` 跑完全部再报失败；`HM_FROM=<脚本名>` 从某一项接着跑） |
+| 核心改动 | 编辑器核心、富文本写回源码（reprint / serializer / validator）、App.jsx 外壳、主进程的启动 / 退出 / 会话 | `npm run test:ui-regression`（`HM_KEEP_GOING=1` 跑完全部再报失败；`HM_FROM=<脚本名>` 从某一项接着跑；`HM_SHARD=1/4` 到 `4/4` 分四份同时跑，用系统剪贴板的都在第 1 份） |
 | 发版前 | 打 tag 之前 | 全量回归 + Windows 上的那一批 |
 
 mini 每天 03:30 自动跑一遍（`scripts/nightly-rich-source.mjs`，launchd

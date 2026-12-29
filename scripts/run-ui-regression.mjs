@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { access } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import path from 'node:path'
@@ -712,6 +713,10 @@ const standalone = [
     script: 'scripts/test-ai-insert-ui.mjs'
   },
   {
+    name: '填入批注 in AI chat: every place a note can stand in, 替换原句 / 全部替换 / 撤销, one ⌘Z, saved bytes, restart, source mode, follow-up',
+    script: 'scripts/test-ai-notes-ui.mjs'
+  },
+  {
     name: 'A path or URL an Agent broke over several rows, copied whole by a double click in the terminal',
     script: 'scripts/test-terminal-wrapped-ui.mjs'
   },
@@ -1168,13 +1173,21 @@ const attempt = async (name, run) => {
 // standalone test before the first matching script are skipped.
 const from = process.env.HM_FROM || ''
 let started = !from
-if (!from) {
+
+// HM_SHARD=2/4: several runs side by side, each its own part. The sessions and
+// every test that uses the system clipboard are in the first: two of those at
+// once take each other's copy.
+const [shard, shards] = (process.env.HM_SHARD || '1/1').split('/').map(Number)
+const usesClipboard = (script) => /pbcopy|pbpaste|clipboard/i.test(readFileSync(path.join(repoRoot, script), 'utf8'))
+let turn = 0
+const mine = shards < 2 ? standalone : standalone.filter(({ script }) => (usesClipboard(script) ? 1 : 2 + (turn++ % (shards - 1))) === shard)
+if (!from && shard === 1) {
   for (const session of sessions) {
     await attempt(session.name, () => runSession(session))
   }
 }
 
-for (const item of standalone) {
+for (const item of mine) {
   if (!started && item.script.includes(from)) started = true
   if (!started) continue
   console.log(`\n[ui-regression] ${item.name}`)
@@ -1185,4 +1198,4 @@ if (failed.length) {
   console.error(`KEEPGOING-SUMMARY failed=${JSON.stringify(failed)}`)
   process.exit(1)
 }
-console.log(`\nPASS UI regression: ${sessions.length} sessions + ${standalone.length} standalone`)
+console.log(`\nPASS UI regression: ${shard === 1 ? sessions.length : 0} sessions + ${mine.length} standalone${shards > 1 ? ` (part ${shard} of ${shards})` : ''}`)
