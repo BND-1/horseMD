@@ -50,6 +50,7 @@ import { tableHeaderCellsPlugin } from './editor-table-header-cells.js'
 import { cvKeepPlugin } from './editor-cv-keep.js'
 import { compositionEndPlugin } from './editor-composition-end.js'
 import { multilineInputPlugin } from './editor-multiline-input.js'
+import { wikiLinkPlugin } from './editor-wiki-link.js'
 import { tableCellDragPlugin } from './editor-table-cell-drag.js'
 import { createInlineMathEditingPlugin } from './editor-inline-math.js'
 import { createSlashPlugin, disableCrepeSlash } from './editor-slash-menu.js'
@@ -169,7 +170,8 @@ export function createConfiguredCrepe({
   readsAsOneList = () => new Set(),
   // () => { subscript, superscript }: Typora's `H~2~O` / `x^2^` (Settings),
   // read live.
-  getMarkdownSyntax = () => ({})
+  getMarkdownSyntax = () => ({}),
+  getDocPath = () => null
 }) {
   // Text blocks' marks are written by lib/inline-serializer.js (before the
   // editor creates its serializer).
@@ -390,6 +392,8 @@ export function createConfiguredCrepe({
         copyText: (text, doneKey, doneFallback) =>
           copyText(text, getT(doneKey) || doneFallback)
       }),
+      // Obsidian's `[[笔记]]`, drawn as links (the text stays as written).
+      wikiLinkPlugin({ getDocPath: () => getDocPath() || null }),
       createMermaidSplitPlugin(),
       createSubstitutionLiveReconstructPlugin(),
       createMathBlockPromotionPlugin(),

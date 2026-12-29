@@ -9,11 +9,15 @@
 //   HTML <a>) and on touch screens (a tap in the text keeps the caret).
 //   编辑, or Mod+K with the caret in a link → text + link fields, Enter / 确定
 //   Mod+K elsewhere → the same fields for a new link (the selection is its text)
+//   `[[笔记]]` (editor-wiki-link.js): the file it means · 复制 · 编辑 (the caret
+//   goes in, its brackets show) · 取消链接 (its words stay)
 // The card lives in document.body, outside the contenteditable (a DOM change
 // inside it would be a ProseMirror mutation). Crepe's own hover preview is
 // switched off (disableCrepeLinkPreview) so only one card shows.
 import { TextSelection } from '@milkdown/prose/state'
 import { copyToClipboard } from '../ui.js'
+import { lookUpWikiLink, wikiRoots } from '../lib/wiki-files.js'
+import { enterWikiLink, wikiLinkAt } from './editor-wiki-link.js'
 
 const SHOW_DELAY = 300
 const HIDE_DELAY = 250
@@ -67,7 +71,17 @@ const linkRangeOfAnchor = (view, anchor) => {
   }
 }
 
-export function mountLinkCard({ view, cleanups, getT, isReadOnly, markUserEdit, openHref }) {
+// The file a `[[笔记]]` means, as the card says it: below its workspace folder.
+function wikiPlace(target, docPath) {
+  const { state, path, anchor } = lookUpWikiLink(target, docPath)
+  if (state !== 'found' || !path) return { text: target, missing: state === 'missing' }
+  const clean = path.replace(/\\/g, '/')
+  const root = wikiRoots().find((folder) => clean.startsWith(`${folder}/`))
+  const text = root ? clean.slice(root.length + 1) : clean.slice(clean.lastIndexOf('/') + 1)
+  return { text: anchor ? `${text} # ${anchor}` : text, missing: false }
+}
+
+export function mountLinkCard({ view, cleanups, getT, isReadOnly, markUserEdit, openHref, getDocPath }) {
   if (typeof window === 'undefined') return
   const hoverable = Boolean(window.matchMedia?.('(hover: hover)').matches)
   const t = (key) => String(getT(key) ?? key)
@@ -142,16 +156,21 @@ export function mountLinkCard({ view, cleanups, getT, isReadOnly, markUserEdit, 
     const el = ensureCard()
     mode = 'preview'
     anchorEl = anchor
-    range = linkRangeOfAnchor(view, anchor)
+    const isWiki = anchor.classList.contains('hm-wiki-link')
+    range = isWiki ? wikiLinkAt(view.state, view.posAtDOM(anchor, 0)) : linkRangeOfAnchor(view, anchor)
     const editable = Boolean(range && view.editable && !isReadOnly?.())
     const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
-    const urlEdits = editable && !coarse
+    const urlEdits = editable && !coarse && !isWiki
     const url = document.createElement('button')
     url.type = 'button'
     url.className = 'hm-link-card-url'
     url.dataset.linkAct = urlEdits ? 'editAt' : 'open'
     url.title = urlEdits ? t('link.editHere') : t('link.open')
     url.textContent = href
+    if (isWiki && range) {
+      const place = wikiPlace(range.target, getDocPath?.())
+      url.textContent = place.missing ? `${place.text} · ${t('link.wikiMissing')}` : place.text
+    }
     const parts = [url, button('copy', t('link.copy'), ICONS.copy)]
     // Raw HTML <a> (no link mark) and read-only documents: open / copy only.
     if (editable) {
@@ -275,6 +294,14 @@ export function mountLinkCard({ view, cleanups, getT, isReadOnly, markUserEdit, 
 
   const removeLink = () => {
     if (!range || range.isNew) return
+    if (range.target) {
+      const link = wikiLinkAt(view.state, range.textFrom)
+      hide()
+      if (!link) return
+      markUserEdit?.()
+      view.dispatch(view.state.tr.delete(link.textTo, link.to).delete(link.from, link.textFrom))
+      return
+    }
     const current = linkRangeAt(view.state, range.from)
     hide()
     if (!current) return
@@ -285,6 +312,9 @@ export function mountLinkCard({ view, cleanups, getT, isReadOnly, markUserEdit, 
   const openEditor = () => {
     if (!view.editable || isReadOnly?.()) return false
     const { from, to, empty } = view.state.selection
+    // No link inside a `[[…]]`: its text is right there.
+    const wiki = wikiLinkAt(view.state, from)
+    if (wiki && wiki.from < from && to < wiki.to) return true
     const existing = linkRangeAt(view.state, from)
     if (existing && (empty || (to <= existing.to && from >= existing.from))) {
       showEdit(existing, false)
@@ -306,11 +336,17 @@ export function mountLinkCard({ view, cleanups, getT, isReadOnly, markUserEdit, 
       hide()
       if (href) openHref(href)
     } else if (act === 'copy') {
-      const href = anchorEl?.getAttribute('href') || ''
+      const wiki = anchorEl?.classList.contains('hm-wiki-link') && range
+      const href = wiki ? view.state.doc.textBetween(wiki.from, wiki.to) : anchorEl?.getAttribute('href') || ''
       hide()
       copyToClipboard(href, t('link.copied'))
     } else if (act === 'edit') {
-      if (range) showEdit(range, false)
+      if (range?.target) {
+        const link = range
+        hide()
+        view.focus()
+        enterWikiLink(view, link)
+      } else if (range) showEdit(range, false)
     } else if (act === 'editAt') {
       if (range) showEdit(range, false, { caret: offsetInUrl(event) })
     } else if (act === 'remove') {

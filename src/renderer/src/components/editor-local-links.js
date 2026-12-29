@@ -31,6 +31,14 @@ export function absolutePathToFileUrl(value) {
   return null
 }
 
+// A path as it is on the disk (`%` and `#` are part of a name there).
+export function filePathToUrl(path) {
+  const parts = String(path).replace(/\\/g, '/').split('/')
+  const encoded = parts.map((part, i) => (i === 0 && /^[a-zA-Z]:$/.test(part) ? part : encodeURIComponent(part))).join('/')
+  if (encoded.startsWith('//')) return `file:${encoded}`
+  return `file://${encoded.startsWith('/') ? '' : '/'}${encoded}`
+}
+
 export function resolveLocalLinkToFileUrl(href, docPath) {
   if (!href || href.startsWith('#')) return null
   if (/^file:/i.test(href)) return href

@@ -31,6 +31,7 @@ import { useSystemColorScheme } from './useSystemColorScheme.js'
 import { LS } from '../paths.js'
 import { stepUiZoom } from '../../../shared/ui-zoom.js'
 import { setLatexDelimitersEnabled } from '../lib/latex-delimiters.js'
+import { setWikiLinksEnabled } from '../lib/wiki-files.js'
 import { setCodeBlockWrap } from '../lib/code-wrap.js'
 import { setHeadingLevelHint } from '../components/editor-heading-level.js'
 import { setDiagramEngine } from '../components/editor-mermaid.js'
@@ -95,6 +96,9 @@ export function useSharedPrefs({ session, isSecondary }) {
   useEffect(() => {
     setDiagramEngine(settings.diagramEngine)
   }, [settings.diagramEngine])
+  useEffect(() => {
+    setWikiLinksEnabled(settings.wikiLinks)
+  }, [settings.wikiLinks])
   useEffect(() => {
     applySoftBreakDisplay(settings.preserveSoftBreaks)
   }, [settings.preserveSoftBreaks])

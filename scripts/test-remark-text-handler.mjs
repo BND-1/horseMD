@@ -5,6 +5,7 @@ import { fromMarkdown } from 'mdast-util-from-markdown'
 import { unified } from 'unified'
 import remarkParse from 'remark-parse'
 import remarkCjkFriendly from 'remark-cjk-friendly'
+import remarkGfm from 'remark-gfm'
 import { emphasisStringifyHandler, safeTrailingWhitespaceTextHandler, strongStringifyHandler, taskListItemStringifyHandler } from '../src/renderer/src/lib/remark-text-handler.js'
 import { gfmToMarkdown } from 'mdast-util-gfm'
 
@@ -96,5 +97,27 @@ for (const [children, expected] of cases) {
   assert.ok(!plainGfm.includes('[x]'), `upstream still drops the checkbox (remove the workaround when it does not): ${JSON.stringify(plainGfm)}`)
   assert.ok(fixed.includes('1) [x] c') && fixed.includes('2) [ ] d'), `checkboxes after \`)\`: ${JSON.stringify(fixed)}`)
   assert.equal(toMarkdown({ type: 'root', children: [list([item('c', true)])] }, { extensions: [gfmToMarkdown()], handlers: { listItem: taskListItemStringifyHandler } }), '1. [x] c\n', 'the `.` spelling is unchanged')
+}
+// Obsidian's `[[笔记]]` keeps its brackets bare (`\[\[笔记]]` is no link there),
+// except where Markdown would read something into them.
+{
+  const print = (children) => toMarkdown({ type: 'root', children: [{ type: 'paragraph', children }] }, { extensions: [gfmToMarkdown()], handlers: { text: safeTrailingWhitespaceTextHandler } }).trim()
+  const link = { type: 'link', url: 'u', children: [T('x')] }
+  for (const [children, expected] of [
+    [[T('看 [[笔记]] 和 [[夹/a|别名]]、![[图.png]]')], '看 [[笔记]] 和 [[夹/a|别名]]、![[图.png]]'],
+    [[T('[[笔记]]'), { type: 'strong', children: [T('b')] }], '[[笔记]]**b**'],
+    [[T('[[a]](b)')], String.raw`[[a]]\(b)`],
+    [[T('[[a]][b]')], String.raw`[[a]]\[b]`],
+    [[T('[[a]]'), link], String.raw`\[\[a]][x](u)`],
+    [[T('[[^1]]')], String.raw`\[\[^1]]`],
+    [[T('[a] [[b')], String.raw`\[a] \[\[b`],
+    [[{ type: 'link', url: 'u', children: [T('[[a]]')] }], String.raw`[\[\[a\]\]](u)`]
+  ]) {
+    const text = print(children)
+    assert.equal(text, expected)
+    const back = unified().use(remarkParse).use(remarkGfm).parse(text)
+    const read = (node) => node.value ?? (node.children || []).map(read).join('')
+    assert.equal(read(back), children.map(read).join(''), `reads back: ${text}`)
+  }
 }
 console.log('PASS remark text handler: trailing-whitespace fast path still escapes block syntax and leading spaces; strong/emphasis keep attention encoding and the authored marker')

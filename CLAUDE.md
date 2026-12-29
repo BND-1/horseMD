@@ -2976,6 +2976,34 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   change that spans syntax (`[新](b](a)`) — declines now. Locked by
   `test:link-click-ui`, `test:nonascii-autolink`,
   `test:markdown-source-preservation`, `test:reading-mode-ui`.
+- **Obsidian links `[[笔记]]`** (`lib/wiki-links.js` pure, `lib/wiki-files.js`,
+  `components/editor-wiki-link.js`; user feedback 2026-12-29). Drawing only:
+  the document holds the text `[[目录/笔记#标题|别名]]`, no mark and no node, so
+  parse, reprint and save know nothing of it. Decorations: the words an
+  `<a href="hm-wiki:…">`, the brackets without width; at a caret they show
+  (Obsidian), never in a document not focused yet or read-only.
+  - Hidden brackets are never cut in half: a caret at a drawn link's edge goes
+    outside (`wholeLinks`), a selection crossing its edge takes it whole.
+    `display: none` is not usable: Chromium's Backspace deletes unseen text
+    along with the character next to it (review marks still use it).
+  - Nothing is redrawn while a button is held or an input method composes. A
+    click that opened a link leaves the caret in it with the brackets hidden
+    (`quiet`) until the next key.
+  - Which file (`resolveWikiPath`): by name in `useWorkspace`'s list (NFC, any
+    case), folders written before it as the end of the path, `../` from the
+    document, of several the nearest; a document outside the workspace also
+    looks beside itself. Grey (`is-missing`) only when sure: list read, not
+    away, ≤ 5000 files. A click also tries that path beside the document and in
+    each root, then a toast; no file is made.
+  - The serializer writes `[[x]]` / `![[x]]` without backslashes
+    (`plainWikiBrackets`, remark-text-handler.js): `\[\[x]]` is no link in
+    Obsidian. Copy gives the text as written; exports, Pandoc and the outline
+    its words. `settings.wikiLinks` (on). Not done: a list at `[[`, embeds
+    `![[…]]`, renaming links with a file, backlinks (not wanted: no knowledge
+    base).
+  Locked by `test:wiki-links`, `test:wiki-link-ui` (LF + CRLF; a letter typed at
+  every caret place, selections across links, input method),
+  `test:remark-text-handler`, `test:export-fidelity-ui`.
 - **Heading folds** (`editor-heading-fold.js`, a raw plugin in
   `prosePluginsCtx`): a folded top-level heading hides every top-level block
   after it up to the next heading of the same or a higher level. View-only:

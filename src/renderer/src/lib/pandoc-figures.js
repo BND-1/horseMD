@@ -16,6 +16,8 @@ import { isPlantumlLanguage, renderPlantumlForExport } from './plantuml.js'
 import { renderMermaidForExport } from '../components/editor-mermaid.js'
 import { plainAlignedImages } from './aligned-image.js'
 import { plainAlignedBlocks } from './aligned-block.js'
+import { plainWikiLinks } from './wiki-links.js'
+import { wikiLinksEnabled } from './wiki-files.js'
 import { toMarkdown } from 'mdast-util-to-markdown'
 import { gfmStrikethroughToMarkdown } from 'mdast-util-gfm-strikethrough'
 
@@ -81,7 +83,8 @@ const blockMarkdown = (node) => toMarkdown(node, {
 
 // The Markdown Pandoc gets: an aligned image as a plain one, an aligned
 // paragraph / heading as a plain one (their HTML would be dropped by the
-// Word / ODT / RTF / LaTeX writers, and the picture or text with it).
+// Word / ODT / RTF / LaTeX writers, and the picture or text with it), and
+// `[[笔记]]` as its words.
 export function pandocMarkdown(markdown) {
   let out = markdown
   try {
@@ -91,6 +94,11 @@ export function pandocMarkdown(markdown) {
   }
   try {
     out = plainAlignedBlocks(out, parse, blockMarkdown)
+  } catch {
+    // keep it as it is
+  }
+  try {
+    if (wikiLinksEnabled()) out = plainWikiLinks(out, parse)
   } catch {
     // keep it as it is
   }

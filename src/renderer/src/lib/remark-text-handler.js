@@ -46,7 +46,17 @@ const unescapeLoneTildes = (text) => {
 }
 
 export function safeTrailingWhitespaceTextHandler(node, parent, state, info) {
-  return unescapeLoneTildes(textHandler(node, parent, state, info))
+  return plainWikiBrackets(unescapeLoneTildes(textHandler(node, parent, state, info)), info?.after || '')
+}
+
+// `[[笔记]]` / `![[笔记]]`: Markdown needs no backslashes there (nothing it
+// could be a link to follows, no footnote), and with them Obsidian does not
+// read it as its link.
+function plainWikiBrackets(text, after) {
+  if (!text.includes('\\[\\[')) return text
+  return text.replace(/\\\[\\\[(?!\^)([^[\]\r\n]+)\]\]/g, (raw, inner, at) => (
+    /^[([:]/.test(text.slice(at + raw.length) || after) ? raw : `[[${inner}]]`
+  ))
 }
 
 function textHandler(node, parent, state, info) {

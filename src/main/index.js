@@ -914,10 +914,10 @@ ipcMain.handle('shell:openFileUrl', async (event, url, options = {}) => {
     const parsed = new URL(url)
     if (parsed.protocol !== 'file:') return { ok: false, error: 'Only file:// URLs are supported.' }
     const targetPath = fileURLToPath(parsed)
-    if (options?.markdownInApp && /\.(md|markdown|mdx)$/i.test(targetPath)) {
+    if (options?.markdownInApp) {
       const stat = await fs.stat(targetPath).catch(() => null)
-      if (stat?.isFile()) return { ok: true, inApp: true, path: targetPath }
       if (!stat) return { ok: false, error: 'missing' }
+      if (stat.isFile() && /\.(md|markdown|mdx)$/i.test(targetPath)) return { ok: true, inApp: true, path: targetPath }
     }
     const error = await shell.openPath(targetPath)
     return error ? { ok: false, error } : { ok: true }

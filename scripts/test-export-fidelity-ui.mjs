@@ -26,6 +26,7 @@ await fs.writeFile(doc, [
   '<p align="right"><img src="img/pic.svg" alt="靠右"></p>', '',
   '<p align="center">居中段落 <strong>粗</strong></p>', '',
   '<h2 align="right">靠右标题</h2>', '',
+  '双链 [[笔记|别名]] 与 **[[夹/另一篇]]** 完，`[[码]]`', '',
   '```javascript', '// 注释', 'function sum(items) {', '  return items.length', '}', '```', '',
   '$$', 'x^2', '$$', ''
 ].join('\n'))
@@ -65,6 +66,9 @@ const checkSnapshot = (html, where) => {
   // An aligned paragraph / heading (段落对齐, 2026-12-15) keeps `align`.
   assert.match(html, /<p align="center"[^>]*>居中段落 <strong>粗<\/strong><\/p>/, `${where}: centred paragraph`)
   assert.match(html, /<h2 [^>]*align="right"[^>]*>靠右标题<\/h2>/, `${where}: right-aligned heading`)
+  // `[[笔记]]` (2026-12-29): its words, no brackets, no link.
+  assert.match(html, /双链 别名 与 <strong>夹\/另一篇<\/strong> 完/, `${where}: wiki links as words`)
+  assert.ok(html.includes('[[码]]') && !/hm-wiki/.test(html), `${where}: code as written, nothing of the editor's drawing`)
   const rows = html.match(/class="hm-code-line"/g) || []
   assert.equal(rows.length, 4, `${where}: one row per code line`)
   assert.match(html, /<span style="color:#c678dd">function<\/span>/, `${where}: keyword coloured like the editor`)

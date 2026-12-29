@@ -18,6 +18,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { parseSourceHeadings, scrollSourceToHeading } from '../scrollAnchor.js'
 import { revealFoldedContent } from '../find.js'
 import { withoutReviewMarkup } from '../reviewMarkup.js'
+import { withoutWikiLinks } from '../lib/wiki-links.js'
 import { textareaOffsetAtScrollTop } from '../textarea-metrics.js'
 
 // Shared heading selector — used by jumpToHeading, the scrollspy, and the list
@@ -34,7 +35,7 @@ function headingText(heading) {
     node = heading.cloneNode(true)
     for (const note of node.querySelectorAll('.ProseMirror-widget')) note.remove()
   }
-  return withoutReviewMarkup(node.textContent).trim()
+  return withoutWikiLinks(withoutReviewMarkup(node.textContent)).trim()
 }
 
 export function useOutline({ getEditorHost, getSourceTextarea, home, sidebarOpen, sidebarMode, sourceMode, activeId, activeTab, richLoading = false, isMobile, setSidebarOpen, setHome, floating = false }) {
@@ -343,7 +344,7 @@ export function useOutline({ getEditorHost, getSourceTextarea, home, sidebarOpen
       // richDocVersion; source mode has no structure-change hook).
       if (sourceMode) {
         const hs = parseSourceHeadings(getSourceTextarea()?.value || '')
-        setOutlineHeadings(hs.map((h) => ({ level: h.level, text: h.text })))
+        setOutlineHeadings(hs.map((h) => ({ level: h.level, text: withoutWikiLinks(h.text) })))
         return
       }
       const els = getHeadings(getEditorHost())

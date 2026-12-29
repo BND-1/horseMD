@@ -224,6 +224,9 @@ export const DEFAULT_SETTINGS = {
   // LaTeX math delimiters `\( x \)` / `\[ … \]` (#124; Typora 1.11, off by
   // default there too: with it on, an escaped `\(` is no longer a bracket).
   markdownLatexDelimiters: false,
+  // Obsidian's `[[笔记]]` shown as links (lib/wiki-links.js). On: the text in
+  // the file is the same either way.
+  wikiLinks: true,
   // Last-chosen PDF export density preset (comfort/standard/compact). Persisted
   // so the user's "compact format" choice survives across exports.
   lastPdfDensityPreset: 'standard',
@@ -425,6 +428,7 @@ export function loadSettings() {
       markdownSubscript: raw.markdownSubscript === true,
       markdownSuperscript: raw.markdownSuperscript === true,
       markdownLatexDelimiters: raw.markdownLatexDelimiters === true,
+      wikiLinks: raw.wikiLinks !== false,
       inlineMathDeleteMode: raw.inlineMathDeleteMode === 'fast' ? 'fast' : 'protect',
       selectionToolbar: selectionToolbarFor(raw),
       selectionToolbarSize: SELECTION_TOOLBAR_SIZES.includes(raw.selectionToolbarSize) ? raw.selectionToolbarSize : 'medium',

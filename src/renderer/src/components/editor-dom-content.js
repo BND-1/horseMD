@@ -3,8 +3,11 @@ import { TextSelection } from '@milkdown/prose/state'
 import { Slice } from '@milkdown/prose/model'
 import { copyToClipboard, fireToast } from '../ui.js'
 import { HM_OPEN_DOCUMENT_EVENT, findHeadingByAnchor, scrollHeadingIntoView, splitLinkHash } from '../lib/link-anchor.js'
+import { WIKI_HREF } from './editor-wiki-link.js'
+import { inWikiWorkspace, lookUpWikiLink, wikiListing, wikiRoots } from '../lib/wiki-files.js'
+import { isOtherFile } from '../lib/wiki-links.js'
 import { dirOf, isRelativePath, resolveToFileUrl } from './editor-images.js'
-import { resolveLocalLinkToFileUrl } from './editor-local-links.js'
+import { filePathToUrl, resolveLocalLinkToFileUrl } from './editor-local-links.js'
 import {
   cloneSelectedCells,
   copiedMarkdownContent,
@@ -12,6 +15,7 @@ import {
   inlineRichStyles,
   materializeCopiedCodeBlocks,
   materializeCopiedSoftBreaks,
+  materializeCopiedWikiLinks,
   restoreClonedTaskLabels
 } from './editor-copy.js'
 import { materializeCopiedImageBlocks } from './editor-image-align.js'
@@ -48,17 +52,43 @@ export function mountEditorContentBindings({
   // Typora: a heading anchor jumps inside the document; a Markdown file
   // opens in HorseMD (and jumps to its anchor); other files open in their
   // own app; web links in the browser. True when the link was handled.
+  const jumpToHeading = (name) => {
+    const heading = findHeadingByAnchor(view.dom, name)
+    if (heading) scrollHeadingIntoView(heading)
+    else fireToast(String(getT('link.noHeading')).replace('{name}', name))
+  }
+  // `[[笔记#小标题]]`: the file it means among the workspace's, else one at
+  // that place beside the document or in a workspace folder (the list may
+  // still be read, and holds only Markdown).
+  const openWikiLink = async (target) => {
+    const { state, path, anchor } = lookUpWikiLink(target, getDocPath())
+    if (!path) return jumpToHeading(anchor)
+    const show = (file) => window.dispatchEvent(new CustomEvent(HM_OPEN_DOCUMENT_EVENT, { detail: { path: file, anchor } }))
+    const names = isOtherFile(path) ? [path, `${path}.md`] : [/\.(md|markdown|mdx)$/i.test(path) ? path : `${path}.md`]
+    const folders = [dirOf(getDocPath()), ...wikiRoots()].filter(Boolean)
+    const places = state === 'found' ? [path] : folders.flatMap((folder) => names.map((name) => `${folder}/${name}`))
+    for (const place of places) {
+      const result = await window.api.openFileUrl(filePathToUrl(place), { markdownInApp: true }).catch(() => null)
+      if (result?.inApp) return show(result.path)
+      if (result?.ok) return undefined
+      // Phones open no file URL: the list is what there is.
+      if (result?.error === 'unsupported' && state === 'found') return show(path)
+    }
+    const why = wikiListing() ? 'link.wikiReading' : inWikiWorkspace(getDocPath() || '') ? 'link.wikiNotFound' : 'link.wikiAddFolder'
+    return fireToast(String(getT(why)).replace('{name}', target))
+  }
   const openHref = (href) => {
+    if (href.startsWith(WIKI_HREF)) {
+      openWikiLink(decodeURIComponent(href.slice(WIKI_HREF.length)))
+      return true
+    }
     if (/^(https?:|mailto:)/i.test(href)) {
       window.api.openExternal(href)
       return true
     }
     const { path: target, anchor: hash } = splitLinkHash(href)
     if (!target) {
-      if (!hash) return true
-      const heading = findHeadingByAnchor(view.dom, hash)
-      if (heading) scrollHeadingIntoView(heading)
-      else fireToast(String(getT('link.noHeading')).replace('{name}', hash))
+      if (hash) jumpToHeading(hash)
       return true
     }
     const fileUrl = resolveLocalLinkToFileUrl(target, getDocPath())
@@ -116,6 +146,7 @@ export function mountEditorContentBindings({
       if (range) restoreClonedTaskLabels(wrapper, range)
       const codeFromDocument = Boolean(range) && materializeCopiedCodeBlocks(wrapper, range, view)
       materializeCopiedSoftBreaks(wrapper)
+      materializeCopiedWikiLinks(wrapper)
       // A mid-list selection clones <li> without its list wrapper. Whether the
       // items were ordered is only visible in the LIVE dom — inspect it before
       // styling so the re-wrapped clipboard fragment keeps its numbering.
@@ -408,7 +439,7 @@ export function mountEditorContentBindings({
 
   view.dom.addEventListener('mousedown', onLinkPress, true)
   view.dom.addEventListener('click', onLinkClick, true)
-  mountLinkCard({ view, cleanups, getT, isReadOnly, markUserEdit, openHref })
+  mountLinkCard({ view, cleanups, getT, isReadOnly, markUserEdit, openHref, getDocPath })
   view.dom.addEventListener('click', onImageClick, true)
   view.dom.addEventListener('click', onMermaidClick, true)
   view.dom.addEventListener('click', onCaptionButton)

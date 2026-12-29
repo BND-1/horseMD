@@ -66,6 +66,9 @@ const stripEditorOnlyForExport = (clone) => {
     )
     .forEach((el) => el.remove())
   clone.querySelectorAll('script, iframe, object, embed, form').forEach((el) => el.remove())
+  // `[[笔记]]`: its words, without brackets (it leads nowhere in the export).
+  clone.querySelectorAll('.hm-wiki-syntax').forEach((el) => el.remove())
+  clone.querySelectorAll('.hm-wiki-link, .hm-wiki-text').forEach((el) => el.replaceWith(...el.childNodes))
   clone.querySelectorAll('.hm-fold-hidden, .hm-heading-folded')
     .forEach((el) => el.classList.remove('hm-fold-hidden', 'hm-heading-folded'))
 }

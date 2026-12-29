@@ -982,6 +982,7 @@ export default function Editor({
       copyText: copyToClipboard,
       getInlineMathDeleteMode: () => inlineMathDeleteModeRef.current,
       getMarkdownSyntax: () => markdownSyntaxRef.current || {},
+      getDocPath: () => docPathRef.current,
       markUserEdit,
       isReadOnly: () => readOnlyRef.current,
       onFrontmatterValueChange: handleFrontmatterValueChange,

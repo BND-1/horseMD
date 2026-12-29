@@ -40,6 +40,11 @@ const INLINE_SOFT_BREAK = 'span[data-type="hardbreak"][data-is-inline="true"]'
 // Ordinary Markdown newlines are represented by Milkdown as space-only spans
 // and become visual line feeds through CSS. Clipboard targets cannot see that
 // pseudo-element, so materialize it only in the cloned clipboard fragment.
+// `[[笔记]]` is copied as it is written, not as the link drawn for it.
+export function materializeCopiedWikiLinks(root) {
+  root.querySelectorAll('.hm-wiki-link, .hm-wiki-text, .hm-wiki-syntax').forEach((node) => node.replaceWith(...node.childNodes))
+}
+
 export function materializeCopiedSoftBreaks(root) {
   root.querySelectorAll(INLINE_SOFT_BREAK).forEach((node) => {
     node.replaceWith(document.createElement('br'))

@@ -7028,6 +7028,27 @@ body.hm-preserve-soft-breaks
   border-color: var(--accent);
 }
 
+/* Obsidian's [[笔记]] (editor-wiki-link.js): the brackets show only while the
+   caret is at the link. */
+/* No width, but there: next to text with display: none Chromium's Backspace
+   deletes the unseen text along with the character before it. */
+.milkdown .ProseMirror .hm-wiki-syntax:not(.is-open) {
+  font-size: 0 !important;
+  line-height: 0;
+  letter-spacing: 0;
+}
+.milkdown .ProseMirror .hm-wiki-syntax.is-open {
+  color: var(--page-muted);
+}
+.milkdown .ProseMirror .hm-wiki-text {
+  color: var(--accent);
+}
+.milkdown .ProseMirror a.hm-wiki-link.is-missing {
+  color: color-mix(in srgb, var(--page-muted) 82%, transparent);
+  border-bottom-style: dashed;
+  border-bottom-color: color-mix(in srgb, var(--page-muted) 45%, transparent);
+}
+
 /* Blockquotes — Typora style */
 .milkdown .ProseMirror blockquote {
   margin: var(--editor-block-space) 0;

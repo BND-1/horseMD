@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { movedPath } from '../lib/moved-path.js'
+import { setWikiWorkspace } from '../lib/wiki-files.js'
 import {
   dirName,
   isAbsolutePath,
@@ -27,6 +28,7 @@ export function useWorkspace({ initialFolderRoots, setSidebarOpen, watchFolders 
   // not watch and list them all again (minutes over a share).
   const folderRootsKey = [...folderRoots].sort().join('\n')
   const [files, setFiles] = useState([])
+  const [listedKey, setListedKey] = useState(null) // the folders `files` is the list of
   const [refreshNonce, setRefreshNonce] = useState(0)
 
   const bumpRefresh = useCallback(() => setRefreshNonce((value) => value + 1), [])
@@ -69,11 +71,13 @@ export function useWorkspace({ initialFolderRoots, setSidebarOpen, watchFolders 
     const roots = folderRootsKey ? folderRootsKey.split('\n') : []
     if (!roots.length) {
       setFiles([])
+      setListedKey(folderRootsKey)
       return Promise.resolve()
     }
-    return Promise.all(roots.map((root) => window.api.listFiles(root).catch(() => []))).then((lists) =>
+    return Promise.all(roots.map((root) => window.api.listFiles(root).catch(() => []))).then((lists) => {
       setFiles(lists.flat())
-    )
+      setListedKey(folderRootsKey)
+    })
   }, [folderRootsKey])
 
   useEffect(() => {
@@ -125,6 +129,11 @@ export function useWorkspace({ initialFolderRoots, setSidebarOpen, watchFolders 
       return added.length || kept.length !== current.length ? [...kept, ...added] : current
     })
   }, [folderRootsKey])
+
+  // `[[笔记]]` links are looked up in this list.
+  useEffect(() => {
+    setWikiWorkspace(files, folderRootsKey ? folderRootsKey.split('\n') : [], listedKey === folderRootsKey)
+  }, [files, folderRootsKey, listedKey])
 
   useEffect(() => {
     const off = window.api.onWatchChanged(() => {

@@ -58,6 +58,17 @@ export default function EditorSettings({
             label={t('settings.latexDelimiters')}
           />
         </div>
+        <div className="settings-row">
+          <div className="settings-row-text">
+            <div className="settings-row-label">{t('settings.wikiLinks')}</div>
+            <div className="settings-row-desc">{t('settings.wikiLinksDesc')}</div>
+          </div>
+          <Toggle
+            checked={settings.wikiLinks !== false}
+            onChange={(wikiLinks) => onUpdateSettings({ wikiLinks })}
+            label={t('settings.wikiLinks')}
+          />
+        </div>
       </section>
       <section className="settings-block">
         <h2 className="settings-block-title">{t('settings.editing')}</h2>

@@ -280,6 +280,10 @@ const standalone = [
     script: 'scripts/test-link-click-ui.mjs'
   },
   {
+    name: 'Obsidian links [[笔记]]: drawn as links, brackets at the caret, opened by name, no bracket cut in half, saved as written',
+    script: 'scripts/test-wiki-link-ui.mjs'
+  },
+  {
     name: 'Highlight over bold (#173): swatches / Mod+Alt+H across bold runs save exact Markdown, no warning',
     script: 'scripts/test-highlight-bold-ui.mjs'
   },
