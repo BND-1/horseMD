@@ -43,6 +43,7 @@ import { remarkTableColumns } from '../lib/remark-table-columns.js'
 import { oneLineBlocksPlugin } from './editor-one-line-blocks.js'
 import { aiRangePlugin } from './editor-ai-range.js'
 import { insertSpotPlugin } from './editor-insert-spot.js'
+import { noteEditsPlugin } from './editor-note-edits.js'
 import { textDirectionPlugin } from './editor-text-direction.js'
 import { alignedBlockJoin, blockAlignPlugin, blockAlignRemark, blockAlignSchemas } from './editor-block-align.js'
 import { listItemLeadPlugin } from './editor-list-item-lead.js'
@@ -335,6 +336,8 @@ export function createConfiguredCrepe({
       aiRangePlugin(),
       // Where a chat answer goes / went (editor-insert-spot.js).
       insertSpotPlugin(),
+      // New texts of notes, put in from a chat answer (editor-note-edits.js).
+      noteEditsPlugin(),
       // Centred / right-aligned paragraphs and headings (`<p align>`): Enter
       // carries the alignment, a block HTML cannot write loses it.
       blockAlignPlugin({

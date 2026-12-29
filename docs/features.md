@@ -554,6 +554,7 @@ Markdown 表格渲染更紧凑：去掉单元格内段落的 margin 和 Crepe �
 | AI 对话、历史、`/` 命令 | `ChatPane.jsx`、`useChats.js`、`main/ai/chat-store.js`、`lib/assistant/chat-commands.js` | `test:ai-chats`、`test:ai-ui` |
 | 带上文件：Word / Excel / PPT / PDF / 图片 | `main/ai/attachments.js`、`main/ai/office-text.js`、`lib/assistant/pdf-text.js`、`pictures.js` | `test:ai-office`、`test:ai-files-ui` |
 | 回答插入文档 | `editor-insert-spot.js`、`lib/assistant/source-insert.js` | `test:ai-insert-ui` |
+| 填入批注、替换原句 | `lib/assistant/note-edits.js`、`NoteAnswer.jsx`、`editor-note-edits.js`、`note-source.js` | `test:note-edits`、`test:ai-notes-ui` |
 | AI 改写 | `editor-ai-range.js`、`lib/assistant/protected-facts.js` | `test:ai-ui` |
 | 提示词设置 | `lib/assistant/prompts.js`、`settings/PromptSettings.jsx` | `test:prompt-settings-ui` |
 | 终端 | `TerminalPane.jsx`、`main/terminal/` | `test:terminal-ui`、`test:terminal-commands` |

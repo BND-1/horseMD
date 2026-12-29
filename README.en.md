@@ -34,7 +34,7 @@ Since v0.15.0 the desktop app can put AI beside your document. Until you turn it
 
 ![Discussing a plan with the AI beside the document](./docs/screenshots/ai_chat.png)
 
-- **AI chat** (`Ctrl/Cmd+Alt+J`) — talk about the current document, and add Word, Excel, PowerPoint, PDF, pictures or a whole folder; type `/` for ready-made commands; put an answer in at the cursor with one click
+- **AI chat** (`Ctrl/Cmd+Alt+J`) — talk about the current document, and add Word, Excel, PowerPoint, PDF, pictures or a whole folder; type `/` for ready-made commands; put an answer in at the cursor with one click; with annotations in the document, “Insert Annotations” gets a new sentence for each one, and a click puts it in place of the old
 - **AI rewrite** (`Ctrl/Cmd+J` or right-click) — select a passage; every word taken out or added is marked, and nothing changes until you accept; changed numbers, links and code are pointed out
 - **Terminal** (``Ctrl+` ``) — run Claude Code, Codex and other Agents beside your draft, here or on another computer over SSH; put your review notes into its input with one click, paste pictures, and `Cmd/Ctrl`-click a file address it prints to open it
 - **Every prompt is yours** — all text sent to an AI is in Settings › Prompts, and you can add commands of your own

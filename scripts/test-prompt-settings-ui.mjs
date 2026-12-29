@@ -134,6 +134,11 @@ try {
   // 2. Chat: standing wishes, one changed, one hidden, one added.
   await openRow('chatRules')
   await rewrite('chatRules', '不要用感叹号')
+  // 填入批注 without words of one's own.
+  await openRow('chatNotes')
+  assert.equal(await text('chatNotes'), '按批注改写对应的原句。')
+  await rewrite('chatNotes', '照批注改，别的不动。')
+  assert.equal((await saved()).chatNotes, '照批注改，别的不动。')
   await openRow('chat-summary')
   assert.equal(await text('chat-summary'), '总结{对象}：先用一句话说它讲了什么，再用列表写出要点。')
   await rewrite('chat-summary', '三句话总结{对象}')

@@ -81,7 +81,7 @@ const STEP_MS = 33
 
 // How much of the answer is drawn: all of an old one; one that is being
 // written follows its text evenly (lib/assistant/stream-text.js).
-function useDrawnLength(text, running) {
+export function useDrawnLength(text, running) {
   // Back from the history in the middle of an answer: not all over again.
   const [drawn, setDrawn] = useState(() => (running && text.length < 400 ? 0 : text.length))
   const now = useRef(null)

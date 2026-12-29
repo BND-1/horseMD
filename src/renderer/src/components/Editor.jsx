@@ -48,6 +48,7 @@ import { normalizeReviewMarkupMarkdown } from '../reviewMarkup.js'
 import { REVIEW_KINDS } from './editor-review.js'
 import { createEditorApi } from './editor-api.js'
 import { aiRangeAnchor, clearAiRange, replaceAiRange, startAiRange } from './editor-ai-range.js'
+import { applyNoteEdits, restorableNotes, restoreNoteEdits, revealNoteEdit } from './editor-note-edits.js'
 import { clearInsertSpot, insertAnswer, previewInsert, revealInserted, undoInserted } from './editor-insert-spot.js'
 import Lightbox from './Lightbox.jsx'
 import { imageMenuItems, runImageMenuAction } from './editor-image-menu.js'
@@ -2050,6 +2051,19 @@ export default function Editor({
           if (done) revealInserted(viewRef.current)
           return done
         }
+        // 替换原句 / 撤销 of a chat answer to the notes (editor-note-edits.js).
+        api.applyNoteEdits = (edits, total) => {
+          let result = { done: [], failed: edits.map((edit) => edit.key) }
+          if (insertable()) aiEdit((v) => { result = applyNoteEdits(v, edits, total, aiParse); return result.done.length > 0 })
+          if (result.done.length) revealNoteEdit(viewRef.current, result.done)
+          return result
+        }
+        api.restoreNoteEdits = (keys) => {
+          let done = []
+          if (insertable()) aiEdit((v) => { done = restoreNoteEdits(v, keys); return done.length > 0 })
+          return done
+        }
+        api.restorableNotes = () => (viewRef.current && !viewRef.current.isDestroyed ? restorableNotes(viewRef.current) : [])
         // 段落对齐 › 左对齐 / 居中 / 右对齐 (editor-block-align.js).
         api.setBlockAlign = (align) => {
           const v = viewRef.current
@@ -2175,6 +2189,9 @@ export default function Editor({
           insertMarkdown: api.insertMarkdown,
           previewInsert: api.previewInsert,
           clearInsertPreview: api.clearInsertPreview,
+          applyNoteEdits: api.applyNoteEdits,
+          restoreNoteEdits: api.restoreNoteEdits,
+          restorableNotes: api.restorableNotes,
           isEditable: () => insertable(),
           dom: () => viewRef.current?.dom || null,
           // 上传所有本地图片 (#196, command image.uploadAll).

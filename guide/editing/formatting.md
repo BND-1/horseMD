@@ -5,7 +5,7 @@ description: 在 HorseMD 中设置标题、粗体、斜体、高亮、上下标�
 
 # 文字与段落格式
 
-<span class="version-badge">适用于 HorseMD v0.15.0</span>
+<span class="version-badge">适用于 HorseMD v0.15.1</span>
 
 HorseMD 支持直接输入 Markdown 语法，也支持选区工具栏、快捷键和斜杠菜单。
 

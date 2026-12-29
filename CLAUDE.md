@@ -3814,6 +3814,19 @@ guide/                 VitePress user tutorial + versioned current-app screensho
     Icon buttons say what they do through `data-tip` (`tips.js`, 0.3 s), not
     `title`; the words come back when the list stops gliding under a
     resting pointer (a pointer at rest sends no event). Locked by `test:ai-insert-ui` (LF + CRLF, source, large file).
+  - 填入批注 in the chat (user 2026-12-29: it was only in the terminal; a thing
+    built for one pane: ask whether the other needs it). `note-edits.js` (pure):
+    the notes go along as `<notes>`, the answer gives `<edit n="…">` per note
+    (`NOTE_RULES`, fixed; the request itself is `prompts.chatNotes`), read at
+    any cut of the stream. `n` = the number on the note's dot, bare notes
+    after them. The set is kept on the question (`message.notes`, `applied:
+    { n: text }`); what a card offers comes from the DOCUMENT (`matchNotes`: the
+    note still stands there), so ⌘Z brings 替换原句 back. Later answers belong to
+    the last question with notes. `editor-note-edits.js`: any number at once =
+    one step; ranges mapped through edits for 撤销 (passage AND note back);
+    refused rather than guessed; bold / link around the note stays.
+    `note-source.js`: the same in a textarea. Locked by `test:note-edits`,
+    `test:ai-notes-ui`.
   - `/` commands (`lib/assistant/chat-commands.js`): name, English or pinyin;
     `、` counts as `/`; Enter sends, Tab adds a request; the talk shows the
     command's name, the model gets the whole text; `@` opens the picker.
@@ -3984,7 +3997,8 @@ serializer, the parsers' remark plugins, the validator or the reprint engine.
 Test tiers (docs/development.md): a small change runs its own and the
 directly related tests; a core change (editor core, reprint / serializer /
 validator, App.jsx shell, main lifecycle / quit / session) or a release runs
-the full `test:ui-regression` (`HM_KEEP_GOING=1`, resume with `HM_FROM=`).
+the full `test:ui-regression` (`HM_KEEP_GOING=1`, resume with `HM_FROM=`;
+`HM_SHARD=1/4` … `4/4` side by side: the clipboard tests are all in part 1).
 
 Nightly (mini, launchd `com.horsemd.nightly-rich-source`, 03:30;
 `scripts/nightly-install.sh` / `--remove`): `scripts/nightly-rich-source.mjs`

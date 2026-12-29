@@ -487,3 +487,16 @@ export function groupReviewItems(items) {
   }
   return groups
 }
+
+// Source text → what a reader sees: emphasis / code / highlight delimiters and
+// link syntax dropped, whitespace collapsed (the row shows at most two lines).
+export function plainText(value) {
+  return String(value || '')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/<\/?[A-Za-z][^<>\n]*>/g, '')
+    .replace(/\*\*|__|==|`/g, '')
+    .replace(/(^|[^\\*\w])\*([^\s*](?:[^*]*[^\s*])?)\*(?![\w*])/g, '$1$2')
+    .replace(/\\([\\`*_{}[\]()#+\-.!~=<>|])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+}

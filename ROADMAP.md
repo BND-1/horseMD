@@ -3,7 +3,7 @@
 > 这里写 HorseMD 接下来做什么、暂时不做什么。顺序会按稳定性、用户反馈和维护成本调整。
 > 想法和问题请提到 [Issues](https://github.com/BND-1/horseMD/issues)。每个版本改了什么见 [CHANGELOG](./CHANGELOG.md)。
 
-最后更新：2026-12-28（v0.15.0）
+最后更新：2026-12-29（v0.15.1）
 
 ## 一直放在第一位的
 
@@ -13,9 +13,9 @@
 
 ## 已经有的
 
-- **编辑**：所见即所得和源码模式、表格、代码、公式、Mermaid 和 PlantUML、脚注、审阅批注、文字颜色和段落对齐。
+- **编辑**：所见即所得和源码模式、表格、代码、公式、Mermaid 和 PlantUML、脚注、审阅批注、文字颜色和段落对齐、Obsidian 双链、从右往左的文字。
 - **管理**：标签、分屏、多窗口、多文件夹工作区、全局搜索、大纲、历史版本和最近删除。
-- **AI 与终端**（v0.15.0，电脑版，默认关闭）：AI 对话、AI 改写、终端里运行 Claude Code / Codex 等 Agent、自己改提示词。设计见 [AI 与 Agent 方案](./docs/ai-and-agent-prd.md)。
+- **AI 与终端**（v0.15.0，电脑版，默认关闭）：AI 对话（能按批注逐条改稿）、AI 改写、终端里运行 Claude Code / Codex 等 Agent、自己改提示词。设计见 [AI 与 Agent 方案](./docs/ai-and-agent-prd.md)。
 - **同步**：坚果云、WebDAV、S3 等，自动同步，可选端到端加密，电脑和手机都有。
 - **输出**：PDF、HTML、长图、打印、Pandoc（Word、EPUB 等）、带格式复制到公众号。
 - **平台**：Windows、macOS（已签名公证）、Linux、Android、iPhone 和 iPad。

@@ -8,7 +8,7 @@
 // changes the list re-renders the panel only.
 import { useMemo, useRef, useState } from 'react'
 import { useReviewItems } from '../hooks/useReviewItems.js'
-import { filterReviewItems, groupReviewItems } from '../lib/review-items.js'
+import { filterReviewItems, groupReviewItems, plainText } from '../lib/review-items.js'
 
 const KIND_LABELS = {
   highlight: 'review.kindComment',
@@ -23,19 +23,6 @@ const FILTERS = [
   { id: 'comment', label: 'review.filterComments' },
   { id: 'change', label: 'review.filterChanges' }
 ]
-
-// Source text → what a reader sees: emphasis / code / highlight delimiters and
-// link syntax dropped, whitespace collapsed (the row shows at most two lines).
-function plainText(value) {
-  return String(value || '')
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/<\/?[A-Za-z][^<>\n]*>/g, '')
-    .replace(/\*\*|__|==|`/g, '')
-    .replace(/(^|[^\\*\w])\*([^\s*](?:[^*]*[^\s*])?)\*(?![\w*])/g, '$1$2')
-    .replace(/\\([\\`*_{}[\]()#+\-.!~=<>|])/g, '$1')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
 
 const itemKey = (item) => `${item.start}:${item.raw}`
 

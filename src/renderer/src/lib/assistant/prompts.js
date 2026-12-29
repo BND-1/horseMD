@@ -24,7 +24,7 @@ function normalizeList(raw) {
   return { changed, own }
 }
 export const normalizePrompts = (raw) => ({
-  notes: text(raw?.notes), selection: text(raw?.selection), review: text(raw?.review),
+  notes: text(raw?.notes), selection: text(raw?.selection), review: text(raw?.review), chatNotes: text(raw?.chatNotes),
   chatRules: text(raw?.chatRules), rewriteRules: text(raw?.rewriteRules),
   chat: normalizeList(raw?.chat), rewrite: normalizeList(raw?.rewrite)
 })

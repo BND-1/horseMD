@@ -18,12 +18,15 @@ import { useSelectedText } from '../../hooks/useSelectedText.js'
 import { chatSystem, MATERIAL_MAX, runAi } from '../../lib/assistant/ai-client.js'
 import { chatCommands, commandPrompt, matchCommands, parseCommand } from '../../lib/assistant/chat-commands.js'
 import { getPrompts } from '../../lib/assistant/prompts.js'
+import { byNumber, listNotes, matchNotes, NOTE_RULES, noteOf, notesBlock, plainAnswer } from '../../lib/assistant/note-edits.js'
+import { HM_OPEN_DOCUMENT_EVENT } from '../../lib/link-anchor.js'
 import { CommandMenu, ServiceMenu } from './ChatMenus.jsx'
 import { ServiceMark } from './ServiceMark.jsx'
 import ChatHistory, { chatTime } from './ChatHistory.jsx'
 import ChatMessage from './ChatMessage.jsx'
 import ContextChip from './ContextChip.jsx'
 import ContextPicker from './ContextPicker.jsx'
+import { NoteList } from './NoteAnswer.jsx'
 import PaneTabs from './PaneTabs.jsx'
 import Pictures, { PictureViewer } from './Pictures.jsx'
 
@@ -32,12 +35,36 @@ const LOGOS = ['deepseek', 'qwen', 'kimi', 'doubao', 'claude', 'openai', 'gemini
 const THOUGHTS_MAX = 40_000
 const keyOf = (item) => item.path || item.id
 const NO_PICTURES = []
+const NO_NOTES = []
+const sameDocument = (one, other) => Boolean(one && other) && (one.path ? one.path === other.path : one.id === other.id)
 
-export default function ChatPane({ t, visible, documents, document: doc, services, slot, drops, onOpenSettings }) {
+// The notes in the document in front, as it is on screen (as in the 批注 list).
+function useDocumentNotes({ documents, id, content, visible }) {
+  const [notes, setNotes] = useState(NO_NOTES)
+  const read = useCallback(() => { const next = id ? documents.notes(id) : NO_NOTES; setNotes((now) => (next.length || now.length ? next : now)) }, [documents, id])
+  useEffect(() => {
+    if (!visible) return undefined
+    if (!id) { setNotes(NO_NOTES); return undefined }
+    const timer = setTimeout(() => setNotes((now) => { const next = listNotes(content); return next.length || now.length ? next : now }), 300)
+    return () => clearTimeout(timer)
+  }, [visible, id, content])
+  // Source mode keeps its text in the textarea.
+  useEffect(() => {
+    if (!visible) return undefined
+    let timer = null
+    const typed = (event) => { if (!event.target.matches?.('textarea.source-editor')) return; clearTimeout(timer); timer = setTimeout(read, 300) }
+    document.addEventListener('input', typed, true)
+    return () => { clearTimeout(timer); document.removeEventListener('input', typed, true) }
+  }, [visible, read])
+  return [notes, read]
+}
+
+export default function ChatPane({ t, visible, documents, document: doc, tab, services, slot, drops, onOpenSettings }) {
   const chats = useChats()
   const { chat, edit } = chats
   const [drafts, setDrafts] = useState({})
   const [shots, setShots] = useState({}) // conversation → pictures of the next question
+  const [filled, setFilled] = useState({}) // conversation → { doc, without: [raw] }: notes of the next question
   const [viewing, setViewing] = useState(null) // a picture shown large
   const [editing, setEditing] = useState(null) // { chat, index } of a sent question
   const [choice, setChoice] = useState(null) // { serviceId, model } for a new conversation
@@ -60,6 +87,9 @@ export default function ChatPane({ t, visible, documents, document: doc, service
   const picked = useSelectedText({ documents, id: doc?.id, visible })
   const withSelection = picked.size > 0
   const draft = drafts[chatId] || ''
+  const [docNotes, readNotes] = useDocumentNotes({ documents, id: doc?.id, content: tab?.content || '', visible })
+  const fill = sameDocument(filled[chatId]?.doc, doc) ? filled[chatId] : null
+  const notes = useMemo(() => (fill ? byNumber(docNotes.filter((item) => !fill.without.includes(item.raw))) : NO_NOTES), [fill, docNotes])
   const pictures = shots[chatId] || NO_PICTURES
   const last = messages[messages.length - 1]
   const busy = last?.state === 'running'
@@ -172,8 +202,11 @@ export default function ChatPane({ t, visible, documents, document: doc, service
   }
 
   // `label`: what the conversation shows for a `/` command's long request.
-  const ask = async (question, history = messages, label = '', shown = pictures) => {
-    const text = question.trim()
+  // `old`: the notes of a question that is asked again.
+  const ask = async (question, history = messages, label = '', shown = pictures, old = null) => {
+    const sent = old || (fill ? byNumber(documents.notes(doc.id).filter((item) => !fill.without.includes(item.raw))).map(noteOf) : NO_NOTES)
+    const noted = old || (sent.length ? { id: crypto.randomUUID(), doc: { id: doc.id, path: doc.path, title: doc.title }, items: sent } : null)
+    const text = question.trim() || (noted ? getPrompts().chatNotes.trim() || t('pr.default.chatNotes') : '')
     if ((!text && !shown.length) || busy || !service || shown.some((item) => !item.id)) return
     const id = chatId
     const selection = withSelection ? documents.selectionText(doc.id) : ''
@@ -183,7 +216,7 @@ export default function ChatPane({ t, visible, documents, document: doc, service
       ...(selection ? [{ kind: 'selection' }] : []),
       ...attachments.map(({ kind, name, path }) => ({ kind, name, path }))
     ]
-    const past = [...history, { role: 'user', text, label, context, ...(shown.length ? { pictures: shown } : {}) }]
+    const past = [...history, { role: 'user', text, label, context, ...(shown.length ? { pictures: shown } : {}), ...(noted ? { notes: noted } : {}) }]
     const name = label && doc ? `${label} · ${doc.title}` : label || text || t('chat.image')
     scroll.current.stick = true
     edit(id, (now) => ({
@@ -196,6 +229,7 @@ export default function ChatPane({ t, visible, documents, document: doc, service
     }), { soon: 0 })
     setDrafts((all) => ({ ...all, [id]: '' }))
     setShots(({ [id]: _sent, ...all }) => all)
+    setFilled(({ [id]: _notes, ...all }) => all)
     setEditing(null)
     setPicking(false)
 
@@ -225,21 +259,22 @@ export default function ChatPane({ t, visible, documents, document: doc, service
       }), { soon: 0 })
       if (inFront.current !== id) setUnread((all) => ({ ...all, [id]: true }))
     }
-    const { files, folders, notes, pages } = await gather(doc, markdown, attachments).catch(() => ({ files: [], folders: [], notes: [], pages: [] }))
+    const { files, folders, notes: said, pages } = await gather(doc, markdown, attachments).catch(() => ({ files: [], folders: [], notes: [], pages: [] }))
     if (job.canceled) { finish({ ok: false, code: 'canceled', text: '' }, []); return }
     const { system, truncatedTo } = chatSystem({ title: doc?.title, markdown, selection, files, folders, rules: getPrompts().chatRules })
-    if (truncatedTo) notes.push(t('chat.docTruncated', { n: truncatedTo.toLocaleString() }))
+    if (truncatedTo) said.push(t('chat.docTruncated', { n: truncatedTo.toLocaleString() }))
     // The newest pictures; what a request may hold has a limit.
+    const about = past.some((message) => message.notes) ? `${system}\n\n${NOTE_RULES}` : system
     let room = Math.max(shown.length, MAX_PICTURES - pages.length)
     const asked = past.filter((message) => message.text || message.pictures?.length).reverse().map((message) => {
       const all = message.pictures || []
       const sent = all.slice(0, room)
       room -= sent.length
-      return { role: message.role, content: [message.text, sent.length < all.length && '[这里还有较早的图片，没有再发送]'].filter(Boolean).join('\n\n'), pictures: sent.map((picture) => ({ id: picture.id })) }
+      return { role: message.role, content: [message.notes && notesBlock(message.notes.items), message.text, sent.length < all.length && '[这里还有较早的图片，没有再发送]'].filter(Boolean).join('\n\n'), pictures: sent.map((picture) => ({ id: picture.id })) }
     }).reverse()
     asked.at(-1).pictures.push(...pages.map(({ bytes }) => ({ bytes })))
     job.request = runAi({
-      system,
+      system: about,
       chatId: id,
       serviceId: service.id,
       model: service.model,
@@ -255,12 +290,12 @@ export default function ChatPane({ t, visible, documents, document: doc, service
       }
       timer ??= setTimeout(draw, 40)
     })
-    finish(await job.request.done, notes)
+    finish(await job.request.done, said)
   }
   const stop = () => running.current.get(chatId)?.cancel()
   const retry = () => {
     const from = messages.findLastIndex((message) => message.role === 'user')
-    if (from >= 0) ask(messages[from].text, messages.slice(0, from), messages[from].label, messages[from].pictures || NO_PICTURES)
+    if (from >= 0) ask(messages[from].text, messages.slice(0, from), messages[from].label, messages[from].pictures || NO_PICTURES, messages[from].notes)
   }
   // What the document shows says it went well; only a failure needs a message.
   const insert = (text) => {
@@ -272,12 +307,46 @@ export default function ChatPane({ t, visible, documents, document: doc, service
     const { error, where, block, side } = documents.previewInsert(text)
     return error ? t(`chat.insertFailed.${error}`) : t(`chat.insertAt.${where}`, { block: block && t(`chat.insertBlock.${block}`), side: side && t(`chat.insertSide.${side}`) })
   }
+  // The new texts of a question's notes put into the document, or taken out.
+  // What the document holds says which are in; the set keeps what was put in.
+  const keepApplied = (set, change) => edit(chatId, ({ messages: list }) => ({ messages: list.map((message) => (message.notes?.id === set.id ? { ...message, notes: { ...message.notes, applied: change(message.notes.applied || {}) } } : message)) }))
+  const applyNotes = (set, parts) => {
+    const { error, done = [], failed = [], waiting = [] } = documents.applyNotes(set, parts)
+    if (error) { fireToast(t(`chat.notes.${error === 'readonly' ? 'readonly' : 'noDoc'}`)); return }
+    // Undone in the document (⌘Z) means not put in.
+    if (done.length) keepApplied(set, (applied) => ({ ...Object.fromEntries(Object.entries(applied).filter(([n]) => !waiting.includes(Number(n)))), ...Object.fromEntries(parts.filter(({ n }) => done.includes(n)).map(({ n, text }) => [n, text])) }))
+    if (failed.length) fireToast(t('chat.notes.failed', { n: failed.join('、') }))
+    readNotes()
+  }
+  const restoreNotes = (set, numbers) => {
+    const done = documents.restoreNotes(set, numbers)
+    if (done.length) keepApplied(set, (applied) => Object.fromEntries(Object.entries(applied).filter(([n]) => !done.includes(Number(n)))))
+    if (done.length < numbers.length) fireToast(t('chat.notes.stale'))
+    readNotes()
+  }
+  const fillNotes = () => { setFilled((all) => ({ ...all, [chatId]: { doc: { id: doc.id, path: doc.path }, without: [] } })); setPicking(false); readNotes(); focus() }
+  const dropNotes = () => { setFilled(({ [chatId]: _gone, ...all }) => all); focus() }
+  const dropNote = (item) => { if (notes.length < 2) dropNotes(); else { setFilled((all) => ({ ...all, [chatId]: { ...fill, without: [...fill.without, item.raw] } })); focus() } }
+  // For each answer: the notes it is about — those of the last question that
+  // had any — and where each of them stands now.
+  const notedOf = useMemo(() => {
+    let current = null
+    return messages.map((message) => {
+      if (message.role === 'user' && message.notes) {
+        const here = sameDocument(message.notes.doc, doc)
+        current = { set: message.notes, here, waiting: new Set(here ? matchNotes(docNotes, message.notes).keys() : []), undoable: new Set(here && message.notes.applied ? documents.restorable(message.notes) : []) }
+      }
+      return message.role === 'user' ? null : current
+    })
+  }, [messages, docNotes, doc?.id, doc?.path, tab?.content])
   const startOver = () => { chats.create(); setView('chat'); setEditing(null); setPicking(false); focus() }
   const actions = useRef(null)
   actions.current = {
     insert,
     preview,
     retry,
+    applyNotes,
+    restoreNotes,
     models: () => openServices.current?.(),
     edit(index) {
       setEditing({ chat: chatId, index })
@@ -287,7 +356,8 @@ export default function ChatPane({ t, visible, documents, document: doc, service
     }
   }
   const act = useMemo(() => ({
-    insert: (text) => actions.current.insert(text), preview: (text) => actions.current.preview(text), previewEnd: () => documents.previewEnd(), retry: () => actions.current.retry(), edit: (index) => actions.current.edit(index), models: () => actions.current.models(), view: setViewing
+    insert: (text) => actions.current.insert(text), preview: (text) => actions.current.preview(text), previewEnd: () => documents.previewEnd(), retry: () => actions.current.retry(), edit: (index) => actions.current.edit(index), models: () => actions.current.models(), view: setViewing,
+    applyNotes: (set, parts) => actions.current.applyNotes(set, parts), restoreNotes: (set, numbers) => actions.current.restoreNotes(set, numbers), openDocument: (path) => window.dispatchEvent(new CustomEvent(HM_OPEN_DOCUMENT_EVENT, { detail: { path } }))
   }), [documents])
   const stopEditing = () => { setEditing(null); setDraft(''); setShots(({ [chatId]: _back, ...all }) => all) }
 
@@ -392,15 +462,15 @@ export default function ChatPane({ t, visible, documents, document: doc, service
     else if (command.id === 'model') openServices.current?.()
     else if (command.id === 'settings') onOpenSettings()
     else if (last?.text && !busy) {
-      if (command.id === 'copy') copyToClipboard(last.text, t('assistant.copied'))
-      else if (command.id === 'insert') insert(last.text)
+      if (command.id === 'copy') copyToClipboard(plainAnswer(last.text), t('assistant.copied'))
+      else if (command.id === 'insert') insert(plainAnswer(last.text))
       else retry()
     }
   }
   const send = () => {
     const typed = parseCommand(draft, t)
     if (typed) runCommand(typed.command, typed.extra)
-    else ask(draft, changing === null ? messages : messages.slice(0, changing))
+    else ask(draft, changing === null ? messages : messages.slice(0, changing), '', pictures, changing !== null && !fill ? messages[changing]?.notes : null)
   }
   const onChange = (event) => {
     const { value, selectionStart: caret } = event.target
@@ -471,6 +541,7 @@ export default function ChatPane({ t, visible, documents, document: doc, service
             <div className="hm-chat-start">
               <h3>{t('chat.emptyTitle')}</h3>
               <p>{t('chat.emptyDesc')}</p>
+              {docNotes.length > 0 && !fill && <button type="button" className="hm-chat-suggestion" data-chat-notes-start onClick={fillNotes}><Icon name="message" size={15} />{t('chat.notes.suggest', { n: docNotes.length })}</button>}
               {withDoc && chatCommands(t).filter((command) => SUGGESTIONS.includes(command.id)).map((command) => {
                 const name = command.id
                 return <button key={name} type="button" className="hm-chat-suggestion" onClick={() => runCommand(command)}><Icon name={command.icon} size={15} />{t(`chat.suggest.${name}`)}</button>
@@ -484,7 +555,7 @@ export default function ChatPane({ t, visible, documents, document: doc, service
             </div>
           )}
           {messages.map((message, index) => (
-            <ChatMessage key={`${chatId}-${index}-${message.role}`} message={message} index={index} last={index === messages.length - 1} busy={busy} act={act} t={t} />
+            <ChatMessage key={`${chatId}-${index}-${message.role}`} message={message} index={index} last={index === messages.length - 1} busy={busy} noted={notedOf[index]} act={act} t={t} />
           ))}
         </div>
       </div>
@@ -510,12 +581,18 @@ export default function ChatPane({ t, visible, documents, document: doc, service
             }))}
           </div>
         )}
+        {notes.length > 0 && (
+          <div className="hm-chat-notes" data-chat-notes-filled={notes.length}>
+            <div className="hm-chat-notes-head"><Icon name="message" size={13} /><span>{t('chat.notes.count', { n: notes.length })}</span><button type="button" data-tip={t('chat.notes.removeAll')} aria-label={t('chat.notes.removeAll')} onMouseDown={(event) => event.preventDefault()} onClick={dropNotes}><Icon name="close" size={12} /></button></div>
+            <NoteList items={notes} onRemove={dropNote} t={t} />
+          </div>
+        )}
         {pictures.length > 0 && <Pictures items={pictures} onOpen={setViewing} onRemove={dropPicture} t={t} />}
         <textarea
           ref={inputRef}
           rows={1}
           value={draft}
-          placeholder={t('chat.placeholder')}
+          placeholder={t(notes.length ? 'chat.notes.placeholder' : 'chat.placeholder')}
           aria-label={t('chat.placeholder')}
           onChange={onChange}
           onPaste={(event) => {
@@ -534,11 +611,12 @@ export default function ChatPane({ t, visible, documents, document: doc, service
         />
         <div className="hm-chat-bar">
           <button type="button" className="hm-chat-attach" data-chat-attach aria-haspopup="dialog" aria-expanded={picking} data-tip={t('chat.attach')} aria-label={t('chat.attach')} onClick={() => setPicking(!picking)}><Icon name="plus" size={17} /></button>
+          {docNotes.length > 0 && !notes.length && <button type="button" className="hm-chat-fill" data-chat-notes data-tip={t('chat.notes.fillTip')} aria-label={t('chat.notes.fillTip')} onMouseDown={(event) => event.preventDefault()} onClick={fillNotes}><Icon name="message" size={14} /><span>{t('term.fillNotes')}</span><b>{docNotes.length}</b></button>}
           <span className="hm-chat-spacer" />
           <ServiceMenu services={services} service={service} onPick={pickService} onManage={onOpenSettings} menuRef={openServices} t={t} />
           {busy
             ? <button type="button" className="hm-chat-send" data-chat-stop aria-label={t('assistant.stop')} data-tip={t('assistant.stop')} onClick={stop}><i /></button>
-            : <button type="button" className="hm-chat-send" aria-label={t('chat.send')} data-tip={t('chat.send')} disabled={(!draft.trim() && !pictures.length) || pictures.some((item) => !item.id)} onClick={send}><Icon name="arrow-up" size={16} /></button>}
+            : <button type="button" className="hm-chat-send" aria-label={t('chat.send')} data-tip={t('chat.send')} disabled={(!draft.trim() && !pictures.length && !notes.length) || pictures.some((item) => !item.id)} onClick={send}><Icon name="arrow-up" size={16} /></button>}
         </div>
       </div>
       {viewing && <PictureViewer chatId={chatId} picture={viewing} onClose={() => { setViewing(null); focus() }} t={t} />}

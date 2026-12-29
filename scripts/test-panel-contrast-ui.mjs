@@ -31,7 +31,7 @@ await writeFile(file, [
   '```js', ...Array.from({ length: 10 }, (_, i) => `const v${i} = ${i}`), '```', '',
   '```svg', '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30"><rect width="60" height="30" fill="#888"/></svg>', '```', '',
   '![pic](assets/pic.png)', '', '![]()', '',
-  'Review {==marked==}{>>a note<<}, {++added++}, {--removed--}, {~~old~>new~~}.', '',
+  'Review {==marked==}{>>a note<<}, {==more==}{>>another<<}, {++added++}, {--removed--}, {~~old~>new~~}.', '',
   '## Section', '', 'Text under it with $x^2$ inline.', ''
 ].join('\n'))
 
@@ -216,6 +216,8 @@ const openHandle = async (role, handle, group, label) => {
 }
 
 // Opens a panel; returns the expression of the nodes to look at.
+// The open conversations' tabs (the terminal has a row of its own).
+const CHATS = `[...document.querySelectorAll('.hm-pane-tabs')].find((n) => n.offsetParent)`
 const PANELS = {
   'table column menu': async () => {
     await press(await pointOf(inEditor('th')))
@@ -417,6 +419,8 @@ const PANELS = {
   },
   // AI chat, terminal picker and AI rewrite (docs/ai-and-agent-prd.md).
   'AI chat': async () => {
+    // One conversation: the close button of a tab not in front comes with the pointer.
+    await evaluate(`${CHATS}?.querySelectorAll('[data-pane-tab-close]')[1]?.click()`)
     await evaluate(`Boolean(document.querySelector('.hm-assistant-slot')?.offsetParent) || document.querySelector('[data-assistant-toggle=chat]').click()`)
     await evaluate(`document.querySelector('[data-chat-history]') && document.querySelector('[data-chat-history-button]').click()`)
     await until(`Boolean(document.querySelector('.hm-chat-composer textarea')?.offsetParent)`, 'no chat')
@@ -444,6 +448,25 @@ const PANELS = {
     await until(`Boolean(document.querySelector('[data-insert-undo]'))`, 'nothing inserted')
     await sleep(900) // brought into view
     return `[document.querySelector('.hm-spot-layer:not([hidden])')]`
+  },
+  // 填入批注: the notes above the field; the answer, one put in, one not.
+  'chat notes': async () => {
+    await PANELS['AI chat']()
+    await evaluate(`Boolean(document.querySelector('.hm-chat-notes')) || document.querySelector('[data-chat-notes]').click()`)
+    await until(`Boolean(document.querySelector('.hm-chat-notes li'))`, 'no notes')
+    return `[document.querySelector('.hm-chat-composer')]`
+  },
+  'chat notes answered': async () => {
+    await PANELS['AI chat']()
+    await evaluate(`document.querySelector('.hm-chat-notes-head button')?.click()`)
+    await evaluate(`${CHATS}.querySelector(':scope > .icon-btn').click()`)
+    await sleep(300)
+    await evaluate(`document.querySelector('[data-chat-notes]').click()`)
+    await until(`Boolean(document.querySelector('.hm-chat-notes li'))`, 'no notes')
+    await evaluate(`document.querySelector('.hm-chat-send').click()`)
+    await until(`Boolean(document.querySelector('.hm-chat-answer[data-state=done] [data-note-edit]'))`, 'no answer to the notes')
+    await sleep(200)
+    return `[document.querySelector('.hm-note-answer'), document.querySelector('.hm-chat-noted')]`
   },
   'chat picker': async () => {
     await evaluate(`Boolean(document.querySelector('.hm-chat-composer textarea')?.offsetParent) || document.querySelector('[data-assistant-toggle=chat]').click()`)
@@ -537,7 +560,7 @@ async function openAiSettings() {
 const failures = []
 let checked = 0
 const ai = await startMockAi()
-ai.state.answer = () => '## Title\n\n**Bold** and `code`, a [link](https://example.com).\n\n> quote 18\n\n| a |\n| - |\n| 1 |'
+ai.state.answer = (asked) => asked.includes('<notes>') ? 'Done.\n\n<edit n="1">**new** words</edit>\n<edit n="2"></edit>' : '## Title\n\n**Bold** and `code`, a [link](https://example.com).\n\n> quote 18\n\n| a |\n| - |\n| 1 |'
 try {
   await send('Emulation.setFocusEmulationEnabled', { enabled: true })
   await until(`(${editor})?.dataset.horsemdReady === 'true'`, 'the editor did not open')

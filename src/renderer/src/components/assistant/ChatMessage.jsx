@@ -5,6 +5,8 @@ import { aiErrorText } from '../../lib/assistant/ai-client.js'
 import { ServiceMark } from './ServiceMark.jsx'
 import IconAction from './IconAction.jsx'
 import MarkdownView from './MarkdownView.jsx'
+import NoteAnswer, { NoteList } from './NoteAnswer.jsx'
+import { hasNoteEdits, plainAnswer } from '../../lib/assistant/note-edits.js'
 import Pictures from './Pictures.jsx'
 
 export const CONTEXT_ICONS = { document: 'file', file: 'file', tab: 'file', folder: 'folder', selection: 'text-select' }
@@ -58,8 +60,9 @@ function InsertAction({ text, act, t }) {
   )
 }
 
-// `act`: the same object for the life of the panel.
-export default memo(function ChatMessage({ message, index, last, busy, act, t }) {
+// `act`: the same object for the life of the panel. `noted`: the notes an
+// answer is about (NoteAnswer.jsx).
+export default memo(function ChatMessage({ message, index, last, busy, noted = null, act, t }) {
   const running = message.state === 'running'
   // An answer is over when all of it is drawn.
   const [drawing, setDrawing] = useState(running)
@@ -76,18 +79,20 @@ export default memo(function ChatMessage({ message, index, last, busy, act, t })
           </div>
           {message.text ? <div className="hm-chat-question">{message.label || message.text}</div> : pictures}
         </div>
+        {message.notes && <div className="hm-chat-noted"><NoteList items={message.notes.items} t={t} /></div>}
         {message.context?.length > 0 && <Context items={message.context} t={t} />}
       </div>
     )
   }
   const live = running || (drawing && Boolean(message.text))
+  const edits = noted && hasNoteEdits(message.text)
   return (
     <div className={`hm-chat-message hm-chat-answer${last ? ' last' : ''}`} data-state={live ? 'running' : message.state}>
       <div className="hm-chat-from"><ServiceMark service={message.service || 'custom'} size="xs" /><span>{message.model || t('assistant.chat')}</span></div>
       {message.thinkingSince && <Thoughts message={message} t={t} />}
       {(message.text || message.error || (running && !message.thinkingSince)) && (
-        <div className={`hm-chat-bubble${message.error && !message.text ? ' failed' : ''}`}>
-          {message.text && <MarkdownView text={message.text} running={running} onDrawn={drawn} t={t} />}
+        <div className={`hm-chat-bubble${message.error && !message.text ? ' failed' : ''}${edits ? ' noted' : ''}`}>
+          {message.text && (edits ? <NoteAnswer text={message.text} running={running} onDrawn={drawn} noted={noted} act={act} t={t} /> : <MarkdownView text={message.text} running={running} onDrawn={drawn} t={t} />)}
           {running && !message.text && <span className="hm-chat-dots" role="status" aria-label={t('chat.waiting')}><i /><i /><i /></span>}
           {message.error && !live && <p className="hm-assistant-error" role="alert"><Icon name="alert" size={14} /><span>{aiErrorText(t, message.error)}{last && message.error.code === 'no-pictures' && <><br /><button type="button" className="hm-assistant-link" data-chat-models onClick={() => act.models()}>{t('chat.otherModel')}</button></>}</span></p>}
         </div>
@@ -96,8 +101,8 @@ export default memo(function ChatMessage({ message, index, last, busy, act, t })
       {!live && message.note && <p className="hm-chat-note">{message.note}</p>}
       {!live && (
         <div className="hm-chat-actions">
-          {message.text && <IconAction icon="copy" label={t('assistant.copy')} doneLabel={t('assistant.copied')} data-chat-copy onClick={() => window.api.copyText(message.text)} />}
-          {message.text && <InsertAction text={message.text} act={act} t={t} />}
+          {message.text && <IconAction icon="copy" label={t('assistant.copy')} doneLabel={t('assistant.copied')} data-chat-copy onClick={() => window.api.copyText(plainAnswer(message.text))} />}
+          {message.text && !edits && <InsertAction text={message.text} act={act} t={t} />}
           {last && <IconAction icon="refresh" label={t('assistant.retry')} data-chat-retry onClick={() => act.retry()} />}
         </div>
       )}

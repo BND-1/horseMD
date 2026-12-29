@@ -5,7 +5,7 @@ description: 使用 CriticMarkup 标记新增、删除、替换和带评论的�
 
 # 审阅与 CriticMarkup
 
-<span class="version-badge">适用于 HorseMD v0.15.0</span>
+<span class="version-badge">适用于 HorseMD v0.15.1</span>
 
 HorseMD 使用可读的 CriticMarkup 保存审阅痕迹。它仍然是普通 Markdown 文本，不依赖私有数据库。
 
@@ -47,6 +47,7 @@ HorseMD 使用可读的 CriticMarkup 保存审阅痕迹。它仍然是普通 Mar
 ## 把批注交给 AI
 
 - 批注卡片上有“复制标记给 AI”“复制段落给 AI”，复制后粘贴给任何 AI 都行。
+- 在 [AI 对话](/ai/chat)里点“填入批注”，AI 逐条给出新句子，点一下就替换原句。
 - 在 HorseMD 里开着[终端](/ai/terminal)时，点“填入批注”，会把全部批注和文件位置一次填给 Agent。
 
 ## 在源码模式阅读

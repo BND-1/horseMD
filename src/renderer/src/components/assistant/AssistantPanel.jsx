@@ -65,7 +65,7 @@ export default function AssistantPanel({ t, assistant, services, settings, tab, 
         </div>
         {available.includes('chat') && (
           <div className="hm-assistant-body" style={active === 'chat' ? undefined : { display: 'none' }}>
-            <ChatPane t={t} visible={open && active === 'chat'} documents={documents} document={document} services={services} slot={slot} drops={drops} onOpenSettings={onOpenSettings} />
+            <ChatPane t={t} visible={open && active === 'chat'} documents={documents} document={document} tab={tab} services={services} slot={slot} drops={drops} onOpenSettings={onOpenSettings} />
           </div>
         )}
         {available.includes('terminal') && (

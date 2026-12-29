@@ -4,11 +4,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fireToast } from '../ui.js'
 import { clearSourcePreview, insertIntoSource, previewSourceInsert } from '../lib/assistant/source-insert.js'
+import { listNotes, matchNotes, noteIn, noteKey } from '../lib/assistant/note-edits.js'
+import { replaceInSource } from '../lib/assistant/note-source.js'
 
 const PANEL_KEY = 'horsemd.assistant.v1'
 export const PANEL_MIN = 320
 export const PANEL_DEFAULT = 440
 const PANEL_MAX = 1200
+
+// Where `text` is in `value` when that is one place; -1: nowhere, or many.
+const onlyPlace = (value, text) => {
+  const at = text ? value.indexOf(text) : -1
+  return at >= 0 && value.indexOf(text, at + 1) < 0 ? at : -1
+}
 
 const loadPanel = () => {
   try {
@@ -125,6 +133,47 @@ export function useAssistant({ settings, isMobile, isSecondary, pickEditableId, 
       if (!source && !api.isEditable()) return { error: 'readonly' }
       return (source ? insertIntoSource(source, markdown, options) : api.insertMarkdown(markdown, options)) ? {} : { error: 'failed' }
     }),
+    // 填入批注: the notes of the document in front, and the new texts of a set
+    // of them (lib/assistant/note-edits.js) put in their places.
+    notes: (id) => listNotes(documentRef.current.markdown(id)),
+    // `wanted`: [{ n, text }]. → { done: [n], failed: [n], waiting: [n] } |
+    // { error }. `waiting`: which stood in the document before.
+    applyNotes: (set, wanted) => withTarget(({ source, api }) => {
+      if (!source && !api.isEditable()) return { error: 'readonly' }
+      const id = documentRef.current.current().id
+      const items = documentRef.current.notes(id)
+      const at = matchNotes(items, set)
+      if (source) {
+        const edits = wanted.flatMap(({ n, text }) => {
+          if (at.has(n)) { const { start, end } = items[at.get(n)]; return [{ n, start, end, text }] }
+          const start = onlyPlace(source.value, set.applied?.[n])
+          return start < 0 ? [] : [{ n, start, end: start + set.applied[n].length, text }]
+        })
+        const put = edits.length ? replaceInSource(source, edits) : null
+        const done = put ? put.map((edit) => edit.n) : []
+        return { done, failed: wanted.map(({ n }) => n).filter((n) => !done.includes(n)), waiting: [...at.keys()] }
+      }
+      const edits = wanted.map(({ n, text }) => ({ key: noteKey(set, n), index: at.has(n) ? at.get(n) : null, comment: noteIn(set, n).comment, markdown: text }))
+      const { done } = api.applyNoteEdits(edits, items.length)
+      const numbers = wanted.map(({ n }) => n)
+      return { done: numbers.filter((n) => done.includes(noteKey(set, n))), failed: numbers.filter((n) => !done.includes(noteKey(set, n))), waiting: [...at.keys()] }
+    }),
+    // The passage with its note again. → the numbers given back.
+    restoreNotes(set, numbers) {
+      const result = withTarget(({ source, api }) => {
+        if (!source) { const done = api.restoreNoteEdits(numbers.map((n) => noteKey(set, n))); return { done: numbers.filter((n) => done.includes(noteKey(set, n))) } }
+        const edits = numbers.map((n) => ({ n, start: onlyPlace(source.value, set.applied?.[n]) })).filter(({ start }) => start >= 0)
+          .map(({ n, start }) => ({ n, start, end: start + set.applied[n].length, text: noteIn(set, n).raw.replace(/\r\n?/g, '\n') }))
+        return { done: (edits.length && replaceInSource(source, edits) || []).map((edit) => edit.n) }
+      })
+      return result.done || []
+    },
+    restorable: (set) => withTarget(({ source, api }) => {
+      const numbers = Object.keys(set.applied || {}).map(Number)
+      if (source) return { done: numbers.filter((n) => onlyPlace(source.value, set.applied[n]) >= 0) }
+      const keys = api.restorableNotes?.() || []
+      return { done: numbers.filter((n) => keys.includes(noteKey(set, n))) }
+    }).done || [],
     unsavedChanges: (id) => { const entry = tabsRef.current.find((item) => item.id === id); return Boolean(entry) && isTabDirty(entry) },
     // What an Agent reads is the file: it has to hold what is on screen.
     async save(id) {

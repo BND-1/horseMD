@@ -5,7 +5,7 @@ description: 使用实时预览和多种阅读样式，将当前文档导出为�
 
 # 导出 HTML
 
-<span class="version-badge">适用于 HorseMD v0.15.0</span>
+<span class="version-badge">适用于 HorseMD v0.15.1</span>
 
 ## 打开 HTML 导出中心
 
