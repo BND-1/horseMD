@@ -1178,7 +1178,7 @@ let started = !from
 // every test that uses the system clipboard are in the first: two of those at
 // once take each other's copy.
 const [shard, shards] = (process.env.HM_SHARD || '1/1').split('/').map(Number)
-const usesClipboard = (script) => /pbcopy|pbpaste|clipboard/i.test(readFileSync(path.join(repoRoot, script), 'utf8'))
+const usesClipboard = (script) => /pbcopy|pbpaste|clipboard|command\('(copy|cut|paste)/i.test(readFileSync(path.join(repoRoot, script), 'utf8'))
 let turn = 0
 const mine = shards < 2 ? standalone : standalone.filter(({ script }) => (usesClipboard(script) ? 1 : 2 + (turn++ % (shards - 1))) === shard)
 if (!from && shard === 1) {

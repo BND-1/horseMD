@@ -419,11 +419,11 @@ const PANELS = {
   },
   // AI chat, terminal picker and AI rewrite (docs/ai-and-agent-prd.md).
   'AI chat': async () => {
-    // One conversation: the close button of a tab not in front comes with the pointer.
-    await evaluate(`${CHATS}?.querySelectorAll('[data-pane-tab-close]')[1]?.click()`)
     await evaluate(`Boolean(document.querySelector('.hm-assistant-slot')?.offsetParent) || document.querySelector('[data-assistant-toggle=chat]').click()`)
     await evaluate(`document.querySelector('[data-chat-history]') && document.querySelector('[data-chat-history-button]').click()`)
     await until(`Boolean(document.querySelector('.hm-chat-composer textarea')?.offsetParent)`, 'no chat')
+    // One conversation: the close button of a tab not in front comes with the pointer.
+    await until(`(() => { const more = ${CHATS}?.querySelectorAll('[data-pane-tab-close]')[1]; more?.click(); return !more })()`, 'more than one conversation')
     if (!await evaluate(`Boolean(document.querySelector('.hm-chat-answer'))`)) {
       await press(await pointOf(`document.querySelector('.hm-chat-composer textarea')`))
       await typeTextLikeUser(send, 'Hi')
@@ -480,7 +480,8 @@ const PANELS = {
     await until(`Boolean(document.querySelector('[data-chat-id]'))`, 'no history')
     const box = await pointOf(`document.querySelector('[data-chat-id]')`)
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...box })
-    return `[document.querySelector('[data-chat-history]')]`
+    // The buttons of the other rows come with the pointer: their words only.
+    return `[document.querySelector('.hm-chat-history-head'), document.querySelector('.hm-chat-history-row'), ...document.querySelectorAll('.hm-chat-history-open')]`
   },
   'chat commands': async () => {
     await evaluate(`Boolean(document.querySelector('.hm-chat-composer textarea')?.offsetParent) || document.querySelector('[data-assistant-toggle=chat]').click()`)

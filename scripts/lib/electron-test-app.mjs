@@ -46,7 +46,12 @@ export async function launchBuiltElectron({
   env = process.env
 }) {
   if (cleanProfile && profileDir) await rm(profileDir, { recursive: true, force: true })
-  await assertTcpPortAvailable(port)
+  // Parts of the regression side by side (HM_SHARD): another test may hold this
+  // port for a while.
+  for (let left = process.env.HM_SHARD ? 90 : 0; ; left -= 1) {
+    try { await assertTcpPortAvailable(port); break } catch (error) { if (left <= 0) throw error }
+    await sleep(2000)
+  }
   const child = spawn(executable, [
     ...(profileDir ? [`--user-data-dir=${profileDir}`] : []),
     `--remote-debugging-port=${port}`,
