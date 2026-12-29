@@ -11,6 +11,7 @@
 // These buttons live in an overlay next to the editor DOM (never inside the
 // contenteditable or Crepe's Vue node view), positioned against the layer, so
 // they scroll with the document.
+import { isRtl } from './editor-text-direction.js'
 import { TextSelection } from '@milkdown/prose/state'
 import { TableMap } from '@milkdown/prose/tables'
 import { insertColumnAt, insertRowAt } from './editor-table-insert.js'
@@ -85,8 +86,10 @@ export function mountTableInsertButtons({ view, host, cleanups, markUserEdit, on
     const w = wrapper?.getBoundingClientRect()
     if (!t?.width || !w || !table.rows.length) return null
     const first = table.rows[0]
-    const xs = [...first.cells].map((cell) => cell.getBoundingClientRect().left)
-    xs.push(first.cells[first.cells.length - 1].getBoundingClientRect().right)
+    // Boundary i is before column i: on its right in a table from right to left.
+    const [start, end] = isRtl(table) ? ['right', 'left'] : ['left', 'right']
+    const xs = [...first.cells].map((cell) => cell.getBoundingClientRect()[start])
+    xs.push(first.cells[first.cells.length - 1].getBoundingClientRect()[end])
     // Row boundaries from 1 (under the header) to the bottom.
     const ys = [...table.rows].map((tr) => tr.getBoundingClientRect().bottom)
     return {

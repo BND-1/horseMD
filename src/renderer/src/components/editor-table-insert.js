@@ -7,6 +7,7 @@
 // New body cells take their column's alignment (Milkdown's
 // addRowWithAlignment); a new column is prosemirror-tables' addColumn (what
 // Crepe's own add-column button runs).
+import { isRtl } from './editor-text-direction.js'
 import { TextSelection } from '@milkdown/prose/state'
 import { CellSelection, TableMap, addColumn, deleteColumn, deleteRow, selectedRect } from '@milkdown/prose/tables'
 
@@ -101,6 +102,8 @@ export function runTableMenuAction(view, action) {
   const state = view.state
   const context = tableMenuContext(state)
   if (!context) return false
+  // Left is after, not before, where the first column is on the right.
+  if (/^col(?:Left|Right)$/.test(action) && isRtl(view.nodeDOM(context.tablePos))) action = action === 'colLeft' ? 'colRight' : 'colLeft'
   let tr = null
   if (action === 'rowAbove' && context.canRowAbove) tr = insertRowAt(state, context.tablePos, context.top, context.left)
   else if (action === 'rowBelow') tr = insertRowAt(state, context.tablePos, context.bottom, context.left)

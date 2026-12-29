@@ -1,3 +1,4 @@
+import { documentDirection } from './editor-text-direction.js'
 import { NodeSelection, TextSelection } from '@milkdown/prose/state'
 import { CellSelection } from '@milkdown/prose/tables'
 import { keybindingMatchesEvent } from '../lib/commands/keybinding-normalize.js'
@@ -350,6 +351,7 @@ export function mountEditorInteractionBindings({
             const targets = alignTargets(currentView.state)
             return targets && { enabled: targets.enabled, current: targets.current, blocker: targets.blocker }
           })(),
+          direction: documentDirection(currentView.state).any,
           listIndent: canListIndent(currentView.state),
           htmlSpan: htmlSpanMenuContext(currentView.state),
           textColor: textColorContext(currentView.state),

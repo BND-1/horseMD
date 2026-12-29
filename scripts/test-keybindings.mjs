@@ -158,10 +158,11 @@ assert.ok(commandsWithDefaults.length >= 15)
 // 62nd, in the palette, no default shortcut; file.print (打印…, #209) the
 // 63rd, in the palette, Mod+Alt+P (Mod+P is quick open); assistant.chat,
 // assistant.terminal and assistant.rewrite (docs/ai-and-agent-prd.md) the
-// 64th to 66th, in the palette while their feature is on.
-assert.equal(COMMAND_DEFINITIONS.length, 66)
+// 64th to 66th, in the palette while their feature is on; view.textDirection
+// (#218) the 67th, in the palette, no default shortcut.
+assert.equal(COMMAND_DEFINITIONS.length, 67)
 assert.equal(COMMAND_DEFINITIONS.filter((command) => command.configurable === false).length, 4)
-assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 51)
+assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 52)
 const imageCommand = COMMAND_DEFINITIONS.find((command) => command.id === 'file.exportImage')
 assert.ok(imageCommand)
 assert.deepEqual(imageCommand.defaultKeybindings, [])

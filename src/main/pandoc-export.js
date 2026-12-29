@@ -106,7 +106,7 @@ export function createPandocExportService({
     return { ok: true, ...selected, custom: true }
   }
 
-  const exportDocument = async ({ markdown, format, defaultName, sourcePath, figures = [] } = {}, event = null) => {
+  const exportDocument = async ({ markdown, format, defaultName, sourcePath, figures = [], rtl = false } = {}, event = null) => {
     const descriptor = PANDOC_FORMATS[format]
     if (!descriptor) return { ok: false, code: 'unsupported-format', error: 'Unsupported Pandoc format.' }
     const content = String(markdown || '')
@@ -154,7 +154,7 @@ export function createPandocExportService({
       }
       const result = await runSubprocess({
         executable: detected.path,
-        args: buildPandocArgs({ outputPath: save.filePath, sourceDir, to: descriptor.to, mathDollars: detected.mathDollars, resourceDirs: tempDir ? [tempDir] : [], delimiter }),
+        args: buildPandocArgs({ outputPath: save.filePath, sourceDir, to: descriptor.to, mathDollars: detected.mathDollars, rtl: rtl === true, resourceDirs: tempDir ? [tempDir] : [], delimiter }),
         input,
         cwd: sourceDir || undefined,
         timeoutMs: 120000,

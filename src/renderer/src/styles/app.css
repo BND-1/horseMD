@@ -2797,6 +2797,8 @@ body.dark .review-tag[data-kind='substitution'] { --rv-bg: #574313; --rv-ink: #f
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  unicode-bidi: plaintext;
+  text-align: left;
 }
 .outline-head-actions {
   display: flex;
@@ -7049,15 +7051,52 @@ body.hm-preserve-soft-breaks
   border-bottom-color: color-mix(in srgb, var(--page-muted) 45%, transparent);
 }
 
+/* Text from right to left (#218, editor-text-direction.js sets `dir`). What
+   the file says goes before a theme's or a snippet's `#write { direction }`. */
+.milkdown .ProseMirror[dir='rtl'],
+.milkdown .ProseMirror [dir='rtl'] {
+  direction: rtl !important;
+}
+.milkdown .ProseMirror[dir='ltr'],
+.milkdown .ProseMirror [dir='ltr'] {
+  direction: ltr !important;
+}
+/* Code and formulas always go from left to right. */
+.milkdown .ProseMirror[dir] .milkdown-code-block,
+.milkdown .ProseMirror [dir] .milkdown-code-block,
+.milkdown .ProseMirror[dir] .katex,
+.milkdown .ProseMirror [dir] .katex {
+  direction: ltr;
+  text-align: left;
+}
+.milkdown .ProseMirror[dir='rtl'] .katex,
+.milkdown .ProseMirror [dir='rtl'] .katex {
+  unicode-bidi: isolate;
+}
+.milkdown .ProseMirror[dir='rtl'] :not(pre) > code,
+.milkdown .ProseMirror [dir='rtl'] :not(pre) > code {
+  unicode-bidi: plaintext;
+}
+.milkdown .ProseMirror :is(th, td).hm-cell-start {
+  text-align: start !important;
+}
+/* Crepe's own bar beside ours: on the side the quote starts. */
+.milkdown .ProseMirror.ProseMirror blockquote::before {
+  left: auto;
+  inset-inline-start: 0;
+}
+
 /* Blockquotes — Typora style */
 .milkdown .ProseMirror blockquote {
   margin: var(--editor-block-space) 0;
   padding: 0.65em 1.1em;
-  border-left: 3px solid color-mix(in srgb, var(--accent) 72%, var(--border));
+  border-inline-start: 3px solid color-mix(in srgb, var(--accent) 72%, var(--border));
   background: color-mix(in srgb, var(--accent-soft) 56%, transparent);
   color: var(--text);
   font-style: normal;
-  border-radius: 0 var(--editor-block-radius) var(--editor-block-radius) 0;
+  border-radius: 0;
+  border-start-end-radius: var(--editor-block-radius);
+  border-end-end-radius: var(--editor-block-radius);
 }
 .milkdown .ProseMirror blockquote p {
   margin: 0.4em 0;
@@ -7311,7 +7350,7 @@ body.dark .milkdown .hm-pair-highlight { background: #7a6c12; }
    padding). This stays aligned when the user changes editor line height. */
 .milkdown .ProseMirror ul,
 .milkdown .ProseMirror ol {
-  padding-left: 0.25em;
+  padding-inline-start: 0.25em;
   margin: calc(var(--editor-para-spacing, 0.8em) * 1.25) 0;
 }
 .milkdown .ProseMirror .milkdown-list-item-block > .list-item {
@@ -7675,7 +7714,7 @@ body.hm-table-auto-wrap .milkdown .ProseMirror .milkdown-table-block td {
    rounded corners stay the frame. */
 .milkdown .ProseMirror th:not(:last-child),
 .milkdown .ProseMirror td:not(:last-child) {
-  border-right: 1px solid var(--border-soft);
+  border-inline-end: 1px solid var(--border-soft);
 }
 /* A draggable column edge under the pointer (editor-dom-layout.js). */
 .milkdown .milkdown-table-block.hm-col-edge th,

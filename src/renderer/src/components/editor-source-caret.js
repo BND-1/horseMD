@@ -80,6 +80,7 @@ export function attachSourceCaret(textarea) {
 
   let raf = 0
   let fallbackTimer = 0
+  let browserCaret = false
   const hide = () => { bar.style.display = 'none' }
 
   const sync = () => {
@@ -87,7 +88,14 @@ export function attachSourceCaret(textarea) {
     fallbackTimer = 0
     raf = 0
     try {
-      if (doc.activeElement !== textarea) return hide()
+      // Text from right to left (#218): where a caret goes between the two
+      // directions only the browser knows, so it draws its own.
+      const native = textarea.hasAttribute('dir') && textarea.dir !== 'ltr'
+      if (native !== browserCaret) {
+        browserCaret = native
+        textarea.classList.toggle('hm-source-caret-on', !native)
+      }
+      if (native || doc.activeElement !== textarea) return hide()
       const start = textarea.selectionStart
       const end = textarea.selectionEnd
       // Only show for a collapsed caret (a selection range has no blinking caret).
@@ -160,7 +168,7 @@ export function attachSourceCaret(textarea) {
     }
   }
 
-  const events = ['input', 'click', 'keydown', 'keyup', 'select', 'scroll', 'focus', 'blur']
+  const events = ['input', 'click', 'keydown', 'keyup', 'select', 'scroll', 'focus', 'blur', 'hm-direction']
   events.forEach((e) => textarea.addEventListener(e, schedule, { passive: true }))
   textarea.addEventListener('mousedown', onPointer)
   textarea.addEventListener('mouseup', onPointer)

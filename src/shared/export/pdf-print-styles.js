@@ -42,15 +42,17 @@ const BASE_PDF_CSS = `
   .doc h5 { font-size: 1em; }
   .doc h6 { font-size: 0.92em; color: #6b655c; }
   .doc p { margin: var(--hm-pdf-para-margin, 0.85em) 0; }
+  .doc pre, .doc math { direction: ltr; }
+  .doc pre { text-align: left; }
   .doc a { color: #c86b35; text-decoration: none; border-bottom: 1px solid rgba(200,107,53,.35); }
   .doc strong { font-weight: 700; color: #16130e; }
   .doc em { font-style: italic; }
-  .doc ul, .doc ol { margin: var(--hm-pdf-list-margin, 0.8em) 0; padding-left: 1.6em; }
+  .doc ul, .doc ol { margin: var(--hm-pdf-list-margin, 0.8em) 0; padding-inline-start: 1.6em; }
   .doc li { margin: var(--hm-pdf-li-margin, 0.32em) 0; }
   .doc li::marker { color: #c86b35; }
   .doc blockquote {
-    margin: var(--hm-pdf-blockquote-margin, 1em) 0; padding: 0.5em 1.1em; border-left: 3px solid #c86b35;
-    background: rgba(200,107,53,.06); color: #6b655c; border-radius: 0 6px 6px 0;
+    margin: var(--hm-pdf-blockquote-margin, 1em) 0; padding: 0.5em 1.1em; border-inline-start: 3px solid #c86b35;
+    background: rgba(200,107,53,.06); color: #6b655c; border-start-end-radius: 6px; border-end-end-radius: 6px;
     break-inside: avoid; page-break-inside: avoid;
   }
   .doc blockquote p { margin: var(--hm-pdf-blockquote-p-margin, 0.3em) 0; }
@@ -88,7 +90,7 @@ const BASE_PDF_CSS = `
   .doc tr, .doc th, .doc td { break-inside: auto; page-break-inside: auto; }
   .doc th, .doc td {
     border: 1px solid #e6e1d8; padding: 0.28em 0.55em; line-height: 1.4;
-    text-align: left; vertical-align: top;
+    text-align: start; vertical-align: top;
     min-width: 0; overflow-wrap: anywhere; word-break: break-word; white-space: normal;
   }
   .doc th > p, .doc td > p {
@@ -130,11 +132,11 @@ const BASE_PDF_CSS = `
   }
   .doc hr { border: none; border-top: 1px solid #e6e1d8; margin: var(--hm-pdf-hr-margin, 1.8em) 0; }
   .doc li:has(> input[type="checkbox"]) {
-    list-style: none; margin-left: -1.45em;
+    list-style: none; margin-inline-start: -1.45em;
     display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.45em; align-items: start;
   }
   .doc input[type="checkbox"] {
-    margin: 0 0.45em 0 -1.45em; opacity: 1; accent-color: #c86b35;
+    margin: 0; margin-inline: -1.45em 0.45em; opacity: 1; accent-color: #c86b35;
   }
   /* A task item is checkbox + block content (li > input + div > div > p):
      side by side, the box on the first line, as in the editor. */

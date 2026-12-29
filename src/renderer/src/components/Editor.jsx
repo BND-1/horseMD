@@ -28,6 +28,7 @@ import { createImagePersister } from './editor-image-persistence.js'
 import { caretBelowImage, imageInsertion } from './editor-image-insert.js'
 import { runHeadingFold } from './editor-heading-fold.js'
 import { runTableMenuAction } from './editor-table-insert.js'
+import { textDirection } from '../lib/text-direction.js'
 import { insertEmptyLine } from './editor-block-gaps.js'
 import { insertAtSelection } from './editor-insert-block.js'
 import { runListIndent } from './editor-list-indent.js'
@@ -148,6 +149,7 @@ let startWaiting = null
  *   - Plus Crepe's built-in slash menu (`/`) and block handle.
  */
 export default function Editor({
+  tabId = '',
   initialContent,
   docPath,
   imageUploadCommand,
@@ -178,6 +180,8 @@ export default function Editor({
   // saved under another name) keeps this editor; images pasted next, and
   // relative images shown next, belong to the new path.
   const docPathRef = useRef(docPath)
+  const tabIdRef = useRef('')
+  tabIdRef.current = String(tabId).replace(/:\d+$/, '')
   docPathRef.current = docPath
   // Live mirror of the spell-check pref: applied to view.dom on mount (below) and
   // re-applied by the effect when the pref changes.
@@ -983,6 +987,7 @@ export default function Editor({
       getInlineMathDeleteMode: () => inlineMathDeleteModeRef.current,
       getMarkdownSyntax: () => markdownSyntaxRef.current || {},
       getDocPath: () => docPathRef.current,
+      getTabId: () => tabIdRef.current,
       markUserEdit,
       isReadOnly: () => readOnlyRef.current,
       onFrontmatterValueChange: handleFrontmatterValueChange,
@@ -3036,6 +3041,35 @@ export default function Editor({
                   {!ctxMenu.blockAlign.enabled && (
                     <div className="block-menu-note" data-block-align-note>{t('block.align.blocked.' + ctxMenu.blockAlign.blocker)}</div>
                   )}
+                </div>
+              </div>
+            )}
+            {ctxMenu.direction && (
+              <div className="block-menu-submenu-parent">
+                <button className="block-menu-item block-menu-submenu-trigger" data-context-submenu-trigger="direction" aria-haspopup="menu">
+                  <span className="block-menu-short" aria-hidden="true">⇄</span>
+                  <span className="block-menu-name">{t('direction.title')}</span>
+                  <span className="block-menu-arrow" aria-hidden="true">›</span>
+                </button>
+                <div className="block-menu-submenu" data-context-submenu="direction" role="menu">
+                  {['', 'rtl', 'ltr'].map((dir) => {
+                    const doc = { path: docPathRef.current, tabId: tabIdRef.current }
+                    const current = textDirection.of(doc) === dir
+                    return (
+                      <button
+                        key={dir}
+                        className="block-menu-item"
+                        role="menuitemradio"
+                        aria-checked={current}
+                        data-direction={dir || 'auto'}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => { setCtxMenu(null); textDirection.set(doc, dir) }}
+                      >
+                        <span className="block-menu-short" aria-hidden="true">{current ? '✓' : ''}</span>
+                        <span className="block-menu-name">{t(`direction.${dir || 'auto'}`)}</span>
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
             )}

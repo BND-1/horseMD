@@ -1,3 +1,4 @@
+import { isRtl } from './editor-text-direction.js'
 import { TextSelection } from '@milkdown/prose/state'
 import { TableMap, cellAround } from '@milkdown/prose/tables'
 import { mountTableActionMenuRetention } from './editor-table-action-menu.js'
@@ -110,13 +111,14 @@ const getColumnResizeInfo = (view, cellPos) => {
   }
 }
 
-const getColumnResizeAtPointer = (view, event, side) => {
+// `side`: 'left' = the cell's first edge (its right one from right to left).
+const getColumnResizeAtPointer = (view, event, side, rtl = false) => {
   try {
     // Match prosemirror-tables' edge lookup: sample a few pixels inside the
     // cell, then resolve the actual cell position instead of relying on its
     // asynchronous hover plugin state.
     const point = view.posAtCoords({
-      left: event.clientX + (side === 'left' ? 5 : -5),
+      left: event.clientX + ((side === 'left') !== rtl ? 5 : -5),
       top: event.clientY
     })
     if (!point) return null
@@ -202,7 +204,7 @@ const getColumnBoundary = (table, column) => {
       const span = Math.max(1, Number.parseInt(cell.getAttribute('colspan') || '1', 10) || 1)
       if (column >= currentColumn && column < currentColumn + span) {
         const rect = cell.getBoundingClientRect()
-        return rect.right
+        return isRtl(table) ? rect.left : rect.right
       }
       currentColumn += span
     }
@@ -709,8 +711,9 @@ const mountTableHandleBounds = ({ view, host, scrollEl, cleanups, markUserEdit, 
   // after the first column. The table's own right edge only where it may grow.
   const resizableEdge = (event, cell) => {
     const rect = cell.getBoundingClientRect()
-    if (Math.abs(rect.right - event.clientX) <= edgeZone) return !fitsText() || Boolean(cell.nextElementSibling)
-    return Math.abs(event.clientX - rect.left) <= edgeZone && cell.cellIndex > 0
+    const [first, last] = isRtl(cell) ? [rect.right, rect.left] : [rect.left, rect.right]
+    if (Math.abs(last - event.clientX) <= edgeZone) return !fitsText() || Boolean(cell.nextElementSibling)
+    return Math.abs(event.clientX - first) <= edgeZone && cell.cellIndex > 0
   }
   let edgeBlock = null
   const setEdgeBlock = (block) => {
@@ -748,10 +751,11 @@ const mountTableHandleBounds = ({ view, host, scrollEl, cleanups, markUserEdit, 
     const rect = cell.getBoundingClientRect()
     if (!resizableEdge(event, cell)) return
     const table = cell.closest('table.children')
-    const side = Math.abs(event.clientX - rect.left) < Math.abs(rect.right - event.clientX)
+    const rtl = isRtl(cell)
+    const side = (Math.abs(event.clientX - rect.left) < Math.abs(rect.right - event.clientX)) !== rtl
       ? 'left'
       : 'right'
-    const resize = getColumnResizeAtPointer(view, event, side)
+    const resize = getColumnResizeAtPointer(view, event, side, rtl)
     if (!table || !resize) return
 
     const activeCell = view.nodeDOM(resize.cellPos)
@@ -788,7 +792,7 @@ const mountTableHandleBounds = ({ view, host, scrollEl, cleanups, markUserEdit, 
         const { column } = intent.resize
         // What this column gets its neighbour gives.
         const pair = fitsText() ? measuredWidths[column] + measuredWidths[column + 1] : Infinity
-        const width = clamp(Math.round(intent.startWidth + moveEvent.clientX - intent.startX), 25, pair - 25)
+        const width = clamp(Math.round(intent.startWidth + (moveEvent.clientX - intent.startX) * (rtl ? -1 : 1)), 25, pair - 25)
         if (width === intent.currentWidth) return
         intent.currentWidth = width
         if (!intent.table.isConnected) return

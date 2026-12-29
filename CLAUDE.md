@@ -3004,6 +3004,27 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   Locked by `test:wiki-links`, `test:wiki-link-ui` (LF + CRLF; a letter typed at
   every caret place, selections across links, input method),
   `test:remark-text-handler`, `test:export-fidelity-ui`.
+- **Text from right to left** (#218, 2026-12-29; `lib/text-direction.js`,
+  `editor-text-direction.js`; Typora has none, Obsidian decides per line).
+  Drawing only: a `dir` attribute on TOP-LEVEL blocks (a list, quote or table
+  goes one way as a whole) and on the editor for what has no word. By itself a
+  block is RTL when over 40 % of its words are (Google's rule, not Obsidian's
+  first word: Persian sentences often begin with a Latin name; Chinese counts
+  by character), the file when over half. A document without such letters gets
+  nothing, not even the menu entry (right-click › 文字方向).
+  - Per file: the person's choice (`localStorage horsemd.textDirection.v1`, by
+    path, this device; follows HorseMD's renames), else `dir:` in the front
+    matter, else the words. Command `view.textDirection` (no default key).
+  - Left and right on the screen are not first and last there: `isRtl(element)`
+    for anything placed or read by x (table「+」, column edges, fold button, H1
+    hint, 左侧插入列, ← → at a token). New CSS in the document uses
+    `inline-start` / `inline-end`. Milkdown writes `text-align: left` on a
+    column that says nothing: `hm-cell-start`.
+  - Source mode: `dir="auto"` on the textarea (each line by itself), and then
+    the browser's own caret, not ours. Exports carry `dir`; Pandoc gets
+    `--metadata=dir:rtl` when the file goes that way.
+  Not done: the interface itself (menus, sidebar) stays left to right. Locked
+  by `test:text-direction`, `test:text-direction-ui` (LF + CRLF, restart).
 - **Heading folds** (`editor-heading-fold.js`, a raw plugin in
   `prosePluginsCtx`): a folded top-level heading hides every top-level block
   after it up to the next heading of the same or a higher level. View-only:

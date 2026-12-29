@@ -27,6 +27,7 @@
 // The toggle buttons live in an overlay next to the editor DOM (never inside
 // the contenteditable), right after the heading text, so they never collide
 // with the block handle in the leading gutter.
+import { isRtl } from './editor-text-direction.js'
 import { AllSelection, NodeSelection, Plugin, PluginKey, TextSelection } from '@milkdown/prose/state'
 import { Decoration, DecorationSet } from '@milkdown/prose/view'
 import { dropPlace } from './editor-block-range.js'
@@ -524,9 +525,13 @@ export function createHeadingFoldPlugin(getT) {
           const rects = [...range.getClientRects()].filter((rect) => rect.width || rect.height)
           const last = rects[rects.length - 1]
           const box = el.getBoundingClientRect()
+          const rtl = isRtl(el)
           const anchorRight = last ? last.right : box.left
           const midY = last ? last.top + last.height / 2 : box.top + box.height / 2
-          const left = `${Math.round(anchorRight - layerRect.left + 8)}px`
+          // (before it, on the left, where the text goes that way)
+          const left = rtl
+            ? `${Math.round((last ? last.left : box.right) - layerRect.left - 8 - button.offsetWidth)}px`
+            : `${Math.round(anchorRight - layerRect.left + 8)}px`
           const top = `${Math.round(midY - layerRect.top - 11)}px`
           if (button.style.left !== left) button.style.left = left
           if (button.style.top !== top) button.style.top = top

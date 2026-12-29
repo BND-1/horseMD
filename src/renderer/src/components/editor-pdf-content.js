@@ -1,3 +1,4 @@
+import { writeDirections } from './editor-text-direction.js'
 import { loadKatex } from '../lib/katex-lazy.js'
 import { highlightCodeLines } from '../lib/export-code-highlight.js'
 import { clearDiagramSize, renderMermaidForExport } from './editor-mermaid.js'
@@ -521,6 +522,7 @@ const stripEditorAttributes = (clone) => {
 export async function createPdfSourceFromEditor(root, { codeBlocks } = {}) {
   if (!root) return null
   const clone = root.cloneNode(true)
+  writeDirections(root, clone.children)
   if (root.ownerDocument.body.classList.contains('hm-preserve-soft-breaks')) {
     materializeCopiedSoftBreaks(clone)
   }

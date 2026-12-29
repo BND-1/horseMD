@@ -57,6 +57,7 @@ export const LEGACY_COMMAND_ALIASES = {
   toggleFiles: 'view.showFiles',
   toggleOutline: 'view.showOutline',
   showReview: 'view.review',
+  toggleTextDirection: 'view.textDirection',
   toggleAiChat: 'assistant.chat',
   toggleTerminal: 'assistant.terminal',
   aiRewrite: 'assistant.rewrite',
@@ -383,6 +384,16 @@ export const COMMAND_DEFINITIONS = [
     context: COMMAND_CONTEXTS.APP,
     defaultKeybindings: ['Mod+Shift+L'],
     electronAccelerator: true,
+    palette: true
+  },
+  {
+    // This file from right to left / left to right (#218).
+    id: 'view.textDirection',
+    handler: 'toggleTextDirection',
+    titleKey: 'cmd.textDirection',
+    category: COMMAND_CATEGORIES.VIEW,
+    context: COMMAND_CONTEXTS.APP,
+    defaultKeybindings: [],
     palette: true
   },
   {

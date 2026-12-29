@@ -72,6 +72,8 @@ WYSIWYG 由 Milkdown Crepe 提供。在它之上自研了**改标题层级**的�
 
 **Obsidian 双链 `[[笔记]]`**（`components/editor-wiki-link.js`、`lib/wiki-links.js`、`lib/wiki-files.js`）：只改显示，文档里就是这段文字，不增加节点或标记，所以保存不变。光标在链接上时露出括号。目标按文件名在工作区的文件清单里找，同名取离当前文档最近的。
 
+**从右往左的文字**（#218，`lib/text-direction.js`、`components/editor-text-direction.js`）：波斯语、阿拉伯语、希伯来语按段自动判断方向，也可以按文件指定；只改显示，选择记在本机，不写进文件。
+
 ## 6. 富文本复制（带 inline style）
 
 复制内容时，剪贴板 HTML 版本注入内联样式，粘到微信公众号/邮件/Notion 等不读外部 CSS 的地方也能保留格式（加粗、标题大小、行内代码、代码块灰底、引用、表格边框等）。剪贴板同时提供三个用途明确的通道：

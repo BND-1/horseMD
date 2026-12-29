@@ -17,6 +17,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../icons.jsx'
 import { isPlainTextDoc, shouldUseRichContentVisibility } from '../../paths.js'
 import { attachSourceCaret } from '../editor-source-caret.js'
+import { attachTextareaDirection } from '../../lib/text-direction.js'
 import FileNotice from '../FileNotice.jsx'
 import TextContextMenu from '../TextContextMenu.jsx'
 import { copySourceSelection, pasteSourceWithImages } from '../editor-pasted-images.js'
@@ -180,6 +181,9 @@ export default function EditorArea({
               if (!readOnly && !el.__horsemdSourceCaretCleanup) {
                 el.__horsemdSourceCaretCleanup = attachSourceCaret(el)
               }
+              if (!el.__horsemdDirectionCleanup) {
+                el.__horsemdDirectionCleanup = attachTextareaDirection(el, () => ({ path: tab.path, tabId: tab.id }))
+              }
               if (el.__horsemdSourceRawValue == null) el.__horsemdSourceRawValue = initialSource || ''
               if (el.__horsemdSourceBaseline == null) el.__horsemdSourceBaseline = el.value || ''
               if (el.__horsemdSourceSelectionBaseline == null) {
@@ -206,6 +210,8 @@ export default function EditorArea({
             const existing = sourceTextareas.current[tab.id]
             existing?.__horsemdSourceCaretCleanup?.()
             if (existing) delete existing.__horsemdSourceCaretCleanup
+            existing?.__horsemdDirectionCleanup?.()
+            if (existing) delete existing.__horsemdDirectionCleanup
             delete sourceTextareas.current[tab.id]
             if (isLeft && (!existing || sourceRef.current === existing)) sourceRef.current = null
           }

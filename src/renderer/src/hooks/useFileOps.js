@@ -22,6 +22,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { isTabDirty, isTabMissing } from '../lib/tab-state.js'
 import { externalEdits } from '../lib/external-edits.js'
 import { treeOrder } from '../lib/tree-order.js'
+import { textDirection } from '../lib/text-direction.js'
 import {
   baseName,
   dirName,
@@ -440,6 +441,7 @@ export function useFileOps({
     try {
       await window.api.rename(tab.path, newPath)
       treeOrder.moved(tab.path, newPath)
+      textDirection.moved(tab.path, newPath)
       setTabs((prev) => prev.map((t) => (t.id === id ? { ...t, path: newPath, title: name } : t)))
       bumpRefresh()
     } catch (e) {
@@ -457,6 +459,7 @@ export function useFileOps({
   const retargetTabs = useCallback((oldPath, newPath) => {
     if (!oldPath || !newPath) return
     treeOrder.moved(oldPath, newPath)
+    textDirection.moved(oldPath, newPath)
     const from = oldPath.replace(/\\/g, '/').replace(/\/+$/, '')
     const apply = (list) => {
       let changed = false
@@ -675,6 +678,7 @@ export function useFileOps({
       )
       if (result?.conflict) return { conflict: result.conflict }
       const { mtimeMs } = result
+      if (targetPath !== tab.path) textDirection.saved({ path: tab.path, tabId: tab.id }, targetPath)
       // Mark exactly the bytes that were written as saved. Typing that landed
       // while the write was in flight must keep the tab dirty, so never adopt
       // the newer `t.content` as savedContent. Mirror into tabsRef first so a
@@ -979,7 +983,8 @@ export function useFileOps({
       markdown: getMarkdownForTab(tab.id),
       format,
       defaultName: tab.title || 'Untitled',
-      sourcePath: tab.path || null
+      sourcePath: tab.path || null,
+      choice: textDirection.of({ path: tab.path, tabId: tab.id })
     })
   }, [resolveExportTab, getMarkdownForTab, requestPandocExport])
 

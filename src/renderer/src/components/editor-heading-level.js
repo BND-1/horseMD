@@ -12,6 +12,7 @@
 // the handle is shown on its line), and draws nothing on a paragraph. Never
 // a ::before on the heading itself: Typora themes number and decorate
 // headings with exactly those pseudo-elements.
+import { isRtl } from './editor-text-direction.js'
 import { Plugin, PluginKey } from '@milkdown/prose/state'
 
 export const headingLevelKey = new PluginKey('HM_HEADING_LEVEL')
@@ -111,12 +112,16 @@ export function createHeadingLevelPlugin() {
         // Not the editor's own box: a Typora theme pads #write.
         let block = el
         while (block.parentElement && block.parentElement !== editorView.dom) block = block.parentElement
-        const blockLeft = block.parentElement === editorView.dom ? block.getBoundingClientRect().left : box.left
+        const blockBox = block.parentElement === editorView.dom ? block.getBoundingClientRect() : box
+        const rtl = isRtl(el)
         const layerRect = layer.getBoundingClientRect()
         const label = `H${at.level}`
         if (badge.textContent !== label) badge.textContent = label
         if (badge.dataset.level !== String(at.level)) badge.dataset.level = String(at.level)
-        const right = Math.min(blockLeft, box.left, line.left) - GAP
+        // Its right edge; in the other gutter where the text starts there.
+        const right = rtl
+          ? Math.max(blockBox.right, box.right, line.right) + GAP + badge.offsetWidth
+          : Math.min(blockBox.left, box.left, line.left) - GAP
         const midY = (line.top + line.bottom) / 2
         const left = `${Math.round(right - layerRect.left)}px`
         const top = `${Math.round(midY - layerRect.top)}px`

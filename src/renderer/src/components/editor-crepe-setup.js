@@ -43,6 +43,7 @@ import { remarkTableColumns } from '../lib/remark-table-columns.js'
 import { oneLineBlocksPlugin } from './editor-one-line-blocks.js'
 import { aiRangePlugin } from './editor-ai-range.js'
 import { insertSpotPlugin } from './editor-insert-spot.js'
+import { textDirectionPlugin } from './editor-text-direction.js'
 import { alignedBlockJoin, blockAlignPlugin, blockAlignRemark, blockAlignSchemas } from './editor-block-align.js'
 import { listItemLeadPlugin } from './editor-list-item-lead.js'
 import { listJoinPlugin } from './editor-list-join.js'
@@ -171,7 +172,8 @@ export function createConfiguredCrepe({
   // () => { subscript, superscript }: Typora's `H~2~O` / `x^2^` (Settings),
   // read live.
   getMarkdownSyntax = () => ({}),
-  getDocPath = () => null
+  getDocPath = () => null,
+  getTabId = () => ''
 }) {
   // Text blocks' marks are written by lib/inline-serializer.js (before the
   // editor creates its serializer).
@@ -392,6 +394,8 @@ export function createConfiguredCrepe({
         copyText: (text, doneKey, doneFallback) =>
           copyText(text, getT(doneKey) || doneFallback)
       }),
+      // Persian, Arabic, Hebrew: from right to left (#218).
+      textDirectionPlugin({ getDoc: () => ({ path: getDocPath(), tabId: getTabId() }) }),
       // Obsidian's `[[笔记]]`, drawn as links (the text stays as written).
       wikiLinkPlugin({ getDocPath: () => getDocPath() || null }),
       createMermaidSplitPlugin(),

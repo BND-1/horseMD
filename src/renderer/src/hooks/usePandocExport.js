@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
+import { markdownDirection } from '../lib/text-direction.js'
 
 export function usePandocExport() {
   const [pandocExportState, setPandocExportState] = useState(null)
@@ -24,7 +25,8 @@ export function usePandocExport() {
       } catch {
         figures = []
       }
-      const result = await window.api.exportWithPandoc({ ...payload, markdown, figures })
+      const { choice, ...request } = payload
+      const result = await window.api.exportWithPandoc({ ...request, markdown, figures, rtl: (choice || markdownDirection(payload.markdown)) === 'rtl' })
       runningRef.current = false
       if (result?.canceled) {
         setPandocExportState(null)

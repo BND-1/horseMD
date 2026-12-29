@@ -284,6 +284,10 @@ const standalone = [
     script: 'scripts/test-wiki-link-ui.mjs'
   },
   {
+    name: 'Text from right to left (#218): by the words of a block, per file by hand, table / fold / arrows, source mode, exports',
+    script: 'scripts/test-text-direction-ui.mjs'
+  },
+  {
     name: 'Highlight over bold (#173): swatches / Mod+Alt+H across bold runs save exact Markdown, no warning',
     script: 'scripts/test-highlight-bold-ui.mjs'
   },

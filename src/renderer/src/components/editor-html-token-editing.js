@@ -24,6 +24,7 @@
 //     composed it inside the <code>), and the side is read from the DOM
 //     caret when the composition ends.
 // <font>/<span>/<u>/<b>… keep the inclusive behaviour of a style.
+import { isRtl } from './editor-text-direction.js'
 import { Plugin, PluginKey, TextSelection } from '@milkdown/prose/state'
 import { Decoration, DecorationSet } from '@milkdown/prose/view'
 
@@ -336,20 +337,23 @@ export function createHtmlTokenEditingPlugin({ onEdit, onValueChange } = {}) {
         // End / Home (⌘→ / ⌘← on a Mac) with the caret at the token's own
         // edge: the line ends after the delimiter. The caret does not move,
         // so nothing else would say it left.
-        const toEnd = event.key === 'End' || (event.metaKey && event.key === 'ArrowRight')
-        const toStart = event.key === 'Home' || (event.metaKey && event.key === 'ArrowLeft')
+        const arrow = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
+        // Forward is to the left where the text goes that way.
+        const forward = arrow && (event.key === 'ArrowRight') !== isRtl(view.domAtPos(view.state.selection.$head.start()).node)
+        const toEnd = event.key === 'End' || (event.metaKey && arrow && forward)
+        const toStart = event.key === 'Home' || (event.metaKey && arrow && !forward)
         if ((toEnd || toStart) && !event.shiftKey && !event.isComposing) {
           const context = caretContext(view.state)
           if (context?.inside && context.inside === (toEnd ? context.before : context.after)) view.dispatch(setSide(view.state, context.head, null))
           return false
         }
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return false
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return false
+        if (!arrow) return false
         const { state } = view
         const context = caretContext(state)
         if (!context) return false
         const { head, before, after, within, inside } = context
-        const right = event.key === 'ArrowRight'
+        const right = forward
         let tr = null
         if (right) {
           if (inside && inside === before) tr = setSide(state, head, null) // Esc|</kbd> → </kbd>|

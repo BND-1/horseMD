@@ -8,6 +8,8 @@
 //   useGlobalKeys({...}) — registers onMenu/onOpenFolderPath/
 //     onAppCloseRequest + the Ctrl+Tab, Ctrl+Shift+B, Ctrl+F keydowns.
 //   useCommands({t, handlers}) — the command-palette list (useMemo on [t]).
+import { fireToast } from '../ui.js'
+import { markdownDirection, textDirection } from './text-direction.js'
 import { useEffect, useMemo } from 'react'
 import { isTabDirty } from './tab-state.js'
 import { REVIEW_KINDS } from '../reviewMarkup.js'
@@ -196,7 +198,8 @@ export function createMenuHandlers({
       markdown: getMarkdownForTab(id),
       format,
       defaultName: tab?.title || 'Untitled',
-      sourcePath: tab?.path || null
+      sourcePath: tab?.path || null,
+      choice: textDirection.of({ path: tab?.path, tabId: id })
     })
   }
   const handlers = {
@@ -292,6 +295,17 @@ export function createMenuHandlers({
     reviewAcceptAll: () => review.applyReviewDecisionToActive('accept'),
     reviewRejectAll: () => review.applyReviewDecisionToActive('reject'),
     toggleReadingMode: () => toggleReadingMode?.(),
+    // 文字方向 of this file (#218): the other way round; back to what the text
+    // itself says is no choice any more.
+    toggleTextDirection: () => {
+      const id = pickEditableId()
+      if (!id) return
+      const doc = { path: tabs.find((tab) => tab.id === id)?.path, tabId: id }
+      const own = markdownDirection(getMarkdownForTab(id))
+      const next = (textDirection.of(doc) || own) === 'rtl' ? 'ltr' : 'rtl'
+      textDirection.set(doc, next === own ? '' : next)
+      fireToast(tRef.current(`direction.now.${next}`), { duration: 1800 })
+    },
     // Settings page (window:toMain('settings') from a secondary window sends
     // the main window `menu` 'openSettings' / 'settings').
     openSettings: () => openSettings?.(),

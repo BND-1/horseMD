@@ -1,5 +1,5 @@
 const MIRROR_STYLES = [
-  'direction', 'font-family', 'font-size', 'font-weight', 'font-style',
+  'direction', 'unicode-bidi', 'font-family', 'font-size', 'font-weight', 'font-style',
   'letter-spacing', 'line-height', 'padding-top', 'padding-right',
   'padding-bottom', 'padding-left', 'border-top-width', 'border-right-width',
   'border-bottom-width', 'border-left-width', 'box-sizing', 'white-space',

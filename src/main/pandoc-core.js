@@ -29,9 +29,11 @@ export function gfmSupportsMathDollars(listExtensionsOutput = '') {
 // plain gfm, formulas stay as text.
 // resourceDirs: extra folders searched before the source folder (rendered
 // figures); `delimiter` is path.delimiter of the running platform.
-export function buildPandocArgs({ outputPath, sourceDir, to, mathDollars = true, resourceDirs = [], delimiter = ':' }) {
+export function buildPandocArgs({ outputPath, sourceDir, to, mathDollars = true, rtl = false, resourceDirs = [], delimiter = ':' }) {
   const args = [mathDollars ? '--from=gfm+tex_math_dollars' : '--from=gfm', '--standalone', '--output', outputPath]
   if (to) args.push(`--to=${to}`)
+  // Text written from right to left (#218): Word, HTML, EPUB, LaTeX.
+  if (rtl) args.push('--metadata=dir:rtl')
   const dirs = [...resourceDirs, sourceDir].filter(Boolean)
   if (dirs.length) args.push(`--resource-path=${dirs.join(delimiter)}`)
   return args
