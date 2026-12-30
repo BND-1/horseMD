@@ -76,7 +76,10 @@ export function windowsInstallerArgs({ platform, execPath, relaunch }) {
 // and the installer falls back to the registry folder again. Node quotes any
 // argument with spaces, so Windows spawns this installer verbatim (verified
 // with an NSIS 3.0.4 probe: spaced folder and spaced installer path both
-// keep --updated / --force-run and the /D= folder).
+// keep --updated / --force-run and the /D= folder). electron-builder's own
+// script reads /D= a second time and stopped at the first blank: C:\Program
+// Files\HorseMD became C:\Program until 0.15.1. build/installer.nsh reads it
+// right (scripts/ci/verify-windows-installer.ps1).
 export function windowsInstallerSpawnOptions() {
   return { detached: true, stdio: 'ignore', windowsVerbatimArguments: true }
 }

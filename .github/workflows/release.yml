@@ -93,6 +93,12 @@ jobs:
           USE_HARD_LINKS: 'false'
         run: npx electron-builder --${{ matrix.platform }} --publish always
 
+      # An update keeps HorseMD in C:\Program Files (build/installer.nsh).
+      - name: Verify Windows installer
+        if: matrix.platform == 'win'
+        shell: powershell
+        run: ./scripts/ci/verify-windows-installer.ps1 -Installer (Get-ChildItem dist/*.exe | Select-Object -First 1).FullName
+
       # Linux: verify the .deb is a valid package (not a zero-byte stub from
       # cross-build). Cross-building .deb on macOS produces an invalid ~96-byte
       # file, so this check must run on a real Ubuntu runner.
