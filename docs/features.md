@@ -70,7 +70,7 @@ WYSIWYG 由 Milkdown Crepe 提供。在它之上自研了**改标题层级**的�
 
 **实现**：`Editor.jsx` 在 `view.dom` 捕获阶段拦截 `click`，命中 `http(s):`/`mailto:` 链接走 `shell.openExternal`。
 
-**Obsidian 双链 `[[笔记]]`**（`components/editor-wiki-link.js`、`lib/wiki-links.js`、`lib/wiki-files.js`）：只改显示，文档里就是这段文字，不增加节点或标记，所以保存不变。光标在链接上时露出括号。目标按文件名在工作区的文件清单里找，同名取离当前文档最近的。
+**Obsidian 双链 `[[笔记]]`**（`components/editor-wiki-link.js`、`lib/wiki-links.js`、`lib/wiki-files.js`）：只改显示，文档里就是这段文字，不增加节点或标记，所以保存不变。光标在链接上时露出括号。目标按文件名在工作区的文件清单和文档所在的笔记库（上层带 `.obsidian` 的文件夹，`main/note-folder.js`）里找，同名取离当前文档最近的；都没有时点击再到上级文件夹找。
 
 **从右往左的文字**（#218，`lib/text-direction.js`、`components/editor-text-direction.js`）：波斯语、阿拉伯语、希伯来语按段自动判断方向，也可以按文件指定；只改显示，选择记在本机，不写进文件。
 
@@ -108,7 +108,7 @@ WYSIWYG 由 Milkdown Crepe 提供。在它之上自研了**改标题层级**的�
 - 命令面板（`Ctrl+P`）：模糊搜索文件与命令（`CommandPalette.jsx`）
 - 查找 / 替换（`Ctrl+F`）：文档内查找，实时显示 `当前/总数` 计数，next/prev 即时跳转；查找栏可展开**替换**，支持替换单个 / 全部，富文本与源码模式都可用
 
-**查找实现**（`useFindReplace.js` + `find.js`）：富文本使用 **CSS Custom Highlight API**（`CSS.highlights` + `Highlight`），不改编辑器 DOM；源码 textarea 使用字符 offset + 同样排版参数的镜像测量，将当前命中居中并绘制主题感知的固定高亮层。搜索只覆盖编辑器正文，**绝不匹配查找框自己的文字**；上下一个全在前端完成，无 IPC 往返。
+**查找实现**（`useFindReplace.js` + `lib/document-find.js` + `editor-find.js`）：富文本在 ProseMirror 文档里找（不是在页面元素里找，长代码块只画出看得见的几行），用 **CSS Custom Highlight API** 标出文字，代码块用 CodeMirror 的标记，公式和图表加框；源码 textarea 使用字符 offset + 同样排版参数的镜像测量，将当前命中居中并绘制主题感知的固定高亮层。搜索只覆盖编辑器正文，**绝不匹配查找框自己的文字**；上下一个全在前端完成，无 IPC 往返。
 
 **替换实现**（issue #19，`useFindReplace.js` 的 `applyReplace`）：富文本里把 DOM Range 转成 ProseMirror 位置、**一笔事务**自下而上替换所有匹配（`tr.insertText`，程序化、不走输入规则，不会误触发审阅标记守卫）；源码 textarea 走偏移量、同样自下而上。替换后重跑搜索保持计数正确，单个替换会把光标落到下一个匹配。
 
@@ -386,7 +386,7 @@ Markdown 表格渲染更紧凑：去掉单元格内段落的 margin 和 Crepe �
 - **关于**：版本号、手动检查更新、官网与仓库链接
 - 打开设置时侧栏自动收起；设置标签页不持久化（纯 transient）
 
-普通 Markdown 单换行会保留为 Milkdown 的 inline hardbreak 节点。默认开启“保留源码单换行”时，HorseMD 只在 CSS 层把该节点显示为换行；关闭后按 CommonMark 规则显示为空格。两种状态都不改变源码、节点位置或 PDF。Enter 仍创建标准段落，Shift+Enter 仍创建显式硬换行，不能把三种行为混合。
+普通 Markdown 单换行会保留为 Milkdown 的 inline hardbreak 节点。默认开启“保留源码单换行”时，HorseMD 只在 CSS 层把该节点显示为换行；关闭后按 CommonMark 规则显示为空格。两种状态都不改变源码、节点位置或 PDF。Enter 创建标准段落；Shift+Enter 写普通单换行（该设置关闭时写硬换行）；段内出现空行（连按两次）时那几个换行都是硬换行，空行写成 `\`（`editor-empty-line-breaks.js`）。
 
 **实现**：`SettingsView.jsx` 只做设置壳层和模块导航，具体页面在 `components/settings/`。`EditorSettings.jsx` 只拥有编辑行为；`AppearanceSettings.jsx` 编排主题与 `DocumentAppearanceSettings.jsx`，后者集中排版、CSS、表格和源码视觉设置。所有搬迁继续使用原 `settings` 键与 App 应用逻辑，不执行偏好迁移。`ui/Toggle.jsx` 提供 DNA 开关，`ui/AdjustGroup.jsx` 是排版共享控件，`settings.js` 保存 spellcheck / showHiddenFiles / selectionToolbar / preserveSoftBreaks 等 pref，并由 `applySoftBreakDisplay()` 切换纯显示 class。快捷键配置独立存储在 `localStorage["horsemd.keybindings.v1"]`，不污染文档 session；设置页激活时会阻断保存、查找、侧边栏等后台文档快捷键。
 

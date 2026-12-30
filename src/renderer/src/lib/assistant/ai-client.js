@@ -6,11 +6,11 @@ let counter = 0
 
 // `messages`: [{ role, content, pictures: [{ id } | { bytes }] }]; an id is one
 // of the conversation `chatId`.
-export function runAi({ system, messages, serviceId, model, chatId }, onPart) {
+export function runAi({ system, messages, serviceId, model, thinking, context, chatId }, onPart) {
   counter += 1
   const requestId = `r${counter}`
   const off = window.api.onAiEvent((part) => { if (part?.requestId === requestId) onPart(part) })
-  const done = window.api.aiRun(requestId, { system, messages, serviceId, model, chatId })
+  const done = window.api.aiRun(requestId, { system, messages, serviceId, model, thinking, context, chatId })
     .catch((error) => ({ ok: false, code: 'failed', detail: String(error?.message || error), text: '' }))
     .finally(() => off?.())
   return { done, cancel: () => window.api.aiCancel(requestId) }
@@ -38,9 +38,9 @@ export function chatSystem({ title, markdown, selection, files = [], folders = [
   if (files.length) parts.push('用到某个文件里的内容时，说明是哪个文件。')
   for (const folder of folders) parts.push(`<folder name="${attribute(folder.name)}" files="${folder.total}">\n${folder.names.join('\n')}\n</folder>`)
   for (const file of files) parts.push(`<file path="${attribute(file.rel)}"${file.about ? ` about="${attribute(file.about)}"` : ''}>\n${file.text}\n</file>`)
-  if (markdown) parts.push(`用户正在写的文档：\n<document title="${attribute(title)}">\n${markdown.slice(0, MATERIAL_MAX)}\n</document>`)
+  if (markdown) parts.push(`用户正在写的文档：\n<document title="${attribute(title)}">\n${markdown}\n</document>`)
   if (selection) parts.push(`用户选中了这一段：\n<selection>\n${selection.slice(0, MATERIAL_MAX)}\n</selection>`)
-  return { system: parts.join('\n\n'), truncatedTo: markdown && markdown.length > MATERIAL_MAX ? MATERIAL_MAX : 0 }
+  return { system: parts.join('\n\n') }
 }
 
 const REWRITE_SYSTEM = [

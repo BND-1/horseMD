@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useState } from 'react'
 import { Icon } from '../icons.jsx'
 import { aiErrorText } from '../../lib/assistant/ai-client.js'
 import { ServiceMark } from './ServiceMark.jsx'
+import { shortCount } from './ContextUsage.jsx'
 import IconAction from './IconAction.jsx'
 import MarkdownView from './MarkdownView.jsx'
 import NoteAnswer, { NoteList } from './NoteAnswer.jsx'
@@ -30,6 +31,20 @@ function Thoughts({ message, t }) {
         {message.thoughts && <Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />}
       </button>
       {open && <div className="hm-chat-thoughts-text">{message.thoughts}</div>}
+    </div>
+  )
+}
+
+// Where the summary of the earlier conversation begins to stand for it.
+export function CompactLine({ summary, t }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="hm-chat-compact" data-chat-compact={summary.upto}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>{t('compact.line')}</span><small>{shortCount(summary.before)} → {shortCount(summary.after)}</small>
+        <Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />
+      </button>
+      {open && <div className="hm-chat-compact-text"><MarkdownView text={summary.text} t={t} /></div>}
     </div>
   )
 }
@@ -93,7 +108,7 @@ export default memo(function ChatMessage({ message, index, last, busy, noted = n
       {(message.text || message.error || (running && !message.thinkingSince)) && (
         <div className={`hm-chat-bubble${message.error && !message.text ? ' failed' : ''}${edits ? ' noted' : ''}`}>
           {message.text && (edits ? <NoteAnswer text={message.text} running={running} onDrawn={drawn} noted={noted} act={act} t={t} /> : <MarkdownView text={message.text} running={running} onDrawn={drawn} t={t} />)}
-          {running && !message.text && <span className="hm-chat-dots" role="status" aria-label={t('chat.waiting')}><i /><i /><i /></span>}
+          {running && !message.text && <span className="hm-chat-dots" role="status" aria-label={t(message.step === 'compact' ? 'compact.busy' : 'chat.waiting')}><i /><i /><i />{message.step === 'compact' && <em>{t('compact.busy')}</em>}</span>}
           {message.error && !live && <p className="hm-assistant-error" role="alert"><Icon name="alert" size={14} /><span>{aiErrorText(t, message.error)}{last && message.error.code === 'no-pictures' && <><br /><button type="button" className="hm-assistant-link" data-chat-models onClick={() => act.models()}>{t('chat.otherModel')}</button></>}</span></p>}
         </div>
       )}

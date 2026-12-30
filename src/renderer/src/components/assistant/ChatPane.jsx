@@ -3,7 +3,7 @@
 // selection, files and folders the user picked — read at that moment; nothing
 // else is read. Conversations are kept on this computer (useChats); several are
 // open side by side, each with its own model, and answered at the same time.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from '../icons.jsx'
 import { copyToClipboard, fireToast } from '../../ui.js'
@@ -15,15 +15,21 @@ import { isPictureName, MAX_PICTURES, preparePicture } from '../../lib/assistant
 import { isImage, pastedImages } from '../../lib/assistant/terminal-images.js'
 import { useChats } from '../../hooks/useChats.js'
 import { useSelectedText } from '../../hooks/useSelectedText.js'
-import { chatSystem, MATERIAL_MAX, runAi } from '../../lib/assistant/ai-client.js'
+import { aiErrorText, chatSystem, MATERIAL_MAX, runAi } from '../../lib/assistant/ai-client.js'
 import { chatCommands, commandPrompt, matchCommands, parseCommand } from '../../lib/assistant/chat-commands.js'
+import { fitQuestion, materialMax, weighFit } from '../../lib/assistant/fit-question.js'
+import { earlierBlock, inForce, planCompact, ratioOf, summarize, usageNow, wordsOf } from '../../lib/assistant/compact.js'
+import { tokensOf } from '../../../../shared/ai/tokens.js'
+import { contextLimit, tokenCount } from '../../../../shared/ai/model-about.js'
 import { getPrompts } from '../../lib/assistant/prompts.js'
 import { byNumber, listNotes, matchNotes, NOTE_RULES, noteOf, notesBlock, plainAnswer } from '../../lib/assistant/note-edits.js'
 import { HM_OPEN_DOCUMENT_EVENT } from '../../lib/link-anchor.js'
 import { CommandMenu, ServiceMenu } from './ChatMenus.jsx'
+import { askAboutSoon, lastAbout } from './ModelSettings.jsx'
 import { ServiceMark } from './ServiceMark.jsx'
 import ChatHistory, { chatTime } from './ChatHistory.jsx'
-import ChatMessage from './ChatMessage.jsx'
+import ChatMessage, { CompactLine } from './ChatMessage.jsx'
+import { shortCount } from './ContextUsage.jsx'
 import ContextChip from './ContextChip.jsx'
 import ContextPicker from './ContextPicker.jsx'
 import { NoteList } from './NoteAnswer.jsx'
@@ -67,16 +73,18 @@ export default function ChatPane({ t, visible, documents, document: doc, tab, se
   const [filled, setFilled] = useState({}) // conversation → { doc, without: [raw] }: notes of the next question
   const [viewing, setViewing] = useState(null) // a picture shown large
   const [editing, setEditing] = useState(null) // { chat, index } of a sent question
-  const [choice, setChoice] = useState(null) // { serviceId, model } for a new conversation
+  const [choice, setChoice] = useState(null) // { serviceId, model, thinking, context } for a new conversation
   const [unread, setUnread] = useState({}) // answered while another was in front
   const [at, setAt] = useState(0) // the marked command
   const [menuOff, setMenuOff] = useState(false) // closed with Escape
   const [view, setView] = useState('chat') // 'history'
   const [picking, setPicking] = useState(false)
+  const [packing, setPacking] = useState({}) // conversations being compacted by hand
   const [away, setAway] = useState(false) // scrolled up from the newest text
   const openServices = useRef(null)
   const pastedEmpty = useRef(false)
   const running = useRef(new Map())
+  const refused = useRef(new Map()) // conversation → summaries that failed
   const listRef = useRef(null)
   const inputRef = useRef(null)
   const scroll = useRef({ stick: true, top: 0, frame: 0 })
@@ -92,14 +100,17 @@ export default function ChatPane({ t, visible, documents, document: doc, tab, se
   const notes = useMemo(() => (fill ? byNumber(docNotes.filter((item) => !fill.without.includes(item.raw))) : NO_NOTES), [fill, docNotes])
   const pictures = shots[chatId] || NO_PICTURES
   const last = messages[messages.length - 1]
-  const busy = last?.state === 'running'
+  const busy = last?.state === 'running' || Boolean(packing[chatId])
+  const summary = inForce(chat.compacts, messages.length)
   const changing = editing?.chat === chatId ? editing.index : null
   // A conversation keeps the service and model of its last question.
   const chosen = [chat, choice].find((from) => from?.serviceId && services.items.some((item) => item.id === from.serviceId))
   const saved = services.items.find((item) => item.id === (chosen?.serviceId || services.defaultId)) || null
-  const service = saved && chosen?.model ? { ...saved, model: chosen.model } : saved
-  const pickService = (id, model = services.items.find((item) => item.id === id)?.model) => {
-    const next = { serviceId: id, model }
+  const service = saved && chosen?.model ? { ...saved, model: chosen.model, thinking: chosen.thinking ?? saved.thinking, context: chosen.context ?? saved.context } : saved
+  const pickService = (id, model, change = {}) => {
+    const item = services.items.find((each) => each.id === id)
+    const { thinking = '', context = 0 } = (id === service?.id ? service : item) || {}
+    const next = { serviceId: id, model: model ?? item?.model, thinking, context, ...change }
     setChoice(next)
     edit(chatId, () => next)
   }
@@ -174,7 +185,7 @@ export default function ChatPane({ t, visible, documents, document: doc, tab, se
 
   const notRead = (name, code) => t({ locked: 'chat.locked', 'too-big': 'chat.tooBig', 'not-text': 'chat.notText', resave: 'chat.resave', 'only-pictures': 'chat.onlyPictures' }[code] || 'chat.unreadable', { name, names: name })
   // The attached files as text, as they are now.
-  const gather = async (doc, markdown, items) => {
+  const gather = async (doc, markdown, items, most) => {
     const files = items.filter((item) => item.kind === 'tab').map((item) => ({ rel: item.name, text: documents.markdown(item.id) })).filter((file) => file.text)
     const notes = []
     const pages = [] // of scans, as pictures
@@ -182,7 +193,7 @@ export default function ChatPane({ t, visible, documents, document: doc, tab, se
     for (const item of items.filter((each) => isPdf(each.path))) {
       try {
         const pdf = await readPdf(item.path)
-        const text = pdf.text.slice(0, Math.max(20_000, MATERIAL_MAX - used))
+        const text = pdf.text.slice(0, Math.max(Math.min(20_000, most), most - used))
         const drawn = pdf.pictures.slice(0, Math.max(0, MAX_PICTURES - pages.length))
         used += text.length
         pages.push(...drawn)
@@ -193,12 +204,52 @@ export default function ChatPane({ t, visible, documents, document: doc, tab, se
     }
     const paths = items.filter((item) => item.path && !isPdf(item.path))
     if (!paths.length) return { files, folders: [], notes, pages }
-    const result = await window.api.aiCollect(paths.map(({ path }) => ({ path })), { budget: Math.max(20_000, MATERIAL_MAX - used), live: documents.unsaved(), exclude: markdown && doc?.path ? [doc.path] : [] })
+    const result = await window.api.aiCollect(paths.map(({ path }) => ({ path })), { budget: Math.max(Math.min(20_000, most), most - used), live: documents.unsaved(), exclude: markdown && doc?.path ? [doc.path] : [] })
     if (!result?.ok) return { files, folders: [], pages, notes: [...notes, t('chat.unreadable', { names: paths.map((item) => item.name).join('、') })] }
     const read = result.items.flatMap((item) => item.files)
     notes.push(...result.items.filter((item) => item.error).map((item) => notRead(item.name, item.error)))
     if (result.items.some((item) => !item.complete)) notes.push(t('chat.partly', { read: read.length, total: result.items.reduce((sum, item) => sum + item.total, 0), n: result.items.reduce((sum, item) => sum + item.chars, 0).toLocaleString() }))
     return { files: [...files, ...read], folders: result.items.filter((item) => item.kind === 'folder' && !item.error), notes, pages }
+  }
+
+  // The part `plan` names becomes a summary (lib/assistant/compact.js).
+  const pack = async (id, job, plan, { list, compacts, limit, focus = '', auto = false }) => {
+    const { ok, text = '', ...error } = await summarize({
+      messages: list.slice(plan.from, plan.upto), before: plan.before, limit, focus,
+      instruction: getPrompts().compact.trim() || t('pr.default.compact'),
+      run: async ({ system, content }) => {
+        if (job.canceled) return { ok: false, code: 'canceled' }
+        job.request = runAi({ system, chatId: id, serviceId: service.id, model: service.model, thinking: '', context: service.context || 0, messages: [{ role: 'user', content }] }, () => {})
+        return job.request.done
+      }
+    })
+    if (!ok) return { error }
+    const after = tokensOf(text)
+    if (after >= plan.tokens) return { error: { code: 'no-gain' } }
+    const next = [...compacts.filter((item) => item.upto < plan.upto), { upto: plan.upto, text, at: Date.now(), before: plan.tokens, after, auto }]
+    edit(id, () => ({ compacts: next }), { soon: 0 })
+    return { compacts: next, after }
+  }
+  // By hand: `/compact`, `/compact what to keep`, the button in the usage list.
+  const compact = async (focus = '') => {
+    if (busy || !service) return
+    const id = chatId
+    let compacts = chat.compacts || []
+    const limit = contextLimit(service.context, lastAbout(service))
+    let plan = planCompact(messages, compacts, { limit })
+    // Once more with other wishes: the same part again, from its messages.
+    if (!plan && summary && focus) { compacts = compacts.filter((item) => item !== summary); plan = planCompact(messages, compacts, { limit }) }
+    if (!plan) { fireToast(t('compact.nothing')); return }
+    const job = { canceled: false, request: null, cancel() { this.canceled = true; this.request?.cancel() } }
+    running.current.set(id, job)
+    setPacking((all) => ({ ...all, [id]: true }))
+    scroll.current.stick = true
+    const { error, after } = await pack(id, job, plan, { list: messages, compacts, limit, focus })
+    running.current.delete(id)
+    setPacking(({ [id]: _done, ...all }) => all)
+    if (!error) refused.current.delete(id)
+    if (error?.code === 'canceled') return
+    fireToast(!error ? t('compact.done', { before: shortCount(plan.tokens), after: shortCount(after) }) : error.code === 'no-gain' ? t('compact.noGain') : t('compact.failed', { reason: aiErrorText(t, error) }))
   }
 
   // `label`: what the conversation shows for a `/` command's long request.
@@ -216,6 +267,7 @@ export default function ChatPane({ t, visible, documents, document: doc, tab, se
       ...(selection ? [{ kind: 'selection' }] : []),
       ...attachments.map(({ kind, name, path }) => ({ kind, name, path }))
     ]
+    let compacts = (chat.compacts || []).filter(({ upto }) => upto <= history.length)
     const past = [...history, { role: 'user', text, label, context, ...(shown.length ? { pictures: shown } : {}), ...(noted ? { notes: noted } : {}) }]
     const name = label && doc ? `${label} · ${doc.title}` : label || text || t('chat.image')
     scroll.current.stick = true
@@ -225,6 +277,9 @@ export default function ChatPane({ t, visible, documents, document: doc, tab, se
       updated: Date.now(),
       serviceId: service.id,
       model: service.model,
+      thinking: service.thinking || '',
+      context: service.context || 0,
+      compacts,
       messages: [...past, { role: 'assistant', text: '', state: 'running', service: service.service, model: service.model }]
     }), { soon: 0 })
     setDrafts((all) => ({ ...all, [id]: '' }))
@@ -242,7 +297,7 @@ export default function ChatPane({ t, visible, documents, document: doc, tab, se
     let thoughtMs = 0
     let timer = null
     const draw = () => { timer = null; update({ text: full, ...(thinkingSince ? { thinkingSince, thoughts: thoughts.slice(0, THOUGHTS_MAX), thoughtMs } : {}) }) }
-    const finish = (result, notes) => {
+    const finish = (result, notes, parts) => {
       clearTimeout(timer)
       running.current.delete(id)
       full = result.text ?? full
@@ -252,45 +307,95 @@ export default function ChatPane({ t, visible, documents, document: doc, tab, se
         updated: Date.now(),
         messages: [...list.slice(0, -1), {
           ...list[list.length - 1],
+          step: undefined,
+          ...(result.ok && parts ? { used: { model: service.model, input: result.used?.input || 0, parts } } : {}),
           state: result.ok ? 'done' : result.code === 'canceled' ? 'stopped' : 'failed',
           error: result.ok || result.code === 'canceled' ? null : { code: result.code, detail: result.detail },
-          note: [...notes, ...(result.truncated ? [t('chat.truncated')] : [])].join('\n')
+          note: [...notes, ...(result.ok && result.thinking ? [t(`think.took.${result.thinking}`, { model: service.model })] : []), ...(result.truncated ? [t('chat.truncated')] : [])].join('\n')
         }]
       }), { soon: 0 })
       if (inFront.current !== id) setUnread((all) => ({ ...all, [id]: true }))
     }
-    const { files, folders, notes: said, pages } = await gather(doc, markdown, attachments).catch(() => ({ files: [], folders: [], notes: [], pages: [] }))
+    // How much this model holds, as the service says (asked once), or chosen.
+    const about = await askAboutSoon({ id: service.id, model: service.model })
     if (job.canceled) { finish({ ok: false, code: 'canceled', text: '' }, []); return }
-    const { system, truncatedTo } = chatSystem({ title: doc?.title, markdown, selection, files, folders, rules: getPrompts().chatRules })
-    if (truncatedTo) said.push(t('chat.docTruncated', { n: truncatedTo.toLocaleString() }))
-    // The newest pictures; what a request may hold has a limit.
-    const about = past.some((message) => message.notes) ? `${system}\n\n${NOTE_RULES}` : system
-    let room = Math.max(shown.length, MAX_PICTURES - pages.length)
-    const asked = past.filter((message) => message.text || message.pictures?.length).reverse().map((message) => {
-      const all = message.pictures || []
-      const sent = all.slice(0, room)
-      room -= sent.length
-      return { role: message.role, content: [message.notes && notesBlock(message.notes.items), message.text, sent.length < all.length && '[这里还有较早的图片，没有再发送]'].filter(Boolean).join('\n\n'), pictures: sent.map((picture) => ({ id: picture.id })) }
-    }).reverse()
-    asked.at(-1).pictures.push(...pages.map(({ bytes }) => ({ bytes })))
-    job.request = runAi({
-      system: about,
-      chatId: id,
-      serviceId: service.id,
-      model: service.model,
-      messages: asked
-    }, (part) => {
-      if (part.type === 'text') {
-        if (thinkingSince && !thoughtMs) thoughtMs = Date.now() - thinkingSince
-        full += part.text
-      } else {
-        if (full) return
-        thinkingSince ||= Date.now()
-        thoughts += part.text || ''
-      }
-      timer ??= setTimeout(draw, 40)
-    })
-    finish(await job.request.done, said)
+    const limit = contextLimit(service.context, about)
+    const { files, folders, notes: said, pages } = await gather(doc, markdown, attachments, materialMax(limit, MATERIAL_MAX)).catch(() => ({ files: [], folders: [], notes: [], pages: [] }))
+    if (job.canceled) { finish({ ok: false, code: 'canceled', text: '' }, []); return }
+    // Our count is rather too high; what the service said last time brings it
+    // nearer, never all the way: the next material may weigh more.
+    const lastUsed = history.findLast((message) => message.used)?.used
+    const ratio = lastUsed?.model === service.model ? ratioOf(lastUsed) : 0
+    const most = Math.round(limit / (ratio ? Math.min(1, Math.max(0.75, ratio * 1.1)) : 1))
+    const compose = () => {
+      const earlier = inForce(compacts, history.length)
+      const from = earlier?.upto || 0
+      const kept = past.slice(from)
+      // The newest pictures; what a request may hold has a limit.
+      let room = Math.max(shown.length, MAX_PICTURES - pages.length)
+      const asked = kept.filter((message) => message.text || message.pictures?.length).reverse().map((message) => {
+        const all = message.pictures || []
+        const sent = all.slice(0, room)
+        room -= sent.length
+        return { role: message.role, content: [wordsOf(message), sent.length < all.length && '[这里还有较早的图片，没有再发送]'].filter(Boolean).join('\n\n'), pictures: sent.map((picture) => ({ id: picture.id })) }
+      }).reverse()
+      // Later answers are still about the last notes, also when their question
+      // is in the summary.
+      const set = past.findLast((message) => message.notes)?.notes
+      const block = [earlierBlock(earlier?.text), set && !kept.some((message) => message.notes) && notesBlock(set.items), set && NOTE_RULES].filter(Boolean).join('\n\n')
+      const fit = fitQuestion({ limit: most, rules: [getPrompts().chatRules, block, ...folders.flatMap((folder) => folder.names)].join('\n'), markdown: markdown.slice(0, MATERIAL_MAX), selection, files, pages, messages: asked })
+      const parts = weighFit(fit, { rules: [getPrompts().chatRules, set && NOTE_RULES, ...folders.flatMap((folder) => folder.names)].filter(Boolean).join('\n'), earlier: earlier?.text })
+      return { fit, block, parts, full: most > 0 && (fit.left.messages > 0 || Object.values(parts).reduce((sum, n) => sum + n, 0) > most * 0.8) }
+    }
+    // The older part into a summary; not again after two failures.
+    const shorten = async () => {
+      const plan = (refused.current.get(id) || 0) < 2 && planCompact(history, compacts, { limit: most, auto: true })
+      if (!plan) return false
+      update({ step: 'compact' })
+      const made = await pack(id, job, plan, { list: history, compacts, limit: most, auto: true })
+      update({ step: undefined })
+      if (made.error) { if (!job.canceled) refused.current.set(id, (refused.current.get(id) || 0) + 1); return false }
+      compacts = made.compacts
+      refused.current.delete(id)
+      return true
+    }
+    let made = compose()
+    if (made.full && await shorten()) made = compose()
+    if (job.canceled) { finish({ ok: false, code: 'canceled', text: '' }, []); return }
+    const send = ({ fit, block }) => {
+      const { system } = chatSystem({ title: doc?.title, markdown: fit.markdown, selection: fit.selection, files: fit.files, folders, rules: getPrompts().chatRules })
+      const list = fit.messages.map((message, index) => (index === fit.messages.length - 1 ? { ...message, pictures: [...message.pictures, ...fit.pages.map(({ bytes }) => ({ bytes }))] } : message))
+      job.request = runAi({
+        system: [system, block].filter(Boolean).join('\n\n'),
+        chatId: id,
+        serviceId: service.id,
+        model: service.model,
+        thinking: service.thinking || '',
+        context: service.context || 0,
+        messages: list
+      }, (part) => {
+        if (part.type === 'text') {
+          if (thinkingSince && !thoughtMs) thoughtMs = Date.now() - thinkingSince
+          full += part.text
+        } else {
+          if (full) return
+          thinkingSince ||= Date.now()
+          thoughts += part.text || ''
+        }
+        timer ??= setTimeout(draw, 40)
+      })
+      return job.request.done
+    }
+    let result = await send(made)
+    // How much it holds was not known: now it is, too much was sent.
+    if (result.code === 'too-long' && !result.text && await shorten()) { made = compose(); if (!job.canceled) result = await send(made) }
+    const { fit } = made
+    if (markdown && fit.markdown.length < markdown.length) said.push(t(fit.markdown ? 'chat.docTruncated' : 'chat.docLeftOut', { n: fit.markdown.length.toLocaleString() }))
+    if (fit.selection.length < selection.length) said.push(t('context.selectionCut'))
+    if (fit.left.files.length) said.push(t('context.filesCut', { names: fit.left.files.slice(0, 3).join('、'), n: fit.left.files.length }))
+    if (fit.left.pages) said.push(t('context.pagesCut', { n: fit.left.pages }))
+    if (fit.left.messages) said.push(t('context.messagesCut', { n: fit.left.messages, max: tokenCount(limit) }))
+    finish(result, said, made.parts)
   }
   const stop = () => running.current.get(chatId)?.cancel()
   const retry = () => {
@@ -339,6 +444,9 @@ export default function ChatPane({ t, visible, documents, document: doc, tab, se
       return message.role === 'user' ? null : current
     })
   }, [messages, docNotes, doc?.id, doc?.path, tab?.content])
+  // What the next question takes along already, as far as it is known.
+  const usage = useMemo(() => usageNow(messages, chat.compacts), [messages, chat.compacts])
+  const canCompact = useMemo(() => !busy && Boolean(planCompact(messages, chat.compacts)), [busy, messages, chat.compacts])
   const startOver = () => { chats.create(); setView('chat'); setEditing(null); setPicking(false); focus() }
   const actions = useRef(null)
   actions.current = {
@@ -458,6 +566,7 @@ export default function ChatPane({ t, visible, documents, document: doc, tab, se
     }
     setDraft('')
     if (command.id === 'new') startOver()
+    else if (command.id === 'compact') compact(extra)
     else if (command.id === 'history') setView('history')
     else if (command.id === 'model') openServices.current?.()
     else if (command.id === 'settings') onOpenSettings()
@@ -555,8 +664,13 @@ export default function ChatPane({ t, visible, documents, document: doc, tab, se
             </div>
           )}
           {messages.map((message, index) => (
-            <ChatMessage key={`${chatId}-${index}-${message.role}`} message={message} index={index} last={index === messages.length - 1} busy={busy} noted={notedOf[index]} act={act} t={t} />
+            <Fragment key={`${chatId}-${index}-${message.role}`}>
+              {summary?.upto === index && <CompactLine summary={summary} t={t} />}
+              <ChatMessage message={message} index={index} last={index === messages.length - 1} busy={busy} noted={notedOf[index]} act={act} t={t} />
+            </Fragment>
           ))}
+          {summary && summary.upto === messages.length && <CompactLine summary={summary} t={t} />}
+          {packing[chatId] && <p className="hm-chat-packing" role="status"><span className="hm-chat-shimmer">{t('compact.busy')}</span></p>}
         </div>
       </div>
       <div className="hm-chat-composer">
@@ -613,7 +727,7 @@ export default function ChatPane({ t, visible, documents, document: doc, tab, se
           <button type="button" className="hm-chat-attach" data-chat-attach aria-haspopup="dialog" aria-expanded={picking} data-tip={t('chat.attach')} aria-label={t('chat.attach')} onClick={() => setPicking(!picking)}><Icon name="plus" size={17} /></button>
           {docNotes.length > 0 && !notes.length && <button type="button" className="hm-chat-fill" data-chat-notes data-tip={t('chat.notes.fillTip')} aria-label={t('chat.notes.fillTip')} onMouseDown={(event) => event.preventDefault()} onClick={fillNotes}><Icon name="message" size={14} /><span>{t('term.fillNotes')}</span><b>{docNotes.length}</b></button>}
           <span className="hm-chat-spacer" />
-          <ServiceMenu services={services} service={service} onPick={pickService} onManage={onOpenSettings} menuRef={openServices} t={t} />
+          <ServiceMenu services={services} service={service} active={visible && view === 'chat'} onPick={pickService} onManage={onOpenSettings} menuRef={openServices} usage={usage} onCompact={canCompact ? () => compact() : null} t={t} />
           {busy
             ? <button type="button" className="hm-chat-send" data-chat-stop aria-label={t('assistant.stop')} data-tip={t('assistant.stop')} onClick={stop}><i /></button>
             : <button type="button" className="hm-chat-send" aria-label={t('chat.send')} data-tip={t('chat.send')} disabled={(!draft.trim() && !pictures.length && !notes.length) || pictures.some((item) => !item.id)} onClick={send}><Icon name="arrow-up" size={16} /></button>}

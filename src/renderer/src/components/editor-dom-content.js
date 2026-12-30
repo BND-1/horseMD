@@ -6,7 +6,7 @@ import { copyToClipboard, fireToast } from '../ui.js'
 import { HM_OPEN_DOCUMENT_EVENT, findHeadingByAnchor, scrollHeadingIntoView, splitLinkHash } from '../lib/link-anchor.js'
 import { WIKI_HREF } from './editor-wiki-link.js'
 import { inWikiWorkspace, lookUpWikiLink, wikiListing, wikiRoots } from '../lib/wiki-files.js'
-import { isOtherFile } from '../lib/wiki-links.js'
+import { isOtherFile, splitWikiTarget } from '../lib/wiki-links.js'
 import { dirOf, isRelativePath, resolveToFileUrl } from './editor-images.js'
 import { filePathToUrl, resolveLocalLinkToFileUrl } from './editor-local-links.js'
 import {
@@ -30,6 +30,8 @@ import { blockRange, deleteBlockRange } from './editor-block-range.js'
 import { mountLinkCard } from './editor-link-card.js'
 import { plantumlSourceOf } from './editor-plantuml.js'
 import { renderPlantumlForExport } from '../lib/plantuml.js'
+import { clickMarkmap } from './editor-markmap.js'
+import { renderMarkmapForExport } from '../lib/markmap.js'
 import { svgCodeImage } from './editor-html.js'
 import { clearDiagramSize, readMermaidCodeSource, renderMermaidForExport } from './editor-mermaid.js'
 
@@ -58,9 +60,9 @@ export function mountEditorContentBindings({
     if (heading) scrollHeadingIntoView(heading)
     else fireToast(String(getT('link.noHeading')).replace('{name}', name))
   }
-  // `[[笔记#小标题]]`: the file it means among the workspace's, else one at
-  // that place beside the document or in a workspace folder (the list may
-  // still be read, and holds only Markdown).
+  // `[[笔记#小标题]]`: the file it means among the listed ones, else one at
+  // that place beside the document or in a workspace folder, else the one of
+  // that name in its vault or the folders above it (main/note-folder.js).
   const openWikiLink = async (target) => {
     const { state, path, anchor } = lookUpWikiLink(target, getDocPath())
     if (!path) return jumpToHeading(anchor)
@@ -68,13 +70,19 @@ export function mountEditorContentBindings({
     const names = isOtherFile(path) ? [path, `${path}.md`] : [/\.(md|markdown|mdx)$/i.test(path) ? path : `${path}.md`]
     const folders = [dirOf(getDocPath()), ...wikiRoots()].filter(Boolean)
     const places = state === 'found' ? [path] : folders.flatMap((folder) => names.map((name) => `${folder}/${name}`))
-    for (const place of places) {
+    const opens = async (place) => {
       const result = await window.api.openFileUrl(filePathToUrl(place), { markdownInApp: true }).catch(() => null)
-      if (result?.inApp) return show(result.path)
-      if (result?.ok) return undefined
+      if (result?.inApp) { show(result.path); return true }
       // Phones open no file URL: the list is what there is.
-      if (result?.error === 'unsupported' && state === 'found') return show(path)
+      if (result?.error === 'unsupported' && state === 'found') { show(path); return true }
+      return Boolean(result?.ok)
     }
+    for (const place of places) if (await opens(place)) return undefined
+    const name = splitWikiTarget(target).path
+    const slow = setTimeout(() => fireToast(String(getT('link.wikiLooking')).replace('{name}', name)), 700)
+    const found = await Promise.resolve(window.api.findNote?.(getDocPath(), name, wikiRoots())).catch(() => null)
+    clearTimeout(slow)
+    if (found && await opens(found)) return undefined
     const why = wikiListing() ? 'link.wikiReading' : inWikiWorkspace(getDocPath() || '') ? 'link.wikiNotFound' : 'link.wikiAddFolder'
     return fireToast(String(getT(why)).replace('{name}', target))
   }
@@ -417,6 +425,10 @@ export function mountEditorContentBindings({
     const svg = event.target.closest?.('.milkdown-code-block .preview svg')
     if (!svg || !view.dom.contains(svg)) return
     if (event.defaultPrevented) return // a link in the diagram (onLinkClick)
+    if (clickMarkmap(event, (source) => renderMarkmapForExport(source).then((map) => {
+      const src = svgCodeImage(map)?.src
+      if (src && !isDestroyed?.()) setZoom({ type: 'img', src })
+    }))) return
     const diagram = svg.closest('svg[id^="hm-mermaid-"]')
     const source = diagram ? readMermaidCodeSource(diagram, view) : ''
     const seq = ++mermaidZoomSeq

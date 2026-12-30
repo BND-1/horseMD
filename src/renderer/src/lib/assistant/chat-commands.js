@@ -20,6 +20,7 @@ export const CHAT_COMMANDS = [
   { id: 'translate', icon: 'globe', group: 'write', keys: 'translate fanyi fy' },
   { id: 'table', icon: 'columns', group: 'write', keys: 'table biaoge bg' },
   { id: 'new', icon: 'compose', group: 'panel', run: true, keys: 'new clear xinduihua xdh qingkong' },
+  { id: 'compact', icon: 'collapse', group: 'panel', run: true, needsAnswer: true, keys: '压缩 compress yasuo ys' },
   { id: 'history', icon: 'history', group: 'panel', run: true, keys: 'history lishi ls' },
   { id: 'model', icon: 'command', group: 'panel', run: true, keys: 'model moxing mx' },
   { id: 'copy', icon: 'copy', group: 'panel', run: true, needsAnswer: true, keys: 'copy fuzhi fz' },

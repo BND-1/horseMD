@@ -236,7 +236,8 @@ export function onAppearanceChange(listener) {
   appearanceListeners.add(listener)
   watchAppearance()
 }
-export const isPageDark = () => isDarkColor(parseColor(opaqueBackgroundBehind(visibleContent() || document.body)))
+export const pageBackground = () => opaqueBackgroundBehind(visibleContent() || document.body)
+export const isPageDark = () => isDarkColor(parseColor(pageBackground()))
 let appearanceObserver = null
 let appearanceTimer = null
 function watchAppearance() {

@@ -175,16 +175,19 @@ export function findRangesInEl(root, query) {
   }
   return ranges
 }
-export function paintFindHighlights(ranges, activeIdx) {
-  if (!findHighlightSupported) return
-  CSS.highlights.delete(FIND_HL)
-  CSS.highlights.delete(FIND_HL_CUR)
-  if (!ranges.length) return
-  CSS.highlights.set(FIND_HL, new Highlight(...ranges))
-  if (ranges[activeIdx]) {
-    const cur = new Highlight(ranges[activeIdx])
-    cur.priority = 1
-    CSS.highlights.set(FIND_HL_CUR, cur)
+// Every match (a Highlight that is still being filled) and the current one.
+export function createFindHighlight() {
+  if (!findHighlightSupported) return null
+  const all = new Highlight()
+  return {
+    add: (range) => all.add(range),
+    show(current) {
+      CSS.highlights.set(FIND_HL, all)
+      if (!current) { CSS.highlights.delete(FIND_HL_CUR); return }
+      const now = new Highlight(current)
+      now.priority = 1
+      CSS.highlights.set(FIND_HL_CUR, now)
+    }
   }
 }
 // A match inside a folded heading section opens that section first.

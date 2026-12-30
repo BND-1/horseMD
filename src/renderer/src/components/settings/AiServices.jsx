@@ -8,6 +8,7 @@ import { AI_SERVICES, aiServiceById, checkAiBaseUrl } from '../../../../shared/a
 import { aiErrorText, runAi } from '../../lib/assistant/ai-client.js'
 import { ServiceMark } from '../assistant/ServiceMark.jsx'
 import ModelPicker from '../assistant/ModelPicker.jsx'
+import { modelSettings, useModelAbout } from '../assistant/ModelSettings.jsx'
 
 const GROUPS = ['cn', 'world', 'local', 'other']
 const optional = (t, key) => { const text = t(key); return text === key ? '' : text }
@@ -68,8 +69,8 @@ function Field({ label, error, hint, children }) {
 
 function ServiceForm({ service, saved, onDone, onCancel, t }) {
   const [form, setForm] = useState(saved
-    ? { name: saved.name, baseUrl: saved.baseUrl, model: saved.model, key: '' }
-    : { name: '', baseUrl: service.baseUrl, model: '', key: '' })
+    ? { name: saved.name, baseUrl: saved.baseUrl, model: saved.model, thinking: saved.thinking || '', context: saved.context || 0, key: '' }
+    : { name: '', baseUrl: service.baseUrl, model: '', thinking: '', context: 0, key: '' })
   const [models, setModels] = useState(null)
   const [loading, setLoading] = useState(false)
   const [open, setOpen] = useState(false)
@@ -85,6 +86,8 @@ function ServiceForm({ service, saved, onDone, onCancel, t }) {
   const checked = checkAiBaseUrl(form.baseUrl)
   const ready = checked.ok && (!service.key || Boolean(form.key.trim() || saved?.hasKey))
   const draft = { ...form, service: service.id, id: saved?.id, name: form.name.trim() || (custom ? '' : serviceName(service, t)) }
+  // Asked once the name is a chosen one, not at every letter of it.
+  const [about, askAgain] = useModelAbout(draft, ready && !open && Boolean(form.model.trim()))
   const set = (name) => (event) => { setForm((now) => ({ ...now, [name]: event.target.value })); setError((now) => (now && FIELD[now.code] === name ? null : now)) }
   const fail = (result) => { setError(result); if (FIELD[result.code] === 'baseUrl' && !local) setAdvanced(true) }
 
@@ -183,6 +186,13 @@ function ServiceForm({ service, saved, onDone, onCancel, t }) {
             onNeed={() => load()} onReload={() => (ready ? load(true) : fail({ code: checked.ok ? 'no-key' : checked.error }))}
           />
         </Field>
+        {form.model.trim() && modelSettings({ service: service.id, about, thinking: form.thinking, context: form.context, t }).map(({ name, label, value, options, hint, failed }) => (
+          <Field key={name} label={label} hint={<>{hint}{failed && <button type="button" className="hm-assistant-link" data-about-again onClick={askAgain}>{t('think.again')}</button>}</>}>
+            <select className="sync-select" data-model-setting={name} aria-label={label} value={value} disabled={options.length < 2} onChange={(event) => { const id = event.target.value; setForm((now) => ({ ...now, [name]: name === 'context' ? Number(id) : id })) }}>
+              {options.map(({ id, text, note }) => <option key={id} value={id}>{note ? t('think.with', { text, note }) : text}</option>)}
+            </select>
+          </Field>
+        ))}
         {!custom && (
           <button type="button" className="hm-ai-advanced" data-ai-advanced aria-expanded={advanced} onClick={() => setAdvanced((now) => !now)}>
             <Icon name={advanced ? 'chevron-down' : 'chevron-right'} size={12} />{t('ais.advanced')}

@@ -654,6 +654,19 @@ button:focus-visible,
 }
 
 /* Activity Bar — VSCode style */
+/* What lies over the window is not a place to drag it by. The system knows only
+   the drag areas and their places, not what covers them: over the activity bar
+   a press on an export switch moved the window (#220; the bar is 48 px wide,
+   the switch 30). Every layer over the app goes here; one with a title bar of
+   its own (the export windows) makes only that a drag area again. No
+   specificity: anything more exact wins. */
+:where(
+  .hm-pdf-studio, .hm-pandoc-status, .hm-image-lightbox, .palette-overlay, .sync-preview, .menu-backdrop,
+  .hm-sync-report-backdrop, .hm-sync-report, .hm-history-backdrop, .hm-history, .hm-rename-modal, .hm-pdf-modal,
+  .context-menu, .tab-ctxmenu, .block-ctxmenu, .context-submenu, .block-switch-menu, .block-menu-submenu, .settings-font-menu,
+  .hm-link-card, .hm-toast, .update-toast, .findbar, .theme-menu, .hm-pop
+) { -webkit-app-region: no-drag; }
+
 .activity-bar {
   grid-row: 1 / -1;
   grid-column: 1;
@@ -4526,6 +4539,13 @@ body.hm-full-width .source-editor {
   background-color: var(--accent);
   color: var(--on-accent);
 }
+/* … in a code block (CodeMirror's marks), and round what is shown as a
+   picture: a formula, a diagram, a caption (components/editor-find.js). */
+.milkdown .cm-editor .hm-find-mark { background-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.milkdown .cm-editor .hm-find-mark.current { background-color: var(--accent); }
+.milkdown .cm-editor .hm-find-mark.current, .milkdown .cm-editor .hm-find-mark.current * { color: var(--on-accent) !important; }
+.milkdown .hm-find-frame { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; border-radius: 4px; }
+.milkdown .hm-find-frame.current { outline-color: var(--accent); }
 .hm-source-find-current {
   position: fixed;
   z-index: 45;
@@ -9269,6 +9289,19 @@ body.dark .milkdown .ProseMirror .hm-review-card-text {
 }
 .milkdown .milkdown-code-block .preview img.hm-svg-code-image.hm-svg-code-fluid {
   width: 100%;
+}
+/* ```markmap (editor-markmap.js): the page shows through the map. */
+.milkdown .milkdown-code-block .preview svg.hm-markmap {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+  letter-spacing: normal;
+  word-spacing: normal;
+  user-select: none;
+}
+.milkdown .milkdown-code-block .preview svg.hm-markmap .hm-markmap-branch {
+  pointer-events: bounding-box;
+  cursor: pointer;
 }
 /* PlantUML diagrams with colours of their own, on a dark page. */
 .milkdown .milkdown-code-block .preview img.hm-plantuml-paper {

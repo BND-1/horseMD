@@ -55,7 +55,7 @@ export function summarizeCounts(counts) {
 
 // Code blocks shown as a picture: formulas (Crepe keeps `$$` as LaTeX code),
 // diagrams, drawings.
-export const isPictureLanguage = (language) => /^(?:latex|mermaid|svg|plantuml|puml)$/i.test(String(language || '').trim())
+export const isPictureLanguage = (language) => /^(?:latex|mermaid|svg|plantuml|puml|markmap)$/i.test(String(language || '').trim())
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
 const INLINE_TAG = /^(?:a|abbr|b|bdi|bdo|big|cite|code|data|del|dfn|em|font|i|ins|kbd|label|mark|q|rp|rt|ruby|s|samp|small|span|strike|strong|sub|sup|time|tt|u|var|wbr)$/i

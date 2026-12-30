@@ -6,10 +6,15 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createAiService, refusesPictures } from '../src/main/ai/ai-service.js'
+import { AI_SERVICES } from '../src/shared/ai/services.js'
+import { canSetThinking, THINKING_LEVELS, thinkingBodies } from '../src/shared/ai/thinking.js'
 
 const seen = []
 let mode = 'ok'
 const chunk = (content, extra = {}) => `data: ${JSON.stringify({ choices: [{ delta: { content, ...extra } }] })}\n\n`
+// Does this stand-in model take such a depth of thinking?
+let takes = null
+const depthOf = ({ stream_options: _count, model: _m, stream: _s, messages: _q, system: _y, max_tokens: _t, ...rest }) => rest
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const server = createServer(async (req, res) => {
   let body = ''
@@ -18,6 +23,7 @@ const server = createServer(async (req, res) => {
   const json = (status, value, headers = {}) => { res.writeHead(status, { 'content-type': 'application/json', ...headers }); res.end(JSON.stringify(value)) }
   if (mode === 'redirect') { res.writeHead(307, { location: 'http://127.0.0.1:9/steal' }); res.end(); return }
   if (typeof mode === 'number') { json(mode, { error: { message: mode === 400 ? "maximum context length is 8192" : `status ${mode}` } }); return }
+  if (takes && body && Object.keys(depthOf(JSON.parse(body))).length && !takes(depthOf(JSON.parse(body)))) { json(400, { error: { type: 'invalid_request_error', message: 'Unsupported value: this model does not support it' } }); return }
   if (mode === 'badkey') { json(400, [{ error: { code: 400, message: 'Please pass a valid API key.', status: 'INVALID_ARGUMENT' } }]); return }
   if (mode === 'dated') { json(200, { data: [{ id: 'models/old', created: 1 }, { id: 'models/new', created: 2 }, { id: 'models/new', created: 2 }] }); return }
   if (req.url.startsWith('/v1/models')) { json(200, { data: [{ id: 'm1', type: 'model', display_name: 'M1', created_at: '2026-01-01T00:00:00Z' }, { id: 'm2', type: 'model', display_name: 'M2', created_at: '2026-01-01T00:00:00Z' }], has_more: false, first_id: 'm1', last_id: 'm2' }); return }
@@ -149,6 +155,54 @@ try {
   mode = 401
   assert.equal((await ask({ serviceId: claude.id })).code, 'auth')
   mode = 'ok'
+
+  // How deep it thinks: nothing is sent unless the user chose it …
+  const depth = () => depthOf(seen.at(-1).body)
+  await ask({ serviceId: first.id })
+  assert.deepEqual(depth(), {})
+  await ask({ serviceId: claude.id })
+  assert.deepEqual([depth(), seen.at(-1).body.max_tokens], [{}, 16000])
+  // … then in the service's words, the answer says nothing about it.
+  answer = await ask({ serviceId: first.id, thinking: 'high' })
+  assert.deepEqual([depth(), answer.ok, answer.thinking > 0], [{ reasoning_effort: 'high' }, true, true])
+  answer = await ask({ serviceId: claude.id, thinking: 'max' })
+  assert.deepEqual([depth(), seen.at(-1).body.max_tokens], [{ thinking: { type: 'adaptive', display: 'summarized' }, output_config: { effort: 'max' } }, 64000])
+  // A model that does not know it: the next ones, and that once only.
+  const plain = async (payload) => { const from = seen.length; const result = await service.run('d', { messages: [{ role: 'user', content: '你好' }], ...payload }, () => {}); return [result.ok, result.thinking ?? null, seen.length - from, depth()] }
+  takes = (body) => ['low', 'high'].includes(body.reasoning_effort)
+  assert.deepEqual(await plain({ serviceId: first.id, model: 'a', thinking: 'max' }), [true, null, 3, { reasoning_effort: 'high' }])
+  assert.deepEqual(await plain({ serviceId: first.id, model: 'a', thinking: 'max' }), [true, null, 1, { reasoning_effort: 'high' }])
+  assert.deepEqual(await plain({ serviceId: first.id, model: 'a', thinking: 'off' }), [true, 'least', 3, { reasoning_effort: 'low' }])
+  takes = () => false
+  assert.deepEqual(await plain({ serviceId: first.id, model: 'b', thinking: 'medium' }), [true, 'own', 3, {}])
+  assert.deepEqual(await plain({ serviceId: first.id, model: 'b', thinking: 'medium' }), [true, 'own', 1, {}])
+  assert.deepEqual(await plain({ serviceId: claude.id, model: 'b', thinking: 'low' }), [true, 'own', 3, {}])
+  takes = null
+  // Another error is that error, asked once.
+  for (const [status, want] of [[401, 'auth'], [402, 'quota'], [429, 'rate-limit'], [500, 'server']]) {
+    mode = status
+    const from = seen.length
+    assert.equal((await ask({ serviceId: first.id, model: 'c', thinking: 'high' })).code, want)
+    assert.equal(seen.length - from, 1, `${status}`)
+  }
+  mode = 'ok'
+  // Saved with the service, kept when its model changes; the question's own choice wins.
+  list = await service.save({ id: first.id, model: 'm2', thinking: 'low' })
+  assert.equal(list.items[0].thinking, 'low')
+  list = await service.save({ id: first.id, model: 'm3' })
+  assert.equal(list.items[0].thinking, 'low')
+  await ask({ serviceId: first.id }); assert.deepEqual(depth(), { reasoning_effort: 'low' })
+  await ask({ serviceId: first.id, thinking: '' }); assert.deepEqual(depth(), {})
+  await ask({ serviceId: first.id, thinking: 'nonsense' }); assert.deepEqual(depth(), {})
+  list = await service.save({ id: first.id, model: 'm2', thinking: '' })
+  assert.equal(list.items[0].thinking, undefined)
+  // Every service: something to try for every depth, off is never a depth, no way twice.
+  for (const { id } of AI_SERVICES) for (const level of THINKING_LEVELS) {
+    const ways = thinkingBodies(id, level)
+    assert.equal(ways.length > 0, Boolean(level) && canSetThinking(id), `${id} ${level}`)
+    assert.equal(new Set(ways.map(({ body }) => JSON.stringify(body))).size, ways.length, `${id} ${level}`)
+    if (level && level !== 'off') assert.ok(ways.every(({ body, least }) => !least && !/disabled|none|false/.test(JSON.stringify(body))), `${id} ${level}`)
+  }
 
   list = await service.setDefault(claude.id)
   assert.equal(list.defaultId, claude.id)

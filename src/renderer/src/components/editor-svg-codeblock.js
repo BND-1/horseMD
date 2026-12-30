@@ -6,7 +6,7 @@
 // Mermaid and LaTeX use), as the same data:image/svg+xml <img> the inline
 // SVG of #162 renders as (editor-html.js `svgCodeImage`): no script runs,
 // ids and <style> stay inside the image, never live DOM. ```plantuml blocks
-// (editor-plantuml.js, #217) use the same switch. It keeps its own
+// (editor-plantuml.js, #217) and ```markmap ones use the same switch. It keeps its own
 // size (a 100×100 icon stays 100×100), scaled down to the line.
 //
 // Crepe's preview toggle knows two states: picture only, or code with the
@@ -18,6 +18,7 @@
 import { EditorView as CodeMirrorView } from '@codemirror/view'
 import { svgCodeImage } from './editor-html.js'
 import { isPlantumlLanguage } from '../lib/plantuml.js'
+import { isMarkmapLanguage } from '../lib/markmap.js'
 
 const SVG_LANGUAGES = new Set(['svg', 'image/svg+xml'])
 export const isSvgCodeLanguage = (language) => SVG_LANGUAGES.has(String(language || '').trim().toLowerCase())
@@ -85,7 +86,7 @@ export function mountSvgCodeBlockToggle({ view, cleanups, getT }) {
 
   const refresh = (block) => {
     const language = blockLanguage(block)
-    const isPicture = isSvgCodeLanguage(language) || isPlantumlLanguage(language)
+    const isPicture = isSvgCodeLanguage(language) || isPlantumlLanguage(language) || isMarkmapLanguage(language)
     const group = block.querySelector('.tools .tools-button-group')
     let control = group?.querySelector(`:scope > .${SWITCH}`) || null
     if (!isPicture) {

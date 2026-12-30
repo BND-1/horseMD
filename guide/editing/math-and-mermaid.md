@@ -1,11 +1,11 @@
 ---
 title: 公式与图表
-description: 使用 LaTeX 数学公式、Mermaid 和 PlantUML 图表，并查看全屏预览。
+description: 使用 LaTeX 数学公式、Mermaid 和 PlantUML 图表、markmap 思维导图，并查看全屏预览。
 ---
 
 # 公式与图表
 
-<span class="version-badge">适用于 HorseMD v0.15.0</span>
+<span class="version-badge">适用于 HorseMD v0.15.2</span>
 
 ## 数学公式
 
@@ -107,6 +107,28 @@ AI 工具常把示意图写成语言为 `svg` 的围栏代码块。HorseMD 默�
 直接粘贴一整段多行的 SVG 代码（比如 AI 回复里的代码、从 `.svg` 文件里复制的内容，开头带不带 `<?xml …?>` 都行），也会变成一个 SVG 代码块，显示成图片，文件里保存的就是你粘贴的原样代码。只有一行的 `<svg>…</svg>` 会作为图片留在当前段落里；粘贴到表格单元格里时不会变成代码块。
 
 图片按 SVG 自己的尺寸显示（`width` / `height`，没有时按 `viewBox`），只会缩小到正文宽度，不会把小图标放大。SVG 里的脚本不会执行，双击图片可在灯箱中放大查看。导出 PDF / HTML 时，SVG 代码块始终导出为图片。
+
+## 思维导图（markmap）
+
+语言为 `markmap` 的代码块，里面照常写标题和列表，会显示成思维导图：
+
+````md
+```markmap
+# 周末骑行
+## 路线
+- 湖边 18 公里
+- 中途在**桥头**休息
+## 要带的
+- 水壶
+- 雨衣
+```
+````
+
+- 点有下级的节点可以收起和展开；双击放大。收起只影响显示，不改文件。
+- 节点里可以用加粗、斜体、删除线、行内代码和链接。公式和图片暂时按文字显示。
+- 也可以在开头写选项，写法和 Obsidian、VS Code 的 markmap 一样，比如 `initialExpandLevel: 2` 表示先只展开两层。
+- 输入 `/markmap` 或 `/思维导图` 可以直接插入。
+- 导出时会画出全部内容，不管哪些节点收起了。
 
 ## PlantUML 图表
 

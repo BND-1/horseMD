@@ -6,6 +6,7 @@ import { clearDiagramSize, renderMermaidForExport } from './editor-mermaid.js'
 import { svgCodeImage } from './editor-html.js'
 import { isSvgCodeLanguage } from './editor-svg-codeblock.js'
 import { isPlantumlLanguage, renderPlantumlForExport } from '../lib/plantuml.js'
+import { isMarkmapLanguage, renderMarkmapForExport } from '../lib/markmap.js'
 import { materializeCopiedSoftBreaks } from './editor-copy.js'
 import { parseFrontmatterMapping } from './editor-frontmatter.js'
 
@@ -198,6 +199,13 @@ const CODE_PREVIEW_EXPORTERS = [
     matches: isPlantumlLanguage,
     materialize: async (block) => {
       const svg = await renderPlantumlForExport(codeBlockText(block))
+      return svg ? materializeSvgCodePreview(block, svg) : false
+    }
+  },
+  {
+    matches: isMarkmapLanguage,
+    materialize: async (block) => {
+      const svg = await renderMarkmapForExport(codeBlockText(block))
       return svg ? materializeSvgCodePreview(block, svg) : false
     }
   },

@@ -378,6 +378,15 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   99.0.2, not reopened; Windows — the 0.14.0 installer served as 99.0.3,
   window closed → NSIS ran silently (14 s), not reopened.
 
+  Windows, HorseMD in a folder with a blank (user reports 2026-12-30, ≤
+  0.15.1): each update went to `C:\Program`. The app passes `/D=` as NSIS
+  wants it, unquoted and last; electron-builder's multiUser.nsh reads it a
+  second time with `StdUtils.GetParameter`, which stops at the first blank.
+  `build/installer.nsh` replaces that macro (in the installer, since the
+  versions out there start it) and takes a copy in `C:\Program` / `C:\Program1`
+  back to the ordinary folder. `release.yml` installs, updates and removes the
+  built installer (`scripts/ci/verify-windows-installer.ps1`).
+
   Default app (`main/default-app.js`, pure `default-app-core.js`, Settings ›
   通用 › 默认打开方式):
   - macOS: JXA via osascript. NSWorkspace
@@ -1081,6 +1090,16 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   (`vite.milkdown-fixes.mjs`, Mermaid too). `.puml` files are not opened.
   Phones build it but it was not tried on one. Locked by `test:plantuml-ui`,
   `test:pandoc-figures-ui`.
+- **Mind maps: ```` ```markmap ````** (user request 2026-12-30;
+  `lib/markmap.js`, `editor-markmap.js`): headings + lists drawn by the
+  official `@markmap/parse` + `@markmap/render` (MIT; markmap-lib / -view 0.x
+  are deprecated), text → SVG markup, no d3, no script. Option names of 0.x
+  (`colorFreezeLevel`, `initialExpandLevel`, `maxWidth` …) are mapped. The one
+  preview that is live SVG, not an `<img>` (a node closes / opens on a click):
+  raw HTML in it is dropped and pictures are their alt text, so nothing loads
+  or runs. Closed nodes are per block, view only, kept while typing; enlarging
+  and every export draw the whole map on white. Not done: formulas, pictures
+  in a node. Locked by `test:markmap-ui`, `test:pandoc-figures-ui`.
 - **Plain multi-line paste** (`editor-md-paste.js` `plainTextParagraphs`,
   user report 2026-11-15): a clipboard with only text/plain and no Markdown
   structure (WeChat, Notepad) pastes one paragraph per non-blank line
@@ -2659,6 +2678,15 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   (highlight, frontmatter, inlineCodeSchema); a raw `new Plugin({...})` passed there
   silently breaks Crepe init (editor never mounts, no error). See `tableBreakKeymap()`
   + `mathPreviewPlugin()` for the pattern.
+- **An empty line inside a paragraph** (`editor-empty-line-breaks.js`; user
+  report 2026-12-30: Shift+Enter twice, no gap on their Hugo site). Shift+Enter
+  is a soft break (a plain newline, Typora); a second one was written `&#10;`,
+  which no other program shows as a line. When an edit puts a soft break right
+  behind another break, the breaks of that run become hard (`one␠␠⏎\⏎two`).
+  Only runs the edit made: a file's own `&#10;` stays. Wanted by the user and
+  not done: a setting "write breaks as `\`" (a gap between paragraphs is the
+  site's CSS; `\` alone in a paragraph is a visible backslash). Locked by
+  `test:empty-line-breaks-ui` (LF + CRLF, `<br>`s counted with micromark).
 - **Table-cell line breaks** (`editor-tablebreak.js`): GFM cells are single-line,
   so a break must round-trip as `<br>`. A keymap inserts a hardbreak; a custom
   remark stringify `break` handler emits `<br>` **only inside `tableCell`** (else
@@ -2991,10 +3019,15 @@ guide/                 VitePress user tutorial + versioned current-app screensho
     (`quiet`) until the next key.
   - Which file (`resolveWikiPath`): by name in `useWorkspace`'s list (NFC, any
     case), folders written before it as the end of the path, `../` from the
-    document, of several the nearest; a document outside the workspace also
-    looks beside itself. Grey (`is-missing`) only when sure: list read, not
-    away, ≤ 5000 files. A click also tries that path beside the document and in
-    each root, then a toast; no file is made.
+    document, of several the nearest. Added to that list (user report
+    2026-12-30: only one folder of the vault was in the workspace): the
+    document's vault, the nearest folder above with `.obsidian` / `.horsemd`
+    (`main/note-folder.js`, ≤ 20 000 files, 15 s, not over a network share).
+    Grey (`is-missing`) only when sure: all of it read, not away, ≤ 5000 files
+    in the workspace. A click also tries that path beside the document and in
+    each root, then looks on the disk (`fs:findNote`: vault, else the
+    document's workspace folder, else the folders above it — never home, a
+    drive or a share's top; 6 s), then a toast; no file is made.
   - The serializer writes `[[x]]` / `![[x]]` without backslashes
     (`plainWikiBrackets`, remark-text-handler.js): `\[\[x]]` is no link in
     Obsidian. Copy gives the text as written; exports, Pandoc and the outline
@@ -3273,10 +3306,31 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `localStorage["horsemd.onboarded.v1"]`; dismissed update notice is
   `localStorage["horsemd.update.dismissed"]`. Themes are `body` classes
   (`light|dark` + optional `theme-*`), with custom themes as an injected `<style>`.
-- **Find**: in-document find uses the **CSS Custom Highlight API**
-  (`CSS.highlights` + `Highlight`), not `window.find` — it searches only the
-  editor body (rich `view.dom` / source `<textarea>`), never UI text, and paints
-  ranges without mutating the DOM. See `hooks/useFindReplace.js` and `find.js`.
+- **Find** (`hooks/useFindReplace.js`): rich mode looks in the ProseMirror
+  document, never in the page (`lib/document-find.js`; user report 2026-12-30:
+  a word in line 270 of a code block was found in source mode only —
+  CodeMirror draws the lines in view; the page also cuts a word at every change
+  of colour or weight, and has buttons and line numbers in it). Kinds: text,
+  code, a formula's source, a picture's caption, and what only the page knows
+  (raw HTML, the YAML card, footnote numbers).
+  - On the page (`components/editor-find.js`): text by the CSS Highlight API
+    (the ranges around the current match at once, the others in 6 ms turns:
+    one letter in 380 000 characters is 24 000), code by a CodeMirror
+    StateField, a formula / diagram whose code is not shown by a frame.
+  - Positions are good for the document they are from: `findPlugin` maps the
+    current one and says when the text changed; `refresh` searches again (also
+    before next / replace). Global search picks its match the same way.
+  - Source mode as before: offsets in the textarea (`find.js`).
+  Locked by `test:find-document-ui` (every kind, replace, LF + CRLF),
+  `test:find-open-mode-switch-ui`, `test:source-find`.
+- **Layers over the app are `no-drag`** (#220, app.css before `.activity-bar`):
+  the system knows the drag areas (`-webkit-app-region`), not what covers them.
+  A switch of the export window over the 48 px activity bar moved the window. A
+  new full-window layer or floating panel goes into that list. CDP presses
+  never meet it: `scripts/lib/drag-region.mjs` works it out the way Electron
+  does, for the export windows (`test:export-switch-ui`) and all panels of
+  `test:panel-contrast-ui`. Checked on Windows with WM_NCHITTEST (2 → 1; ask
+  the VISIBLE window).
 - **Global search** (issue #120): the sidebar's third mode (`sidebarMode
   'search'`, ActivityBar button, `Mod+Shift+F`). Space-separated keywords are
   AND-matched per file in the main process (`search:workspace` reuses the
@@ -3754,6 +3808,57 @@ guide/                 VitePress user tutorial + versioned current-app screensho
     error. Gemini and Grok answer a wrong key with HTTP 400. Checking the
     addresses from plain Node fails now and then for Beijing (Node's 250 ms
     connect attempt); ask from the app.
+  - Reasoning level + context length (user 2026-12-30: ask the service which
+    a model has, let the user choose; `ModelSettings.jsx`, per conversation and
+    on the service). `ai:about` → `{ context, output, levels, applies }`
+    (`shared/ai/model-about.js`, field names from each service's
+    documentation): from `/models`, Ollama's `/api/show`, LM Studio's
+    `/api/v1/models`, Gemini's own list (key in a header, never in the
+    address), Claude's `/v1/models/{model}`. Kept in memory; asked when the menu
+    opens or a question goes (which waits ≤ 4 s), never an error. Most services
+    list names only: then the usual levels are shown. Traced (kind `ai`,
+    step `about`: which fields came, the status of a refusal). Both stand
+    in the composer beside the model's name (user 2026-12-30, fourth version:
+    "take them out, right where the model is chosen"; Codex): a button and a
+    plain list each, the chosen value is the button's text, grey 推理 /
+    上下文 = default. Nothing there for what a model does not have: no levels →
+    no 推理; the service does not say how much it holds → no 上下文 (Ollama
+    always). No pages, no coloured segments, no lines of points. The bar stays
+    ONE line at any width (the model's name gives way). A refused key is said
+    in the model menu. In the form a select. No model table of
+    our own, no third-party one (models.dev).
+    - Levels (`shared/ai/thinking.js`): each service has its own words;
+      `thinkingBodies` lists the bodies to try, `sendThinking` goes on at a
+      refusal, last without, and remembers. A level the model does not have
+      counts as none.
+    - Context: no request field anywhere but Ollama, so it is what we SEND
+      (`lib/assistant/fit-question.js`: question, selection, document, files;
+      older messages out first; told under the answer; tokens estimated high,
+      a quarter kept for the answer). Not known + not chosen = as before
+      (300 000 characters). Ollama's default is 4K below 24 GB of graphics
+      memory and drops the rest silently; its OpenAI address cannot set it: a
+      chosen length goes to `/api/chat` with `num_ctx`.
+    Only stand-in servers were asked, plus OpenRouter's public list; no real
+    key, no real Ollama. Locked by `test:ai-model-about`, `test:ai-service`,
+    `test:ai-ui`, `test:panel-contrast-ui`.
+  - What the context holds, and compacting (user 2026-12-30; after Claude Code,
+    Codex, OpenCode; `lib/assistant/compact.js`): a ring beside the model
+    (`ContextUsage.jsx`; a number where the limit is not known) with what the
+    document, the files and the talk take. `used` on an answer: the service's
+    own count (`stream_options.include_usage`, asked without it where refused;
+    Mistral does not know the field) shared out over our estimates (`parts`);
+    the talk is counted as it is now. `/compact [what to keep]`, the button, or
+    by itself: over 80 % or when messages would be left out, and once more after
+    a `too-long` where nobody said the limit. The older part → a summary
+    (`chat.compacts: [{ upto, text }]`; every message stays in the file and on
+    screen), sent in the system text as `<earlier>`; whole exchanges stay word
+    for word (≤ 15 000 tokens or 15 %, the last one always). A question changed
+    above a summary takes it out of force (`inForce`). A talk too long for one
+    request goes in parts, each with the summary so far. Not when it would save
+    little; not again after two failures in a row (then the oldest messages are
+    left out, as before). What a summary must hold: Settings › 提示词 ›
+    压缩对话. No switch to turn it off. Locked by `test:chat-compact`,
+    `test:ai-compact-ui`.
   - Several at once (user 2026-12-26: neither could be opened twice; VS Code,
     Cursor): both panes have a row of tabs with + (`PaneTabs.jsx`). A hidden
     one goes on; a dot = being answered / something new (an answer, a bell).
@@ -3943,7 +4048,7 @@ guide/                 VitePress user tutorial + versioned current-app screensho
     `{文件}` and `{file}` alike; a text without its main token gets the content
     at the end. Fixed, and said on the page: the rewrite's output rules (the
     card replaces text with the answer) and the chat's safety line.
-  Not done: per-change review of an Agent's edits (PRD 4.4), phones. Locked by `test:ai-service`, `test:ai-chats`, `test:ai-office`, `test:ai-ui`, `test:ai-files-ui`,
+  Not done: per-change review of an Agent's edits (PRD 4.4), phones. Locked by `test:ai-service`, `test:ai-chats`, `test:ai-office`, `test:ai-ui`, `test:ai-files-ui`, `test:ai-compact-ui`,
   `test:assistant-core`, `test:prompt-settings-ui`, `test:terminal-commands`,
   `test:terminal-ui` (a
   stand-in `ssh` / `herdr`; PowerShell on Windows), `test:panel-contrast-ui`.

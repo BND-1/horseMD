@@ -209,11 +209,27 @@
 /* Just put into the document. */
 .milkdown .ProseMirror .hm-note-fresh { border-radius: 3px; animation: hm-note-fresh 4.2s ease-out both; }
 @keyframes hm-note-fresh { 0%, 45% { background: color-mix(in srgb, var(--accent) 24%, transparent); } 100% { background: transparent; } }
-.hm-chat-composer { position: relative; flex: 0 0 auto; width: calc(100% - 24px); max-width: 772px; margin: 0 auto 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-elevated); }
-.hm-chat-composer:focus-within { border-color: var(--accent); }
-.hm-chat-composer textarea { display: block; width: 100%; max-height: 180px; padding: 10px 12px 4px; border: 0; outline: 0; resize: none; background: none; color: var(--text); font: inherit; font-size: 13.5px; line-height: 1.6; }
+.hm-chat-composer { position: relative; flex: 0 0 auto; width: calc(100% - 24px); max-width: 772px; margin: 0 auto 12px; border: 1px solid var(--border); border-radius: 18px; background: var(--bg-elevated); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.045); transition: border-color 0.15s; }
+.hm-chat-composer:focus-within { border-color: color-mix(in srgb, var(--text) 26%, var(--border)); }
+.hm-chat-composer textarea { display: block; width: 100%; max-height: 180px; padding: 12px 15px 4px; border: 0; outline: 0; resize: none; background: none; color: var(--text); font: inherit; font-size: 13.5px; line-height: 1.6; }
 .hm-chat-composer textarea::placeholder { color: var(--panel-faint); }
-.hm-chat-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 4px 8px 8px; }
+/* One line at any width: the model's name gives way; in a narrow panel the
+   arrows and the words of 填入批注 go too. */
+.hm-chat-composer { container-type: inline-size; }
+@container (max-width: 390px) {
+  .hm-chat-bar .hm-chat-service-button > svg, .hm-chat-bar .hm-chat-fill > span { display: none; }
+  .hm-chat-bar .hm-chat-fill { padding: 0 4px; }
+  .hm-chat-bar .hm-chat-service-button { padding: 0 5px; }
+  .hm-chat-bar { gap: 0; }
+  .hm-chat-bar .hm-chat-service { min-width: 40px; }
+  .hm-chat-bar .hm-chat-usage > button { padding: 0 3px; }
+  .hm-chat-bar .hm-chat-usage > button > svg { display: block; }
+  .hm-chat-bar .hm-chat-send { margin-left: 4px; }
+}
+.hm-chat-bar { display: flex; align-items: center; gap: 2px; padding: 4px 9px 9px; }
+.hm-chat-bar .hm-chat-send { flex: 0 0 auto; margin-left: 6px; }
+.hm-chat-bar .hm-chat-attach { flex: 0 0 auto; }
+.hm-chat-bar .hm-chat-fill { flex: 0 0 auto; }
 .hm-chat-chips { display: flex; flex-wrap: wrap; gap: 5px; max-height: 92px; padding: 9px 9px 0; overflow-y: auto; }
 .hm-chat-chip { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; height: 26px; padding: 0 3px 0 8px; border-radius: 8px; background: var(--hm-bubble); color: var(--text); font-size: 12px; }
 .hm-chat-chip > svg { flex: 0 0 auto; color: var(--icon); }
@@ -256,10 +272,13 @@
 .hm-chat-pick-foot { flex: 0 0 auto; display: flex; border-top: 1px solid var(--border-soft); }
 .hm-chat-pick-foot .hm-chat-menu-row { flex: 1; border-top: 0; }
 .hm-chat-pick-foot .hm-chat-menu-row + .hm-chat-menu-row { border-left: 1px solid var(--border-soft); }
-.hm-chat-service { min-width: 0; }
-.hm-chat-service-button { display: inline-flex; align-items: center; gap: 5px; max-width: 170px; height: 26px; padding: 0 6px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--panel-muted); font: inherit; font-size: 12px; cursor: pointer; }
-.hm-chat-service-button:is(:hover, [aria-expanded=true]) { background: var(--hover); color: var(--text); }
-.hm-chat-service-button > span:not(.sync-provider-mark) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-chat-service { flex: 0 1 auto; min-width: 64px; }
+.hm-chat-service-button { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 28px; padding: 0 7px; border: 0; border-radius: 8px; background: none; color: var(--panel-muted); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; transition: background 0.12s, color 0.12s; }
+.hm-chat-service-button:is(:hover, [aria-expanded=true]) { background: var(--hover-elevated); color: var(--text); }
+.hm-chat-service-button > span:not(.sync-provider-mark) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+body .hm-chat-service-button > .sync-provider-mark { flex: 0 0 auto; width: 16px; height: 16px; border: 0; background: none; box-shadow: none; }
+body .hm-chat-service-button > .sync-provider-mark.logo img { width: 15px; height: 15px; }
+[data-chat-service] { color: var(--text); }
 .hm-chat-service-button svg { flex: 0 0 auto; }
 .hm-chat-menu { position: absolute; z-index: 5; left: -1px; right: -1px; bottom: calc(100% + 6px); display: flex; flex-direction: column; max-height: min(420px, 60vh); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--popover-bg); box-shadow: var(--surface-shadow); overflow: hidden; }
 .hm-chat-menu-list { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 6px; }
@@ -275,7 +294,53 @@
 .hm-chat-menu-row { flex: 0 0 auto; display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 14px; border: 0; border-top: 1px solid var(--border-soft); background: none; color: var(--text); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
 .hm-chat-menu-row:hover { background: var(--hover-elevated); }
 .hm-chat-menu-row svg { color: var(--icon); }
-.hm-chat-models { flex: 0 0 auto; padding: 10px; border-top: 1px solid var(--border-soft); }
+.hm-chat-menu-item:not([aria-selected]):hover:enabled { background: var(--hover-elevated); }
+.hm-chat-service-button strong { flex: 0 0 auto; color: var(--text); font-weight: 500; }
+.hm-chat-service-button > svg { opacity: 0.85; }
+:is(.hm-chat-service-menu, .hm-chat-setting-menu) { left: auto; border-color: var(--border-soft); border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.13), 0 2px 6px rgba(0, 0, 0, 0.05); font-size: 13px; }
+.hm-chat-service-menu { width: min(290px, calc(100% + 2px)); max-height: min(400px, 60vh); bottom: calc(100% + 8px); }
+.hm-chat-service-menu .hm-chat-menu-label { display: flex; align-items: center; gap: 6px; padding: 6px 9px 5px; font-weight: 500; }
+body .hm-chat-service-menu .hm-chat-menu-label .sync-provider-mark { width: 15px; height: 15px; border: 0; background: none; box-shadow: none; }
+.hm-chat-service-menu [role=presentation] + [role=presentation] { margin-top: 6px; }
+:is(.hm-chat-service-menu, .hm-chat-setting-menu) .hm-chat-menu-item { min-height: 32px; padding: 4px 9px; border-radius: 9px; }
+:is(.hm-chat-service-menu, .hm-chat-setting-menu) .hm-chat-menu-item > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.hm-chat-service-menu, .hm-chat-setting-menu) [aria-checked=true] > svg { color: var(--text); }
+:is(.hm-chat-service-menu, .hm-chat-setting-menu) .hm-chat-menu-item:focus-visible { outline: 0; background: var(--hover-elevated); }
+.hm-chat-more-models { color: var(--panel-muted); font-size: 12px; }
+.hm-chat-model-search { flex: 0 0 auto; margin: 8px 8px 2px; background: none; }
+.hm-chat-service-error { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 9px 14px 10px; border-top: 1px solid var(--border-soft); color: var(--panel-danger); font-size: 12px; line-height: 1.5; }
+.hm-chat-service-error > span { flex: 1 0 100%; }
+/* What the model lets the user set, beside its name. */
+.hm-chat-setting { position: relative; flex: 0 0 auto; }
+.hm-chat-setting-menu { right: 0; bottom: calc(100% + 18px); width: max-content; min-width: 136px; max-width: 250px; }
+.hm-chat-setting-menu small { margin-left: 8px; }
+.hm-chat-service-button svg circle { fill: none; stroke: color-mix(in srgb, var(--page-text, var(--text)) 24%, transparent); stroke-width: 2; }
+.hm-chat-service-button svg circle.used { stroke: var(--panel-muted); stroke-linecap: round; }
+.hm-chat-service-button[data-full=true] svg circle.used { stroke: var(--panel-selected); }
+.hm-chat-usage { position: relative; flex: 0 0 auto; }
+.hm-chat-usage > button { padding: 0 6px; }
+.hm-chat-bar .hm-chat-usage > button > svg { display: block; opacity: 1; }
+.hm-chat-usage-menu { left: auto; right: -40px; bottom: calc(100% + 18px); width: 236px; border-color: var(--border-soft); border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.13), 0 2px 6px rgba(0, 0, 0, 0.05); font-size: 12.5px; }
+.hm-chat-usage-head { display: flex; justify-content: space-between; margin: 0; padding: 12px 14px 0; color: var(--text); }
+.hm-chat-usage-head strong { font-weight: 500; font-variant-numeric: tabular-nums; }
+.hm-chat-usage-bar { height: 4px; margin: 9px 14px 0; border-radius: 2px; background: color-mix(in srgb, var(--text) 13%, transparent); overflow: hidden; }
+.hm-chat-usage-bar i { display: block; height: 100%; border-radius: 2px; background: var(--panel-muted); }
+.hm-chat-usage-menu dl { margin: 9px 0 0; padding: 0 14px; }
+.hm-chat-usage-menu dl > div { display: flex; justify-content: space-between; line-height: 23px; color: var(--panel-muted); }
+.hm-chat-usage-menu dd { margin: 0; color: var(--text); font-variant-numeric: tabular-nums; }
+.hm-chat-usage-note { margin: 5px 0 0; padding: 0 14px 11px; color: var(--panel-muted); font-size: 11.5px; line-height: 1.55; }
+.hm-chat-menu-row:disabled { color: var(--panel-faint); cursor: default; }
+.hm-chat-menu-row:disabled:hover { background: none; }
+/* The summary stands for what is above this line. */
+.hm-chat-compact { margin: 4px 0 18px; }
+.hm-chat-compact > button { display: flex; align-items: center; gap: 7px; width: 100%; padding: 3px 0; border: 0; background: none; color: var(--panel-muted); font: inherit; font-size: 12px; cursor: pointer; }
+.hm-chat-compact > button::before, .hm-chat-compact > button::after { content: ''; flex: 1; height: 1px; background: var(--border-soft); }
+.hm-chat-compact > button:hover { color: var(--text); }
+.hm-chat-compact small { font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.hm-chat-compact-text { margin-top: 8px; padding: 10px 14px; border: 1px solid var(--border-soft); border-radius: 12px; font-size: 13px; }
+.hm-chat-packing { margin: 0 0 14px; color: var(--panel-muted); font-size: 12.5px; text-align: center; }
+.hm-chat-dots em { margin-left: 4px; color: var(--panel-muted); font-size: 12.5px; font-style: normal; }
+.hm-chat-menu-hint { margin: 0; padding: 0 14px 11px; color: var(--panel-muted); font-size: 11.5px; line-height: 1.55; }
 .hm-chat-logos { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 190px; margin-bottom: 6px; }
 .hm-chat-send { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 .hm-chat-send i { width: 10px; height: 10px; border-radius: 2.5px; background: currentColor; }

@@ -13,6 +13,7 @@ import remarkMath from 'remark-math'
 import { remarkMathFlow } from './math-flow.js'
 import { svgCodeImage } from '../components/editor-html.js'
 import { isPlantumlLanguage, renderPlantumlForExport } from './plantuml.js'
+import { isMarkmapLanguage, renderMarkmapForExport } from './markmap.js'
 import { renderMermaidForExport } from '../components/editor-mermaid.js'
 import { plainAlignedImages } from './aligned-image.js'
 import { plainAlignedBlocks } from './aligned-block.js'
@@ -127,7 +128,7 @@ export async function collectPandocFigures(markdown, { format, sourcePath = null
     const end = endOf(node)
     if (Number.isInteger(start) && Number.isInteger(end)) {
       const lang = String(node.lang || '').toLowerCase()
-      if (node.type === 'code' && (lang === 'mermaid' || lang === 'svg' || isPlantumlLanguage(lang))) {
+      if (node.type === 'code' && (lang === 'mermaid' || lang === 'svg' || isPlantumlLanguage(lang) || isMarkmapLanguage(lang))) {
         found.push({ kind: isPlantumlLanguage(lang) ? 'plantuml' : lang, start, end, code: node.value || '' })
         return
       }
@@ -155,6 +156,9 @@ export async function collectPandocFigures(markdown, { format, sourcePath = null
         image = svg ? svgCodeImage(svg) : null
       } else if (item.kind === 'plantuml') {
         const svg = await renderPlantumlForExport(item.code)
+        image = svg ? svgCodeImage(svg) : null
+      } else if (item.kind === 'markmap') {
+        const svg = await renderMarkmapForExport(item.code)
         image = svg ? svgCodeImage(svg) : null
       } else if (item.kind === 'svg') {
         image = svgCodeImage(item.code)

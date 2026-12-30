@@ -5,6 +5,7 @@ import { conflictCopyName, conflictSuffixFor } from './sync/conflict-name.js'
 import { writeFileAtomic } from './atomic-write.js'
 import { networkVolumes } from './network-volume.js'
 import { findMovedFile } from './moved-file.js'
+import { findNote, listVault } from './note-folder.js'
 import { compareTreeNodes } from '../shared/natural-compare.js'
 import { historyStore, recordBeforeSave, recordBeforeTrash, recordManualSave } from './history/history-service.js'
 
@@ -220,6 +221,14 @@ export function registerFileSystemIpc(ipcMain, { shell, markdownPattern, network
 
   ipcMain.handle('fs:listFiles', async (_event, root) =>
     listMarkdownFiles(root, { showHidden, markdownPattern })
+  )
+
+  // `[[笔记]]` beyond the workspace's list (note-folder.js).
+  ipcMain.handle('fs:noteVault', async (_event, docPath, roots) =>
+    listVault(docPath, { roots: Array.isArray(roots) ? roots : [], markdownPattern, showHidden, isNetworkPath: async (path) => network.isNetworkPath(path) }).catch(() => null)
+  )
+  ipcMain.handle('fs:findNote', async (_event, docPath, target, roots) =>
+    findNote(docPath, target, { roots: Array.isArray(roots) ? roots : [], markdownPattern, showHidden }).catch(() => null)
   )
 
   ipcMain.handle('fs:openFolderTree', async (_event, dir) => ({

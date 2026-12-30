@@ -1,6 +1,8 @@
 // What `[[…]]` links are looked up in, for every editor of this window: the
-// Markdown files of the workspace (useWorkspace.js), and for a document that
-// is in none of its folders the files beside it.
+// Markdown files of the workspace (useWorkspace.js), those of the vault the
+// document is in when the workspace does not hold all of it
+// (main/note-folder.js), and for a document that is in no workspace folder the
+// files beside it.
 import { dirName, normalizePathKey } from '../paths.js'
 import { isOtherFile, resolveWikiPath, splitWikiTarget } from './wiki-links.js'
 
@@ -31,6 +33,7 @@ export function setWikiLinksEnabled(value) {
 // `ready` false: the folders are still being read (minutes over a share).
 export function setWikiWorkspace(nextFiles, nextRoots, ready) {
   files = nextFiles
+  if (nextRoots.join('\n') !== roots.join('\n')) vaults.clear()
   roots = nextRoots
   listed = ready
   tell()
@@ -56,21 +59,45 @@ function filesBeside(docPath) {
   }
   return beside.get(dir)
 }
+// The document's vault: { root, covered, files, complete, ms }, null when it is
+// in none; undefined while it is read. By the document's folder.
+const vaults = new Map()
+const readVault = (dir, docPath) => {
+  const started = Date.now()
+  return Promise.resolve(window.api.noteVault(docPath, roots)).catch(() => null)
+    .then((vault) => { vaults.set(dir, vault && { ...vault, ms: Date.now() - started, docPath }); tell() })
+}
+function vaultAround(docPath) {
+  if (!docPath || !window.api?.noteVault) return null
+  const dir = dirName(docPath)
+  if (!vaults.has(dir)) {
+    vaults.set(dir, undefined)
+    readVault(dir, docPath)
+  }
+  return vaults.get(dir)
+}
+
 // Files made or renamed elsewhere: read again when the window comes back (what
-// was known stands until then).
+// was known stands until then); not a vault that took long.
 if (typeof window !== 'undefined') {
-  window.addEventListener('focus', () => { for (const dir of beside.keys()) readBeside(dir) })
+  window.addEventListener('focus', () => {
+    for (const dir of beside.keys()) readBeside(dir)
+    for (const [dir, vault] of vaults) if (vault && !vault.covered && vault.ms < 2000) readVault(dir, vault.docPath)
+  })
 }
 
 // → { state: 'found', path, anchor } (path '' = this document),
-//   'missing', or 'unknown' (cannot be told yet, or not a Markdown file).
+//   'missing', or 'unknown' (cannot be told yet, or not a Markdown file; a
+//   click looks for it).
 export function lookUpWikiLink(target, docPath) {
   const { path, anchor } = splitWikiTarget(target)
   if (!path) return { state: 'found', path: '', anchor }
+  const vault = vaultAround(docPath)
   const outside = Boolean(docPath) && !inWikiWorkspace(docPath)
   const near = outside ? filesBeside(docPath) : []
-  const found = (near?.length && resolveWikiPath(path, docPath, near)) || resolveWikiPath(path, docPath, files)
+  const found = resolveWikiPath(path, docPath, vault?.files) || resolveWikiPath(path, docPath, near) || resolveWikiPath(path, docPath, files)
   if (found) return { state: 'found', path: found, anchor }
-  const sure = near && listed && (outside || files.length > 0) && files.length <= LIST_LIMIT && !isOtherFile(path)
-  return { state: sure ? 'missing' : 'unknown', path, anchor }
+  // All of what it can be in was read.
+  const known = listed && files.length <= LIST_LIMIT && (vault ? vault.complete && (!vault.covered || files.length > 0) : vault === null && !outside && files.length > 0)
+  return { state: known && !isOtherFile(path) ? 'missing' : 'unknown', path, anchor }
 }

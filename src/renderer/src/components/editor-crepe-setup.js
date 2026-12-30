@@ -22,6 +22,7 @@ import { LanguageDescription, LanguageSupport, StreamLanguage } from '@codemirro
 import remarkFrontmatter from 'remark-frontmatter'
 import { tabAtCursorKeymap } from './editor-codeblock-tab.js'
 import { codeWrapExtension } from '../lib/code-wrap.js'
+import { codeFindExtension, findPlugin } from './editor-find.js'
 import { renderHtmlNodeView, remarkMergeInlineHtml } from './editor-html.js'
 import { createAngleAutolinkInputPlugin, remarkUnwrapNonAsciiAutolinks } from './editor-autolink.js'
 import { remarkPreserveLiteralTripleBacktickTextBlocks } from './editor-literal-backticks.js'
@@ -31,6 +32,8 @@ import { remarkLatexDelimiters } from '../lib/latex-delimiters.js'
 import { remarkMathFlow } from '../lib/math-flow.js'
 import { plantumlPreview } from './editor-plantuml.js'
 import { isPlantumlLanguage } from '../lib/plantuml.js'
+import { markmapPreview } from './editor-markmap.js'
+import { isMarkmapLanguage } from '../lib/markmap.js'
 import { isSvgCodeLanguage, requestSvgCodeBlockScan, svgCodePreviewHtml } from './editor-svg-codeblock.js'
 import {
   tableBreakKeymap,
@@ -91,6 +94,7 @@ import { installInlineSerializer } from '../lib/inline-serializer.js'
 import { remarkTaskParagraphPosition } from '../lib/remark-task-paragraph-position.js'
 import { inlineCodeAtomsPlugin } from './editor-inline-code-atoms.js'
 import { textblockNewlinesPlugin } from './editor-textblock-newlines.js'
+import { emptyLineBreaksPlugin } from './editor-empty-line-breaks.js'
 import { createListTypeSyncPlugin } from '../lib/list-type-sync.js'
 import { listIndentKeymap, listMarkerInItemPlugin } from './editor-list-indent.js'
 import { autolinkSafeLinkHandler, deleteStringifyHandler, emphasisStringifyHandler, safeTrailingWhitespaceTextHandler, strongStringifyHandler, tableStringifyHandler, taskListItemStringifyHandler } from '../lib/remark-text-handler.js'
@@ -105,7 +109,7 @@ import {
   remarkReconstructSubstitution
 } from './editor-criticmarkup-plugins.js'
 
-// "Mermaid" and "PlantUML" entries for the code-block language picker. They have no real
+// "Mermaid", "PlantUML" and "Markmap" entries for the code-block language picker. They have no real
 // CodeMirror language; the picker only needs a language descriptor so users can
 // choose them directly.
 const plainLanguage = (name, alias) => LanguageDescription.of({
@@ -129,6 +133,7 @@ const plainLanguage = (name, alias) => LanguageDescription.of({
 })
 const mermaidLanguage = plainLanguage('Mermaid', ['mermaid', 'mmd'])
 const plantumlLanguage = plainLanguage('PlantUML', ['plantuml', 'puml'])
+const markmapLanguage = plainLanguage('Markmap', ['markmap'])
 
 export function applyImageText(ctx, tt) {
   try {
@@ -217,7 +222,7 @@ export function createConfiguredCrepe({
         previewToggleText: (previewOnly) =>
           previewOnly ? t('mermaid.editCode') : t('mermaid.hideCode'),
         // 代码块自动换行 (Settings, on by default like Typora).
-        extensions: [tabAtCursorKeymap, codeWrapExtension]
+        extensions: [tabAtCursorKeymap, codeWrapExtension, codeFindExtension]
       },
       [Feature.Latex]: {
         katexOptions: {
@@ -286,7 +291,7 @@ export function createConfiguredCrepe({
       })
       return {
         ...v,
-        languages: [mermaidLanguage, plantumlLanguage, ...(svgLanguage ? [svgLanguage] : []), ...(v.languages || [])],
+        languages: [mermaidLanguage, plantumlLanguage, markmapLanguage, ...(svgLanguage ? [svgLanguage] : []), ...(v.languages || [])],
         renderPreview: (language, text, setPreview) => {
           // The language or text of a block changed: its 图/代码 switch follows.
           requestSvgCodeBlockScan()
@@ -295,6 +300,7 @@ export function createConfiguredCrepe({
           }
           if (isSvgCodeLanguage(language)) return svgCodePreviewHtml(text, t)
           if (isPlantumlLanguage(language)) return plantumlPreview(text, setPreview, t)
+          if (isMarkmapLanguage(language)) return markmapPreview(text, setPreview, t)
           return prevRender ? prevRender(language, text, setPreview) : null
         },
         previewOnlyByDefault: true,
@@ -338,6 +344,8 @@ export function createConfiguredCrepe({
       insertSpotPlugin(),
       // New texts of notes, put in from a chat answer (editor-note-edits.js).
       noteEditsPlugin(),
+      // The matches of find (editor-find.js).
+      findPlugin(),
       // Centred / right-aligned paragraphs and headings (`<p align>`): Enter
       // carries the alignment, a block HTML cannot write loses it.
       blockAlignPlugin({
@@ -406,7 +414,9 @@ export function createConfiguredCrepe({
       createMathBlockPromotionPlugin(),
       createListTypeSyncPlugin(),
       inlineCodeAtomsPlugin(),
-      textblockNewlinesPlugin()
+      textblockNewlinesPlugin(),
+      // An empty line inside a paragraph is written `\`, not `&#10;`.
+      emptyLineBreaksPlugin({ isProgrammaticChange, softBreaksShown: () => document.body.classList.contains('hm-preserve-soft-breaks') })
     ])
 
     ctx.update(remarkStringifyOptionsCtx, (opts) => ({

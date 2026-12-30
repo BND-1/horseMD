@@ -153,7 +153,7 @@ async function main(eol, name) {
 
   // None: says so, makes no file. Made by someone, it is a link like the others.
   await click(await at('还没写的'))
-  await until(`[...document.querySelectorAll('.toast, .hm-toast')].some((n) => n.innerText.includes('工作区里没找到「还没写的」'))`, 'says it is not there')
+  await until(`[...document.querySelectorAll('.toast, .hm-toast')].some((n) => n.innerText.includes('没找到「还没写的」'))`, 'says it is not there')
   assert.ok((await activeTab()).includes('来源'))
   await writeFile(join(vault, '别处', '还没写的.md'), '# 写了\n')
   await until(`!${editor}.querySelector('a.hm-wiki-link.is-missing')`, 'found once it is there', 20_000)
@@ -330,7 +330,41 @@ async function others() {
   console.log('ok   reading mode, setting')
 }
 
-const parts = { LF: () => main('\n', 'LF'), CRLF: () => main('\r\n', 'CRLF'), edges, others }
+// The file is in another folder of the notes (user report 2026-12-30:
+// Obsidian finds it): the document open by itself, or only its part of the
+// vault in the workspace; with and without `.obsidian`.
+async function folders() {
+  const DOC = '# 来源\n\n- [[2026-06-04-专利评审]] 甲\n- [[没有的]] 乙\n- [[专利/2026-06-04-专利评审|例会]] 丙\n\n尾巴\n'
+  for (const [name, { vault, workspace, missing }] of Object.entries({
+    'alone, a vault': { vault: true, workspace: null, missing: ['没有的 ✗'] },
+    'alone, no vault': { vault: false, workspace: null, missing: [] },
+    'a part of the vault in the workspace': { vault: true, workspace: 'projects', missing: ['没有的 ✗'] },
+    'all of it in the workspace': { vault: false, workspace: '', missing: ['没有的 ✗'] }
+  })) {
+    const home = join(root, `f-${name.replace(/\W+/g, '-')}`, 'wiki_daily')
+    await mkdir(join(home, 'projects', 'company'), { recursive: true }); await mkdir(join(home, 'events', '专利'), { recursive: true })
+    if (vault) await mkdir(join(home, '.obsidian'))
+    const file = join(home, 'projects', 'company', '专利评审.md')
+    await writeFile(file, DOC); await writeFile(join(home, 'events', '专利', '2026-06-04-专利评审.md'), '# 评审\n')
+    await launch(file, { folders: workspace === null ? [] : [join(home, workspace)] })
+    if (missing.length) await until(`${editor}.querySelector('a.hm-wiki-link.is-missing')`, `${name}: looked through`)
+    else await sleep(1000)
+    assert.deepEqual((await links()).filter((text) => text.endsWith('✗')), missing, name)
+    for (const words of ['2026-06-04', '例会']) {
+      await click(await at(words))
+      await until(`${editor}?.querySelector('h1')?.textContent === '评审'`, `${name}: ${words} opens`)
+      await js(`[...document.querySelectorAll('.tab')].find((t) => t.innerText.trim().startsWith('专利评审')).click()`)
+      await until(`${editor}?.querySelector('h1')?.textContent === '来源'`, 'back'); await sleep(300)
+    }
+    await click(await at('没有的'))
+    await until(`[...document.querySelectorAll('.toast, .hm-toast')].some((n) => n.innerText.includes('没找到「没有的」'))`, `${name}: says so`)
+    assert.equal(await readFile(file, 'utf8'), DOC)
+    await stop()
+    console.log(`ok   another folder: ${name}`)
+  }
+}
+
+const parts = { folders, LF: () => main('\n', 'LF'), CRLF: () => main('\r\n', 'CRLF'), edges, others }
 try {
   for (const part of (process.env.PART || Object.keys(parts).join()).split(',')) await parts[part]()
   console.log("PASS wiki links UI: [[笔记]] drawn, opened, edited and saved as written")

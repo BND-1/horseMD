@@ -15,6 +15,7 @@ import { enableSelectionToolbar, launchBuiltElectron, stopBuiltElectron } from '
 import { pressKey, typeTextLikeUser } from './lib/human-input.mjs'
 import { sleep } from './lib/cdp.mjs'
 import { startMockAi } from './lib/mock-ai-server.mjs'
+import { dragProblems } from './lib/drag-region.mjs'
 
 const root = await mkdtemp(join(tmpdir(), 'horsemd-panel-contrast-'))
 const profileDir = join(root, 'profile')
@@ -493,13 +494,27 @@ const PANELS = {
     await until(`Boolean(document.querySelector('[data-chat-commands]'))`, 'no commands')
     return `[document.querySelector('[data-chat-commands]')]`
   },
-  'chat models': async () => {
+  'chat service': async () => {
     await evaluate(`Boolean(document.querySelector('.hm-chat-composer textarea')?.offsetParent) || document.querySelector('[data-assistant-toggle=chat]').click()`)
-    await evaluate(`Boolean(document.querySelector('.hm-chat-service-menu')) || document.querySelector('[data-chat-service]').click()`)
-    await until(`Boolean(document.querySelector('[data-chat-models]'))`, 'no service menu')
-    await evaluate(`document.querySelector('[data-chat-models]').click()`)
-    await until(`document.querySelectorAll('.hm-model-option').length > 0`, 'no models')
-    return `[document.querySelector('.hm-chat-service-menu')]`
+    await until(`Boolean(document.querySelector('[data-chat-service]')?.offsetParent)`, 'no service')
+    await evaluate(`document.querySelector('.hm-chat-service-menu') || document.querySelector('[data-chat-service]').click()`)
+    await until(`Boolean(document.querySelector('.hm-chat-service-menu[data-models=told]'))`, 'no service menu')
+    return `[document.querySelector('.hm-chat-service-menu'), document.querySelector('.hm-chat-bar')]`
+  },
+  'chat context': async () => {
+    await evaluate(`document.querySelector('.hm-chat-service-menu') && document.querySelector('[data-chat-service]').click()`)
+    await until(`Boolean(document.querySelector('[data-chat-usage] svg'))`, 'nothing counted')
+    await evaluate(`document.querySelector('.hm-chat-usage-menu') || document.querySelector('[data-chat-usage] > button').click()`)
+    await until(`Boolean(document.querySelector('.hm-chat-usage-menu'))`, 'no list')
+    return `[document.querySelector('.hm-chat-usage-menu'), document.querySelector('.hm-chat-bar')]`
+  },
+  'chat reasoning': async () => {
+    await evaluate(`document.querySelector('.hm-chat-usage-menu') && document.querySelector('[data-chat-usage] > button').click()`)
+    await evaluate(`document.querySelector('.hm-chat-service-menu') && document.querySelector('[data-chat-service]').click()`)
+    await until(`Boolean(document.querySelector('[data-chat-setting=thinking] > button'))`, 'no reasoning level')
+    await evaluate(`document.querySelector('.hm-chat-setting-menu') || document.querySelector('[data-chat-setting=thinking] > button').click()`)
+    await until(`Boolean(document.querySelector('.hm-chat-setting-menu'))`, 'no levels')
+    return `[document.querySelector('.hm-chat-setting-menu'), document.querySelector('.hm-chat-bar')]`
   },
   'terminal picker': async () => {
     await evaluate(`document.querySelector('[data-assistant-toggle=terminal]').click()`)
@@ -561,6 +576,7 @@ async function openAiSettings() {
 const failures = []
 let checked = 0
 const ai = await startMockAi()
+ai.state.models = [{ id: 'mock', context_length: 131072 }, { id: 'mock-large' }, { id: 'mock-small' }, { id: 'mock-embedding-1' }]
 ai.state.answer = (asked) => asked.includes('<notes>') ? 'Done.\n\n<edit n="1">**new** words</edit>\n<edit n="2"></edit>' : '## Title\n\n**Bold** and `code`, a [link](https://example.com).\n\n> quote 18\n\n| a |\n| - |\n| 1 |'
 try {
   await send('Emulation.setFocusEmulationEnabled', { enabled: true })
@@ -593,6 +609,8 @@ try {
       try {
         const nodes = await show()
         found = await evaluate(`__panelContrast(${nodes})`)
+        // Nothing in it lies on a place the window is dragged by (#220).
+        if (look === LOOKS[0]) for (const name of await evaluate(dragProblems(`(${nodes}).filter(Boolean)`))) failures.push({ look: look.label, panel, name: `moves the window: ${name}`, ratio: 0, need: 0 })
       } catch (error) {
         failures.push({ look: look.label, panel, name: error.message, ratio: 0, need: 0 })
         await closeAll()

@@ -343,7 +343,7 @@ try {
   ai.state.answer = () => '一句话总结。'
   await click(field)
   await type('/')
-  await until(`document.querySelectorAll('[data-chat-command]').length === 20`, 'all commands')
+  await until(`document.querySelectorAll('[data-chat-command]').length === 21`, 'all commands')
   assert.ok(!/chat\.cmd/.test(await js(`document.querySelector('[data-chat-commands]').innerText`)))
   await shot('commands')
   await key('Escape', 'Escape')
@@ -403,10 +403,14 @@ try {
   await type('/模型')
   await key('Enter', 'Enter', 0, '\r')
   await until(`document.querySelector('.hm-chat-service-menu')`, 'service menu')
-  await click('[data-chat-models]')
-  await until(`document.querySelectorAll('.hm-chat-models .hm-model-option').length === 2`, 'models in the chat')
+  // The models are a list; what a model lets the user set stands beside its
+  // name (user 2026-12-30), a list each.
+  await until(`document.querySelectorAll('.hm-chat-service-menu [data-model]').length === 2`, 'models in the chat')
+  assert.deepEqual(await js(`[document.activeElement.dataset.model, document.activeElement.ariaChecked]`), ['mock-large', 'true'])
   await shot('models')
-  await click('.hm-chat-models [data-model=mock-small]')
+  await key('ArrowDown', 'ArrowDown')
+  assert.equal(await js(`document.activeElement.dataset.model`), 'mock-small')
+  await click('.hm-chat-service-menu [data-model=mock-small]')
   await until(`document.querySelector('[data-chat-service]').innerText.trim() === 'mock-small' && !document.querySelector('.hm-chat-service-menu')`, 'model changed')
   await click(field)
   await type('你好')
@@ -414,6 +418,101 @@ try {
   await until(`document.querySelector('.hm-chat-answer')?.dataset.state === 'done'`, 'answer of the other model')
   assert.equal(lastRequest().model, 'mock-small')
   assert.equal(await js(`document.querySelector('.hm-chat-answer .hm-chat-from').innerText.trim()`), 'mock-small')
+  // How hard it reasons and how much goes along: a service that names its
+  // models only, then one that says what they have.
+  const enter = async (name) => { await click(`[data-chat-setting=${name}] > button`); await until(`document.querySelector('[data-chat-setting=${name}] [data-choice]')`, `the choices of ${name}`) }
+  const choose = async (name, choice) => { await enter(name); await click(`[data-chat-setting=${name}] [data-choice="${choice}"]`); await until(`document.querySelector('[data-chat-setting=${name}]').dataset.value === '${choice}' && !document.querySelector('.hm-chat-setting-menu')`, `${name} ${choice}`) }
+  const choices = async (name) => {
+    await enter(name)
+    const all = await js(`[[...document.querySelectorAll('[data-choice]')].map((n) => n.dataset.choice), document.querySelector('[data-choice][aria-checked=true]').dataset.choice, document.activeElement.dataset.choice]`)
+    assert.equal(all[2], all[1], 'the keyboard is on the choice in force')
+    await key('Escape', 'Escape')
+    assert.equal(await js(`document.activeElement === document.querySelector('[data-chat-setting=${name}] > button')`), true, 'and back on the button')
+    return all[0]
+  }
+  const now = (name) => js(`document.querySelector('[data-chat-setting=${name}]')?.dataset.value ?? null`)
+  const oneLine = () => js(`(() => { const bar = document.querySelector('.hm-chat-bar').getBoundingClientRect(); return bar.height < 46 && [...document.querySelectorAll('.hm-chat-bar button')].every((n) => { const b = n.getBoundingClientRect(); return b.left >= bar.left && b.right <= bar.right }) })()`)
+  const told = () => until(`document.querySelector('[data-model-about=told]')`, 'asked the service')
+  assert.equal(lastRequest().reasoning_effort, undefined)
+  await told()
+  assert.deepEqual(await choices('thinking'), ['default', 'off', 'low', 'medium', 'high', 'max'])
+  assert.equal(await now('context'), null, 'the service does not say how much it holds: nothing to choose')
+  await choose('thinking', 'high')
+  assert.equal(await js(`document.querySelector('[data-chat-setting=thinking] > button').innerText.trim()`), '高')
+  // The keyboard goes down the list.
+  await enter('thinking'); await key('ArrowUp', 'ArrowUp')
+  assert.equal(await js(`document.activeElement.dataset.choice`), 'medium')
+  await shot('thinking')
+  await key('Escape', 'Escape')
+  // A length: chosen where the service says how much the model holds.
+  ai.state.models = [{ id: 'mock-large' }, { id: 'mock-small', context_window: 131072 }]
+  await click('[data-chat-service]')
+  await until(`document.querySelector('[data-chat-setting=context]')`, 'a length to choose')
+  await key('Escape', 'Escape')
+  await choose('context', 8192)
+  assert.equal(await js(`document.querySelector('[data-chat-setting=context] > button').innerText.trim()`), '8K')
+  assert.ok(await oneLine(), 'the bar is one line')
+  ai.state.answer = () => '长'.repeat(7000)
+  const counted = ai.state.count
+  ai.state.count = null // a service that does not count: by our own estimate
+  await click(field); await type('再想想'); await key('Enter', 'Enter', 0, '\r')
+  await until(`document.querySelectorAll('.hm-chat-answer[data-state=done]').length === 2`, 'thought')
+  assert.deepEqual([lastRequest().reasoning_effort, lastRequest().model, lastRequest().messages.length], ['high', 'mock-small', 4])
+  // The long answer does not fit beside the next question: summed up first
+  // (test-ai-compact-ui.mjs), nothing is left out without a word.
+  ai.state.answer = () => '一句话总结。'
+  await click(field); await type('还有呢'); await key('Enter', 'Enter', 0, '\r')
+  await until(`document.querySelectorAll('.hm-chat-answer[data-state=done]').length === 3`, 'answered within 8K')
+  assert.deepEqual(lastRequest().messages.map((m) => m.role), ['system', 'user'])
+  assert.equal(lastRequest().messages.at(-1).content, '还有呢')
+  assert.match(lastRequest().messages[0].content, /<earlier>\n一句话总结。\n<\/earlier>/)
+  assert.equal(await js(`document.querySelector('[data-chat-compact]').dataset.chatCompact`), '4')
+  ai.state.count = counted
+  await shot('context-cut')
+  await click(field); await type('/新对话'); await key('Enter', 'Enter', 0, '\r')
+  await until(`!document.querySelector('.hm-chat-answer')`, 'new conversation')
+  assert.deepEqual([await now('thinking'), await now('context')], ['high', '8192'])
+  assert.deepEqual((await js(`window.api.aiList().then((r) => [r.items[0].thinking, r.items[0].context])`)), ['high', 8192])
+  // Another model, whose service says what it has.
+  ai.state.models = [{ id: 'mock-told', context_window: 131072, effort: { supported_levels: ['low', 'max'] } }, { id: 'mock-plain', context_window: 32768, supports_reasoning: false }, { id: 'mock-small' }]
+  const swap = async (model) => {
+    await click('[data-chat-service]'); await until(`document.querySelector('[data-model=${model}]')`, `${model} in the list`)
+    await click(`[data-model=${model}]`)
+    await until(`document.querySelector('[data-chat-service]').title.endsWith('${model}') && !document.querySelector('.hm-chat-service-menu')`, model); await told()
+  }
+  await swap('mock-told')
+  assert.deepEqual(await choices('thinking'), ['default', 'off', 'low', 'max'])
+  assert.deepEqual(await choices('context'), ['default', '8192', '16384', '32768', '65536'])
+  assert.deepEqual([await now('thinking'), await now('context')], ['default', '8192'], 'a level it does not have is none')
+  await enter('context'); assert.match(await js(`document.querySelector('[data-choice=default]').innerText`), /用满上限 128K/)
+  await shot('told')
+  await key('Escape', 'Escape')
+  await swap('mock-plain')
+  assert.equal(await now('thinking'), null, 'a model without levels: nothing beside its name')
+  await swap('mock-small')
+  await choose('thinking', 'default'); await choose('context', 'default')
+  assert.deepEqual([await now('thinking'), await now('context')], ['default', 'default'], 'what it said a moment ago is kept')
+  // Many models: a field to find one; the list is asked for at every opening.
+  ai.state.models = ['mock-small', ...Array.from({ length: 30 }, (_, i) => `many-${i}`)].map((id) => ({ id }))
+  await click('[data-chat-service]'); await until(`document.querySelector('.hm-chat-model-search input')`, 'a field to find a model')
+  await click('.hm-chat-model-search input'); await type('many-27')
+  await until(`document.querySelectorAll('.hm-chat-service-menu [data-model]').length === 1`, 'found')
+  await shot('find-model')
+  await click('.hm-chat-service-menu [data-model=many-27]')
+  await until(`document.querySelector('[data-chat-service]').title.endsWith('many-27')`, 'picked')
+  await swap('mock-small')
+  ai.state.models = null
+  // The service refuses the key: said here, with the way to it; the choices stay.
+  ai.state.badKey = true
+  await click('[data-chat-service]'); await until(`document.querySelector('.hm-chat-service-error [data-chat-check]')`, 'the refusal')
+  assert.match(await js(`document.querySelector('.hm-chat-service-error').innerText`), /不接受这个 API key/)
+  assert.equal(await now('thinking'), 'default')
+  await shot('refused')
+  ai.state.badKey = false
+  await click('[data-about-again]'); await until(`!document.querySelector('.hm-chat-service-error')`, 'asked again')
+  await key('Escape', 'Escape')
+  await click('.hm-pane-tab.active [data-pane-tab-close]')
+  await until(`document.querySelectorAll('.hm-chat-answer').length === 3`, 'back in the other conversation')
   await sleep(700) // kept
   await stopBuiltElectron(app)
 

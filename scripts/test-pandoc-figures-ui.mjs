@@ -28,7 +28,8 @@ const source = [
   '![照片](img/photo.png)', '',
   '```mermaid', 'this is not a diagram', '```', '',
   '```js', 'const x = 1', '```', '',
-  '```plantuml', '甲 -> 乙 : 画成图', '```', ''
+  '```plantuml', '甲 -> 乙 : 画成图', '```', '',
+  '```markmap', '# 根', '- 甲', '- 乙', '```', ''
 ].join('\n')
 await fs.writeFile(doc, source)
 // Fake pandoc: version / extensions, else stdin + the PNGs of the first
@@ -98,16 +99,16 @@ try {
   await waitFor(`Boolean([...document.querySelectorAll('.ProseMirror')].find((n) => n.offsetParent)?.textContent.includes('图形'))`, 'editor')
   await mainEval(`(() => { const { shell } = require('electron'); shell.openPath = async () => ''; shell.showItemInFolder = () => {}; return 1 })()`)
 
-  // 1. Word: five figures become PNG images; the rest is untouched.
+  // 1. Word: six figures become PNG images; the rest is untouched.
   const word = await exportAs('Word (.docx)…', 'word.docx')
   const images = [...word.markdown.matchAll(/!\[([^\]]*)\]\(<([^>]+)>(?: "([^"]*)")?\)/g)].map((m) => ({ alt: m[1], path: m[2], title: m[3] || '' }))
-  assert.deepEqual(images.map((image) => image.path), ['horsemd-figure-001.png', 'horsemd-figure-002.png', 'horsemd-figure-003.png', 'horsemd-figure-004.png', 'horsemd-figure-005.png'])
+  assert.deepEqual(images.map((image) => image.path), ['horsemd-figure-001.png', 'horsemd-figure-002.png', 'horsemd-figure-003.png', 'horsemd-figure-004.png', 'horsemd-figure-005.png', 'horsemd-figure-006.png'])
   assert.deepEqual(images[3], { alt: '矢量 图', path: 'horsemd-figure-004.png', title: '说明' }, 'the .svg image keeps alt and title')
-  assert.ok(!/```svg|```plantuml|<svg|flowchart LR|img\/pic\.svg/.test(word.markdown), 'figure sources replaced')
+  assert.ok(!/```svg|```plantuml|```markmap|<svg|flowchart LR|img\/pic\.svg/.test(word.markdown), 'figure sources replaced')
   assert.ok(word.markdown.includes('![照片](img/photo.png)'), 'a PNG image is untouched')
   assert.ok(word.markdown.includes('```mermaid\nthis is not a diagram\n```'), 'an invalid diagram keeps its source')
   assert.ok(word.markdown.includes('```js\nconst x = 1\n```'), 'ordinary code is untouched')
-  assert.equal(word.files.length, 5, 'five PNGs on the resource path')
+  assert.equal(word.files.length, 6, 'six PNGs on the resource path')
   for (const [name, size, head] of word.files) {
     assert.match(name, /^horsemd-figure-00\d\.png$/)
     assert.equal(head, '89504e470d0a1a0a', `${name} is a PNG`)
@@ -124,7 +125,7 @@ try {
   const tex = await exportAs('LaTeX (.tex)…', 'paper.tex')
   assert.ok(tex.markdown.includes('![](<paper-figures/horsemd-figure-001.png>)'))
   const kept = await fs.readdir(join(outDir, 'paper-figures'))
-  assert.deepEqual(kept.sort(), ['horsemd-figure-001.png', 'horsemd-figure-002.png', 'horsemd-figure-003.png', 'horsemd-figure-004.png', 'horsemd-figure-005.png'])
+  assert.deepEqual(kept.sort(), ['horsemd-figure-001.png', 'horsemd-figure-002.png', 'horsemd-figure-003.png', 'horsemd-figure-004.png', 'horsemd-figure-005.png', 'horsemd-figure-006.png'])
   const png = await fs.readFile(join(outDir, 'paper-figures', 'horsemd-figure-002.png'))
   const phys = png.indexOf(Buffer.from('pHYs'))
   assert.ok(phys > 0 && png.readUInt32BE(phys + 4) === Math.round(192 / 0.0254), 'rendered at 2× with 192 dpi')
@@ -135,7 +136,7 @@ try {
   assert.equal(wiki.markdown, source, 'MediaWiki gets the Markdown unchanged')
   assert.ok(!existsSync(join(outDir, 'page-figures')))
 
-  console.log('PASS pandoc figures UI: Mermaid / PlantUML / ```svg / inline <svg> / .svg images go to Word, EPUB (sized <img>) and LaTeX (beside the .tex) as 2× PNGs, invalid diagrams and other content untouched, temp folder removed, MediaWiki unchanged')
+  console.log('PASS pandoc figures UI: Mermaid / PlantUML / markmap / ```svg / inline <svg> / .svg images go to Word, EPUB (sized <img>) and LaTeX (beside the .tex) as 2× PNGs, invalid diagrams and other content untouched, temp folder removed, MediaWiki unchanged')
 } finally {
   await stopBuiltElectron(app)
   await fs.rm(root, { recursive: true, force: true })

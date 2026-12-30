@@ -54,7 +54,7 @@ Since v0.15.0 the desktop app can put AI beside your document. Until you turn it
 
 - Seamless **WYSIWYG live preview** — type Markdown, see it render in place
 - Slash menu (`/`) for inserting blocks; smart lists, selection toolbar, link tooltips
-- Tables (**with in-cell line breaks**, content-adaptive columns, on-demand horizontal scroll, and live hold-to-resize columns), fenced **code blocks with syntax highlighting**, **LaTeX math**, **Mermaid and PlantUML diagrams** (drawn offline), images, task lists, blockquotes, footnotes
+- Tables (**with in-cell line breaks**, content-adaptive columns, on-demand horizontal scroll, and live hold-to-resize columns), fenced **code blocks with syntax highlighting**, **LaTeX math**, **Mermaid and PlantUML diagrams, markmap mind maps** (drawn offline), images, task lists, blockquotes, footnotes
 - Insert rows and columns with a hover “+”, paste from Excel; **paragraph alignment, text color and highlights** are written as standard HTML
 - **Configurable image host** — paste / drop / upload an image and it runs your upload command (Typora-style), inserting the returned URL
 - **Source mode** toggle (`Ctrl/Cmd+/`) for raw Markdown — preserves the reading viewport or a visible editing caret, and can display ordinary source newlines without changing the file

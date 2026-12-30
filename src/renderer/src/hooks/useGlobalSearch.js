@@ -11,7 +11,7 @@
 //    in the matching block via restoreMarkdownOffset, then pick the nearest
 //    highlighted range at/before the caret.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { findRangesInEl } from '../find.js'
+import { findInView } from '../components/editor-find.js'
 
 const SEARCH_DEBOUNCE_MS = 250
 
@@ -19,24 +19,12 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 // Untitled/scratch tabs carry `path: null` — tolerate both null and undefined.
 const normalizePath = (path) => (path || '').replace(/\\/g, '/')
 
-// Last highlighted range at/before the restored caret — lands the FindBar on
-// (or just before) the clicked occurrence when DOM ranges don't map 1:1 to
-// raw source occurrences.
-function nearestRichMatchIndex({ api, editorHostRef, term }) {
+// The last match at/before the restored caret: the one that was clicked.
+function nearestRichMatchIndex({ api, term }) {
   try {
-    const root = editorHostRef.current?.querySelector('.ProseMirror')
     const view = api.getView?.()
-    if (!root || !view) return 0
-    const ranges = findRangesInEl(root, term)
-    if (!ranges.length) return 0
     const caret = view.state.selection.from
-    let index = 0
-    for (let i = 0; i < ranges.length; i += 1) {
-      const start = view.posAtDOM(ranges[i].startContainer, ranges[i].startOffset)
-      if (start <= caret) index = i
-      else break
-    }
-    return index
+    return Math.max(0, findInView(view, term).findLastIndex(({ from }) => from <= caret))
   } catch {
     return 0
   }
@@ -128,7 +116,7 @@ export function useGlobalSearch({
           } catch {
             // Keep index 0 — the FindBar still highlights every occurrence.
           }
-          preferIndex = nearestRichMatchIndex({ api, editorHostRef, term })
+          preferIndex = nearestRichMatchIndex({ api, term })
         }
       }
 

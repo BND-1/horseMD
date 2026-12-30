@@ -96,6 +96,8 @@ const api = {
   checkPlaces: (query) => ipcRenderer.invoke('places:check', query),
   connectPlace: (path) => ipcRenderer.invoke('places:connect', path),
   listFiles: (root) => ipcRenderer.invoke('fs:listFiles', root),
+  noteVault: (docPath, roots) => ipcRenderer.invoke('fs:noteVault', docPath, roots),
+  findNote: (docPath, target, roots) => ipcRenderer.invoke('fs:findNote', docPath, target, roots),
   openFolderTree: (dir) => ipcRenderer.invoke('fs:openFolderTree', dir),
   getPathForDroppedFile: (file) => webUtils.getPathForFile(file),
   classifyDroppedPaths: (paths) => ipcRenderer.invoke('fs:classifyPaths', paths),
@@ -136,6 +138,7 @@ const api = {
   aiRemove: (id) => ipcRenderer.invoke('ai:remove', id),
   aiSetDefault: (id) => ipcRenderer.invoke('ai:setDefault', id),
   aiModels: (draft) => ipcRenderer.invoke('ai:models', draft),
+  aiAbout: (draft) => ipcRenderer.invoke('ai:about', draft),
   aiRun: (requestId, payload) => ipcRenderer.invoke('ai:run', requestId, payload),
   aiCancel: (requestId) => ipcRenderer.send('ai:cancel', requestId),
   // Conversations kept on this computer (main/ai/chat-store.js), and the files

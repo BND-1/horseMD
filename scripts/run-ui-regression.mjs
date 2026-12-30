@@ -381,6 +381,10 @@ const standalone = [
     script: 'scripts/test-plantuml-ui.mjs'
   },
   {
+    name: '```markmap code blocks: mind maps',
+    script: 'scripts/test-markmap-ui.mjs'
+  },
+  {
     name: '```svg code blocks: 图 | 代码 switch, intrinsic size, export (#166)',
     script: 'scripts/test-svg-codeblock-ui.mjs'
   },
@@ -543,6 +547,18 @@ const standalone = [
   {
     name: 'Context menus (#200): cut / paste / paste as plain text / select all in rich, code and source mode',
     script: 'scripts/test-context-paste-ui.mjs'
+  },
+  {
+    name: 'Find in rich mode: code out of view, words across formatting, formulas, diagrams, folds; the matches replaced (LF + CRLF)',
+    script: 'scripts/test-find-document-ui.mjs'
+  },
+  {
+    name: 'An empty line inside a paragraph (Shift+Enter twice) is written as hard breaks, never &#10; (LF + CRLF)',
+    script: 'scripts/test-empty-line-breaks-ui.mjs'
+  },
+  {
+    name: 'Export switches (#220): every control over the activity bar can be clicked',
+    script: 'scripts/test-export-switch-ui.mjs'
   },
   {
     name: 'Find bar open: an edit then a rich→source switch keeps the caret at the edit',
@@ -715,6 +731,10 @@ const standalone = [
   {
     name: '填入批注 in AI chat: every place a note can stand in, 替换原句 / 全部替换 / 撤销, one ⌘Z, saved bytes, restart, source mode, follow-up',
     script: 'scripts/test-ai-notes-ui.mjs'
+  },
+  {
+    name: 'What the context of an AI chat holds; /compact, the button, by itself when nearly full or refused as too long, restart, stop, failure',
+    script: 'scripts/test-ai-compact-ui.mjs'
   },
   {
     name: 'A path or URL an Agent broke over several rows, copied whole by a double click in the terminal',

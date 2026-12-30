@@ -162,6 +162,8 @@ export default function PromptSettings({ settings, onUpdateSettings, onOpenAssis
               <div className="hm-assistant-cards">{single('chatRules', { summary: firstLine(prompts.chatRules) || t('pr.rulesNone'), hint: t('pr.rulesHint') })}</div>
               {about('pr.chatNotesDesc')}
               <div className="hm-assistant-cards">{single('chatNotes', { standard: t('pr.default.chatNotes') })}</div>
+              {about('pr.compactDesc')}
+              <div className="hm-assistant-cards">{single('compact', { standard: t('pr.default.compact') })}</div>
               {list('chat', {
                 ids: CHAT_COMMANDS.filter((command) => !command.run).map((command) => command.id), nameOf: (id) => t(`chat.cmd.${id}`), textOf: (id) => t(`chat.cmdText.${id}`),
                 // A command's name is one word: "/name more" is the name and an addition.
