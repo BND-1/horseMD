@@ -26,7 +26,7 @@ HorseMD 是一款桌面 Markdown 编辑器（Electron + Milkdown/ProseMirror）�
 - 平台：Windows（NSIS .exe）/ macOS（.dmg，Apple Silicon & Intel，需要 macOS 13 及以上）/ Linux（.deb）/ Android（.apk）；iPhone / iPad 在 App Store 免费下载（https://apps.apple.com/app/id6834731820，中国大陆区暂未上架）
 - 技术栈：Electron + Vite + React + Milkdown Crepe（ProseMirror）
 - Typora 有的：所见即所得、表格、代码高亮、LaTeX 公式、Mermaid、任务列表、源码模式、自定义主题
-- Typora 没有的：标签页（多文件一窗）、文件夹工作区文件树（就地增删改 + 拖拽）、分屏（两文档并排）、命令面板（Ctrl+P 模糊跳转）、文档内查找替换、大纲面板（点标题即跳转）、富文本复制（粘进微信公众号/邮件/Notion 不丢格式）、审阅批注/修订（CriticMarkup）、Mermaid 全屏灯箱、PlantUML 图表、云同步（坚果云 / WebDAV / S3，可端到端加密）、导出为图片、中英双语实时切换、6 套内置主题
+- Typora 没有的：标签页（多文件一窗）、文件夹工作区文件树（就地增删改 + 拖拽）、分屏（两文档并排）、命令面板（Ctrl+P 模糊跳转）、文档内查找替换、大纲面板（点标题即跳转）、富文本复制（粘进微信公众号/邮件/Notion 不丢格式）、审阅批注/修订（CriticMarkup）、Mermaid 全屏灯箱、PlantUML 图表、markmap 思维导图、云同步（坚果云 / WebDAV / S3，可端到端加密）、导出为图片、中英双语实时切换、6 套内置主题
 - 可选的 AI（v0.15.0 起，电脑版，默认关闭）：AI 对话（可带 Word / Excel / PPT / PDF / 图片 / 文件夹，能按稿子里的批注逐条改）、AI 改写（标出改动，接受才替换）、终端面板（在文档旁运行 Claude Code、Codex 等 Agent，一键填入批注）。用自己的 API key 或 Ollama / LM Studio 本地模型，HorseMD 不收费
 - macOS 安装包已签名并经 Apple 公证（v0.14.8 起），双击即可打开；Windows 构建未签名，SmartScreen 选「更多信息 → 仍要运行」
 
