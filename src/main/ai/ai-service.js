@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import Anthropic from '@anthropic-ai/sdk'
 import { CredentialStore } from '../sync/credential-store.js'
-import { aiServiceById, checkAiBaseUrl } from '../../shared/ai/services.js'
+import { aiServiceById, checkAiBaseUrl, writesText } from '../../shared/ai/services.js'
 import { thinkingBodies, thinkingLevel } from '../../shared/ai/thinking.js'
 import { aboutLmStudio, aboutModel, aboutOllama, contextSize, levelFor } from '../../shared/ai/model-about.js'
 import { lineReader, tokensAtLeast } from '../../shared/ai/tokens.js'
@@ -253,7 +253,8 @@ export function createAiService({ getUserDataPath, safeStorage, request, trace =
   const keep = (target, model, about, ms = 600_000) => { abouts.set(markOf(target, model), { about, until: Date.now() + ms }); return about }
   const known = (target) => abouts.get(markOf(target))?.about || {}
 
-  const models = async (draft) => {
+  // → { models, aside }: every name, and those that write no text.
+  const listModels = async (draft) => {
     const target = await resolve(draft)
     const signal = AbortSignal.timeout(20_000)
     try {
@@ -262,13 +263,15 @@ export function createAiService({ getUserDataPath, safeStorage, request, trace =
         const about = aboutModel(target.service.id, model)
         if (Object.keys(about).length && target.service.group !== 'local') keep(target, model.id, about)
       }
-      return [...new Set(list.map((model) => model.id))]
+      return { models: [...new Set(list.map((model) => model.id))], aside: list.filter((model) => !writesText(model)).map((model) => model.id) }
     } catch (error) {
       if (signal.aborted) throw new AiError('timeout')
       if (error instanceof SyntaxError) throw new AiError('not-ai')
       throw failure(error)
     }
   }
+
+  const models = async (draft) => (await listModels(draft)).models
 
   // What a service says about one model; {} when it says nothing, `failed`
   // when it could not be asked (the two are told apart on screen). Never an
@@ -522,7 +525,7 @@ export function createAiService({ getUserDataPath, safeStorage, request, trace =
   }
 
   return {
-    list, save, remove, setDefault, models, about, run,
+    list, save, remove, setDefault, models, listModels, about, run,
     cancel: (requestId) => running.get(requestId)?.abort(new AiError('canceled')),
     cancelAll: () => { for (const controller of running.values()) controller.abort(new AiError('canceled')) }
   }
@@ -540,7 +543,7 @@ export function registerAiIpc(ipcMain, { service, chats, pictures, collect, read
   handle('ai:save', async (_event, draft) => changed(await service.save(draft)))
   handle('ai:remove', async (_event, id) => changed(await service.remove(id)))
   handle('ai:setDefault', async (_event, id) => changed(await service.setDefault(id)))
-  handle('ai:models', async (_event, draft) => ({ ok: true, models: await service.models(draft) }))
+  handle('ai:models', async (_event, draft) => ({ ok: true, ...(await service.listModels(draft)) }))
   handle('ai:about', async (_event, draft) => ({ ok: true, about: await service.about(draft) }))
   // A question names its pictures; pages of a scanned PDF come along as bytes.
   const load = async (chatId, message) => ({

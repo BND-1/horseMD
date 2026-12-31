@@ -26,6 +26,7 @@ const server = createServer(async (req, res) => {
   if (takes && body && Object.keys(depthOf(JSON.parse(body))).length && !takes(depthOf(JSON.parse(body)))) { json(400, { error: { type: 'invalid_request_error', message: 'Unsupported value: this model does not support it' } }); return }
   if (mode === 'badkey') { json(400, [{ error: { code: 400, message: 'Please pass a valid API key.', status: 'INVALID_ARGUMENT' } }]); return }
   if (mode === 'dated') { json(200, { data: [{ id: 'models/old', created: 1 }, { id: 'models/new', created: 2 }, { id: 'models/new', created: 2 }] }); return }
+  if (mode === 'kinds') { json(200, { data: [{ id: 'chat', output_modalities: ['text'] }, { id: 'both', architecture: { output_modalities: ['image', 'text'] } }, { id: 'draws', output_modalities: ['image'] }, { id: 'decides', output_modalities: ['json'] }, { id: 'draws-too', architecture: { output_modalities: ['image'] } }] }); return }
   if (req.url.startsWith('/v1/models')) { json(200, { data: [{ id: 'm1', type: 'model', display_name: 'M1', created_at: '2026-01-01T00:00:00Z' }, { id: 'm2', type: 'model', display_name: 'M2', created_at: '2026-01-01T00:00:00Z' }], has_more: false, first_id: 'm1', last_id: 'm2' }); return }
   if (mode === 'html') { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<h1>router</h1>'); return }
   if (mode === 'plain') { json(200, { choices: [{ message: { content: '整段' }, finish_reason: 'length' }] }); return }
@@ -78,6 +79,9 @@ try {
   assert.deepEqual(await service.models({ service: 'custom', baseUrl: `${base}/v1` }), ['m1', 'm2'])
   mode = 'dated' // Gemini's prefix; newest first
   assert.deepEqual(await service.models({ service: 'custom', baseUrl: `${base}/v1` }), ['new', 'old'])
+  assert.deepEqual((await service.listModels({ service: 'custom', baseUrl: `${base}/v1` })).aside, [], 'nothing said: nothing put aside')
+  mode = 'kinds' // SenseNova and OpenRouter say what a model writes
+  assert.deepEqual(await service.listModels({ service: 'custom', baseUrl: `${base}/v1` }), { models: ['chat', 'both', 'draws', 'decides', 'draws-too'], aside: ['draws', 'decides', 'draws-too'] })
   mode = 'badkey' // Gemini and Grok say 400 to a wrong key
   assert.equal(await code(service.models({ service: 'custom', baseUrl: `${base}/v1`, key: 'x' })), 'auth')
   assert.equal(await service.models({ service: 'custom', baseUrl: `${base}/v1`, key: 'x' }).catch((error) => error.detail), 'Please pass a valid API key.')

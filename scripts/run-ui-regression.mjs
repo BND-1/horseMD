@@ -593,6 +593,14 @@ const standalone = [
     script: 'scripts/test-pdf-empty-table-rows-ui.mjs'
   },
   {
+    name: 'PDF: code, quotes and YAML over a page\'s end, split or whole (#221)',
+    script: 'scripts/test-pdf-split-blocks.mjs'
+  },
+  {
+    name: 'PDF 内容跨页时: chosen with the mouse, kept for the next export (#221)',
+    script: 'scripts/test-pdf-split-blocks-ui.mjs'
+  },
+  {
     name: 'Typora themes (#154): @import, ?t= fonts, bare element rules, raw <img>, white default page',
     script: 'scripts/test-custom-theme-typora-base-ui.mjs'
   },

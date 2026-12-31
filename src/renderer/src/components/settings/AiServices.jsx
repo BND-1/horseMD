@@ -72,6 +72,7 @@ function ServiceForm({ service, saved, onDone, onCancel, t }) {
     ? { name: saved.name, baseUrl: saved.baseUrl, model: saved.model, thinking: saved.thinking || '', context: saved.context || 0, key: '' }
     : { name: '', baseUrl: service.baseUrl, model: '', thinking: '', context: 0, key: '' })
   const [models, setModels] = useState(null)
+  const [aside, setAside] = useState([])
   const [loading, setLoading] = useState(false)
   const [open, setOpen] = useState(false)
   const [error, setError] = useState(null)
@@ -104,6 +105,7 @@ function ServiceForm({ service, saved, onDone, onCancel, t }) {
     if (!result.ok) { setModels(null); if (!local || result.code !== 'network') fail(result); return }
     setError(null)
     setModels(result.models)
+    setAside(result.aside)
     if (!draft.model && result.models.length === 1) setForm((now) => ({ ...now, model: result.models[0] }))
     else if (!draft.model && result.models.length) setOpen(true)
   }
@@ -180,7 +182,7 @@ function ServiceForm({ service, saved, onDone, onCancel, t }) {
         )}
         <Field label={t('settings.assistant.model')} error={wrong === 'model'}>
           <ModelPicker
-            t={t} value={form.model} models={models} loading={loading} open={open} setOpen={setOpen}
+            t={t} value={form.model} models={models} aside={aside} loading={loading} open={open} setOpen={setOpen}
             placeholder={ready || models ? undefined : t(local ? 'ais.notRunning' : 'ais.modelFirst')}
             onChange={(model) => { setForm((now) => ({ ...now, model })); setError((now) => (now && FIELD[now.code] === 'model' ? null : now)) }}
             onNeed={() => load()} onReload={() => (ready ? load(true) : fail({ code: checked.ok ? 'no-key' : checked.error }))}

@@ -27,6 +27,9 @@ export const DEFAULT_PDF_OPTIONS = Object.freeze({
   scale: 100,
   densityPreset: 'standard',
   pagination: 'none',
+  // Code blocks, quotes and the YAML card over a page's end: true = go on on the
+  // next page (Typora), false = the whole block moves there (#221).
+  splitBlocks: true,
   includeFrontmatter: true,
   includeToc: false,
   tocTitle: 'Contents',
@@ -94,6 +97,7 @@ export function normalizePdfOptions(options = {}) {
     scale: clamp(options.scale, 50, 200, DEFAULT_PDF_OPTIONS.scale),
     densityPreset: PDF_DENSITY_PRESETS.includes(options.densityPreset) ? options.densityPreset : DEFAULT_PDF_OPTIONS.densityPreset,
     pagination: PDF_PAGINATION.includes(options.pagination) ? options.pagination : DEFAULT_PDF_OPTIONS.pagination,
+    splitBlocks: options.splitBlocks !== false,
     includeFrontmatter: options.includeFrontmatter !== false,
     includeToc: options.includeToc === true,
     tocTitle: String(options.tocTitle || DEFAULT_PDF_OPTIONS.tocTitle).slice(0, 100),

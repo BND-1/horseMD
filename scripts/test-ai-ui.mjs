@@ -165,7 +165,7 @@ try {
   await until(`document.querySelectorAll('.hm-model-option').length === 2 && !document.querySelector('[data-ai-error]')`, 'models')
   await shot('settings-form')
   await button('.hm-model-more', '全部显示')
-  await until(`document.querySelectorAll('.hm-model-option').length === 4`, 'all models')
+  await until(`document.querySelectorAll('.hm-model-option').length === 5`, 'all models')
   await click(`${form} [name=model]`)
   await type('large')
   await until(`document.querySelectorAll('.hm-model-option').length === 1`, 'filtered')

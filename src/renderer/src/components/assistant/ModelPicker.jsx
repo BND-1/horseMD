@@ -6,14 +6,14 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon } from '../icons.jsx'
 import { isChatModel } from '../../../../shared/ai/services.js'
 
-export default function ModelPicker({ t, value, onChange, models, loading, onNeed, onReload, open, setOpen, invalid, autoFocus = false, placeholder }) {
+export default function ModelPicker({ t, value, onChange, models, aside, loading, onNeed, onReload, open, setOpen, invalid, autoFocus = false, placeholder }) {
   const [typed, setTyped] = useState(false) // the text filters only once it was typed
   const [all, setAll] = useState(false)
   const [at, setAt] = useState(-1)
   const listRef = useRef(null)
   const inputRef = useRef(null)
   const listId = useId()
-  const chat = useMemo(() => (models || []).filter(isChatModel), [models])
+  const chat = useMemo(() => (models || []).filter((name) => isChatModel(name, aside)), [models, aside])
   const hidden = (models?.length || 0) - chat.length
   const base = all || !chat.length ? models || [] : chat
   const query = typed ? value.trim().toLowerCase() : ''

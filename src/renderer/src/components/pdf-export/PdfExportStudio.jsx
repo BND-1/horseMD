@@ -11,8 +11,9 @@ import './pdf-export.css'
 export default function PdfExportStudio({ request, saving, saveError, onCancel, onSave, t }) {
   const [options, setOptions] = useState(() => ({
     ...createPdfOptions(request.source?.title || '', t('pdf.tocTitle')),
-    // Seed from the user's last-chosen density so "pick once, persists" holds.
-    densityPreset: loadSettings().lastPdfDensityPreset || 'standard'
+    // Seed from the user's last choices so "pick once, persists" holds.
+    densityPreset: loadSettings().lastPdfDensityPreset || 'standard',
+    splitBlocks: loadSettings().lastPdfSplitBlocks !== false
   }))
   // Phones (capabilities.pdfOptions) draw no header / footer text and no
   // bookmarks: the request says so too. Desktop has no pdfOptions.
@@ -43,14 +44,14 @@ export default function PdfExportStudio({ request, saving, saveError, onCancel, 
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [onCancel, saving])
 
-  // Persist only the density preset (not the whole options bag — header/footer
+  // Persist only the density and 内容跨页时 (not the whole options bag — header/footer
   // text, page ranges, document title are per-export and must NOT leak across
   // documents).
   useEffect(() => {
     const current = loadSettings()
-    if (current.lastPdfDensityPreset === options.densityPreset) return
-    saveSettings({ ...current, lastPdfDensityPreset: options.densityPreset })
-  }, [options.densityPreset])
+    if (current.lastPdfDensityPreset === options.densityPreset && current.lastPdfSplitBlocks === options.splitBlocks) return
+    saveSettings({ ...current, lastPdfDensityPreset: options.densityPreset, lastPdfSplitBlocks: options.splitBlocks })
+  }, [options.densityPreset, options.splitBlocks])
 
   const canSave = preview.status === 'ready' && !!preview.token && !normalized.error && !saving
 

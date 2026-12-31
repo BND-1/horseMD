@@ -213,11 +213,14 @@
 .hm-chat-composer:focus-within { border-color: color-mix(in srgb, var(--text) 26%, var(--border)); }
 .hm-chat-composer textarea { display: block; width: 100%; max-height: 180px; padding: 12px 15px 4px; border: 0; outline: 0; resize: none; background: none; color: var(--text); font: inherit; font-size: 13.5px; line-height: 1.6; }
 .hm-chat-composer textarea::placeholder { color: var(--panel-faint); }
-/* One line at any width: the model's name gives way; in a narrow panel the
-   arrows and the words of 填入批注 go too. */
+/* One line at any width: the words of 填入批注 go first (its icon and number
+   stay), then the model's name gives way; in a narrow panel the arrows go too. */
 .hm-chat-composer { container-type: inline-size; }
+@container (max-width: 500px) {
+  .hm-chat-bar .hm-chat-fill > span { display: none; }
+}
 @container (max-width: 390px) {
-  .hm-chat-bar .hm-chat-service-button > svg, .hm-chat-bar .hm-chat-fill > span { display: none; }
+  .hm-chat-bar .hm-chat-service-button > svg { display: none; }
   .hm-chat-bar .hm-chat-fill { padding: 0 4px; }
   .hm-chat-bar .hm-chat-service-button { padding: 0 5px; }
   .hm-chat-bar { gap: 0; }

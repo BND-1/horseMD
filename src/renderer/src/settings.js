@@ -230,6 +230,9 @@ export const DEFAULT_SETTINGS = {
   // Last-chosen PDF export density preset (comfort/standard/compact). Persisted
   // so the user's "compact format" choice survives across exports.
   lastPdfDensityPreset: 'standard',
+  // PDF / print 内容跨页时 last chosen (#221): true = split, false = whole block
+  // to the next page.
+  lastPdfSplitBlocks: true,
   // HTML export custom CSS (#198; Typora: Preferences › Export › HTML): the
   // user's stylesheet after the built-in one, kept for every document.
   htmlExportCustomCss: '',
@@ -473,6 +476,7 @@ export function loadSettings() {
       lastPdfDensityPreset: ['comfort', 'standard', 'compact'].includes(raw.lastPdfDensityPreset)
         ? raw.lastPdfDensityPreset
         : 'standard',
+      lastPdfSplitBlocks: raw.lastPdfSplitBlocks !== false,
       htmlExportCustomCss: typeof raw.htmlExportCustomCss === 'string'
         ? raw.htmlExportCustomCss.slice(0, HTML_CUSTOM_CSS_MAX)
         : '',

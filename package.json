@@ -1,6 +1,6 @@
 {
   "name": "horse",
-  "version": "0.15.2",
+  "version": "0.15.3",
   "description": "HorseMD Markdown Editor",
   "author": "mini_md",
   "license": "MIT",
@@ -203,6 +203,8 @@
     "test:source-find": "node scripts/test-source-find.mjs",
     "test:pdf-export": "node scripts/test-pdf-export-state.mjs && node scripts/test-latest-task-runner.mjs && node scripts/test-pdf-images.mjs",
     "test:editor-registry": "node scripts/test-editor-api-registry.mjs",
+    "test:pdf-split-blocks": "node scripts/test-pdf-split-blocks.mjs",
+    "test:pdf-split-blocks-ui": "node scripts/test-pdf-split-blocks-ui.mjs",
     "test:pdf-postprocess": "node scripts/test-pdf-postprocess.mjs",
     "test:pdf-ui": "node scripts/test-pdf-studio-ui.mjs",
     "test:pdf-churn-ui": "node scripts/test-pdf-preview-churn-ui.mjs",

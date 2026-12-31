@@ -3838,8 +3838,10 @@ guide/                 VitePress user tutorial + versioned current-app screensho
       (300 000 characters). Ollama's default is 4K below 24 GB of graphics
       memory and drops the rest silently; its OpenAI address cannot set it: a
       chosen length goes to `/api/chat` with `num_ctx`.
-    Only stand-in servers were asked, plus OpenRouter's public list; no real
-    key, no real Ollama. Locked by `test:ai-model-about`, `test:ai-service`,
+    One real service was tried in the app (SenseNova, 2026-12-31: every level,
+    the length, compacting, notes, rewrite, a picture, stop, a wrong key), and
+    OpenRouter's public list; the others and Ollama only as stand-ins. A model
+    whose `output_modalities` have no text is put aside (`writesText`). Locked by `test:ai-model-about`, `test:ai-service`,
     `test:ai-ui`, `test:panel-contrast-ui`.
   - What the context holds, and compacting (user 2026-12-30; after Claude Code,
     Codex, OpenCode; `lib/assistant/compact.js`): a ring beside the model
@@ -3857,7 +3859,7 @@ guide/                 VitePress user tutorial + versioned current-app screensho
     request goes in parts, each with the summary so far. Not when it would save
     little; not again after two failures in a row (then the oldest messages are
     left out, as before). What a summary must hold: Settings › 提示词 ›
-    压缩对话. No switch to turn it off. Locked by `test:chat-compact`,
+    压缩对话. It is asked for in a third of the talk's length at most. No switch to turn it off. Locked by `test:chat-compact`,
     `test:ai-compact-ui`.
   - Several at once (user 2026-12-26: neither could be opened twice; VS Code,
     Cursor): both panes have a row of tabs with + (`PaneTabs.jsx`). A hidden
@@ -4052,6 +4054,15 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `test:assistant-core`, `test:prompt-settings-ui`, `test:terminal-commands`,
   `test:terminal-ui` (a
   stand-in `ssh` / `herdr`; PowerShell on Windows), `test:panel-contrast-ui`.
+- **PDF blocks over a page's end** (#221, 2026-12-31; option `splitBlocks`,
+  内容跨页时 in the PDF Studio, printing and phones too; kept as
+  `settings.lastPdfSplitBlocks`): a code block, a quote and the YAML card go on
+  on the next page (default, Typora) or move there whole (the only way before:
+  a long code block left most of a page empty). Split parts have their own
+  border (`box-decoration-break: clone`), code keeps ≥ 2 lines on either side.
+  Pictures, diagrams, formulas are never cut; table rows always could be.
+  Locked by `test:pdf-split-blocks` (read from the final PDF),
+  `test:pdf-split-blocks-ui`.
 - **AI Phase 0** (`src/shared/ai-contracts.js` + `src/main/ai/`): pure, no-UI,
   no-network contracts (`AiRequest`, `ProviderAdapter`, `ContextSnapshot` with
   sha256 revision, `ChangeProposal` with before-check + stale refusal). Not

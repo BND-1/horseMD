@@ -105,6 +105,15 @@ export default function PdfSettings({ options, setOptions, rangeError, t, pageEs
             {PDF_PAGINATION.map((value) => <option key={value} value={value}>{t(`pdf.pagination.${value}`)}</option>)}
           </select>
         </label>
+        <div className="hm-pdf-field">
+          <span>{t('pdf.splitBlocks')}</span>
+          <div className="hm-pdf-segmented" data-pdf-split-blocks>
+            {[true, false].map((value) => (
+              <button key={String(value)} type="button" aria-pressed={options.splitBlocks === value} className={options.splitBlocks === value ? 'active' : ''} onClick={() => set('splitBlocks', value)}>{t(value ? 'pdf.splitBlocks.split' : 'pdf.splitBlocks.whole')}</button>
+            ))}
+          </div>
+          <small className="hm-pdf-field-help">{t('pdf.splitBlocksHelp')}</small>
+        </div>
         <ExportSwitch checked={options.includeFrontmatter} onChange={(value) => set('includeFrontmatter', value)} label={t('pdf.includeFrontmatter')} description={t('pdf.includeFrontmatterHelp')} t={t} />
         <ExportSwitch checked={options.includeToc} onChange={(value) => set('includeToc', value)} label={t('pdf.includeToc')} description={t('pdf.includeTocHelp')} t={t} />
         {options.includeToc && (

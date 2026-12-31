@@ -5,7 +5,7 @@ description: 在文档旁边和 AI 聊当前文档、文件夹、Word、Excel、
 
 # AI 对话
 
-<span class="version-badge">适用于 HorseMD v0.15.2（电脑版）</span>
+<span class="version-badge">适用于 HorseMD v0.15.3（电脑版）</span>
 
 先在“设置 › AI 与 Agent”里打开并连接一个服务，见[AI 与终端](/ai/)。
 

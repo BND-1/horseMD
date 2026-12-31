@@ -35,7 +35,12 @@ export const AI_SERVICES = Object.freeze([
 // A service's list also holds models that do not write text (pictures, speech,
 // embeddings …). They are put aside in the picker, never made unusable.
 const NOT_CHAT = /embed|rerank|bge-|\btts\b|-tts|whisper|asr\b|audio|speech|voice|transcri|realtime|live-|image|dall-e|sora|video|veo-|imagen|lyria|music|moderation|\bocr\b|t2i|t2v|i2v|\bwan\d|flux|stable-diffusion|kolors|seedream|seedance|cogview|cogvideo|cosyvoice|paraformer|guard\b/i
-export const isChatModel = (id) => !NOT_CHAT.test(String(id || ''))
+// `aside`: the ones the service itself says write something else.
+export const isChatModel = (id, aside) => !NOT_CHAT.test(String(id || '')) && !aside?.includes(id)
+export const writesText = (raw) => {
+  const kinds = raw?.output_modalities ?? raw?.architecture?.output_modalities
+  return !Array.isArray(kinds) || !kinds.length || kinds.includes('text')
+}
 
 export const aiServiceById = (id) => AI_SERVICES.find((service) => service.id === id) || null
 

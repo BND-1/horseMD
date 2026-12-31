@@ -62,10 +62,13 @@ const lineOf = (message) => `【${message.role === 'user' ? '用户' : 'AI'}】$
 // `run({ system, content })` → { ok, text, code, detail }.
 // → { ok, text } or what went wrong.
 export async function summarize({ messages, before = '', limit = 0, instruction, focus = '', run }) {
-  const words = Math.round(limit ? Math.min(2500, Math.max(300, limit / 10)) : 2500)
+  const most = Math.round(limit ? Math.min(2500, Math.max(300, limit / 10)) : 2500)
   let rest = messages.filter((message) => wordsOf(message)).map(lineOf).join('\n\n')
+  // A third of what it is for: a model that holds a lot was allowed 2500 words
+  // for any talk, and a short one came back no shorter (real service, 2026-12-31).
+  const words = Math.round(Math.min(most, Math.max(100, (tokensOf(rest) + tokensOf(before)) / 3)))
   let text = before
-  let size = limit ? Math.max(800, limit * 0.6 - words * 2) : 150_000
+  let size = limit ? Math.max(800, limit * 0.6 - most * 2) : 150_000
   while (rest) {
     const part = cutToTokens(rest, size) || rest.slice(0, 1000)
     const result = await run({
@@ -76,7 +79,7 @@ export async function summarize({ messages, before = '', limit = 0, instruction,
     if (!result.ok) return result
     const said = result.text.trim().replace(/^<(summary|earlier)>\s*/i, '').replace(/\s*<\/(summary|earlier)>$/i, '')
     if (!said) return { ok: false, code: 'failed', detail: '' }
-    text = cutToTokens(said, words * 2)
+    text = cutToTokens(said, most * 2)
     rest = rest.slice(part.length).trimStart()
   }
   return { ok: true, text }

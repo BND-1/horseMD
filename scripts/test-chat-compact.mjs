@@ -56,6 +56,16 @@ for (const said of [{ ok: false, code: 'auth', detail: 'x' }, { ok: false, code:
   assert.equal(result.ok, false)
 }
 
+// A summary is shorter than what it is for, however much the model holds; one
+// that got longer than asked keeps its end.
+for (const [n, limit, most] of [[30, 1_048_576, 100], [600, 1_048_576, 410], [600, 0, 410], [60_000, 1_048_576, 2500], [600, 8192, 410], [6000, 8192, 819]]) {
+  let words = 0
+  const long = '记'.repeat(most + 60) + '末尾'
+  const { text } = await summarize({ messages: [user(n), answer(n)], limit, instruction: 'x', run: async ({ system }) => { words = Number(/不超过 (\d+) 字/.exec(system)[1]); return { ok: true, text: long } } })
+  assert.ok(words <= most && words >= Math.min(most, 100), `${n} ${limit}: ${words}`)
+  assert.ok(text.endsWith('末尾'))
+}
+
 // What the context holds now: the service's own count, shared out over the
 // parts, with the answer that came and with a summary instead of what it is for.
 const parts = { other: 700, document: 1000, files: 0, talk: 300 }

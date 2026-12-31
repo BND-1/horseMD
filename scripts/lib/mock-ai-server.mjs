@@ -17,7 +17,7 @@ export async function startMockAi({ key = 'sk-good' } = {}) {
     }
     if (req.url.endsWith('/models')) {
       res.writeHead(200, { 'content-type': 'application/json' })
-      res.end(JSON.stringify({ data: state.models || [{ id: 'mock-large' }, { id: 'mock-small' }, { id: 'mock-embedding-1' }, { id: 'mock-image-1' }] }))
+      res.end(JSON.stringify({ data: state.models || [{ id: 'mock-large' }, { id: 'mock-small' }, { id: 'mock-embedding-1' }, { id: 'mock-image-1' }, { id: 'mock-painter', output_modalities: ['image'] }] }))
       return
     }
     if (state.refuse) {

@@ -65,6 +65,7 @@ function Setting({ name, short, label, value, text, options, hint, onPick }) {
 // The lists of models, by service: shown at once, asked for again whenever the
 // menu opens (a model just downloaded is there).
 const listed = new Map()
+const asides = new Map()
 const MANY = 8
 
 // The model, and beside it what it lets the user set (user 2026-12-30: "take
@@ -85,7 +86,7 @@ export function ServiceMenu({ services, service, active, onPick, onManage, menuR
     setError(null)
     const result = await window.api.aiModels({ id })
     setLoading(false)
-    if (result.ok) { listed.set(id, result.models); redraw((n) => n + 1) } else setError(result)
+    if (result.ok) { listed.set(id, result.models); asides.set(id, result.aside); redraw((n) => n + 1) } else setError(result)
     askAgain() // the list may say more of the model, or the service is there again
   }
   useEffect(() => {
@@ -116,7 +117,7 @@ export function ServiceMenu({ services, service, active, onPick, onManage, menuR
   const groups = services.items.map((item) => {
     const now = item.id === id ? service.model : item.model
     const names = listed.get(item.id) || []
-    const chat = all ? names : names.filter((name) => isChatModel(name) || name === now)
+    const chat = all ? names : names.filter((name) => isChatModel(name, asides.get(item.id)) || name === now)
     const base = chat.includes(now) ? chat : [now, ...chat]
     return { item, now, models: base.filter((name) => name.toLowerCase().includes(wanted)), hidden: names.length - chat.length }
   }).filter(({ models }) => models.length)

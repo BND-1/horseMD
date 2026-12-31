@@ -236,13 +236,14 @@ async function main() {
     return {
       open: !!studio,
       sections: studio?.querySelectorAll('.hm-pdf-settings section').length || 0,
-      orientationCount: studio?.querySelectorAll('.hm-pdf-segmented:not(.hm-pdf-density) button').length || 0,
+      orientationCount: studio?.querySelectorAll('.hm-pdf-segmented:not(.hm-pdf-density, [data-pdf-split-blocks]) button').length || 0,
+      splitCount: studio?.querySelectorAll('[data-pdf-split-blocks] button').length || 0,
       densityCount: studio?.querySelectorAll('.hm-pdf-density button').length || 0,
       switches: studio?.querySelectorAll('.hm-pdf-switch').length || 0,
       hasPreview: !!studio?.querySelector('.hm-pdf-preview')
     }
   })()`)
-  if (!dialog.open || dialog.sections !== 4 || dialog.orientationCount !== 2 || dialog.densityCount !== 3 || dialog.switches < 5 || !dialog.hasPreview) {
+  if (!dialog.open || dialog.sections !== 4 || dialog.orientationCount !== 2 || dialog.splitCount !== 2 || dialog.densityCount !== 3 || dialog.switches < 5 || !dialog.hasPreview) {
     throw new Error(`PDF export studio incomplete: ${JSON.stringify(dialog)}`)
   }
   await waitForPreview(evaluate, 'initial')

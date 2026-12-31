@@ -10,6 +10,17 @@ const paginationCss = (pagination) => {
   return ''
 }
 
+// Blocks of text that may go on on the next page (#221). Each part keeps its own
+// border and padding, and a code block leaves at least two lines on either side.
+// Pictures, diagrams and formulas are never cut (BASE_PDF_CSS).
+const blockSplitCss = (split) => (split
+  ? `.doc pre, .doc blockquote, .doc .hm-frontmatter-export {
+    break-inside: auto; page-break-inside: auto;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  }
+  .doc .hm-code-line:first-child, .doc .hm-code-line:nth-last-child(2) { break-after: avoid; page-break-after: avoid; }`
+  : `.doc pre, .doc blockquote, .doc .hm-frontmatter-export { break-inside: avoid; page-break-inside: avoid; }`)
+
 // Emits the --hm-pdf-* spacing variables for the chosen density preset. The
 // fallbacks baked into BASE_PDF_CSS below are the `standard` literals, so a
 // page without a densityPreset (or an unknown one) renders identically to the
@@ -53,7 +64,6 @@ const BASE_PDF_CSS = `
   .doc blockquote {
     margin: var(--hm-pdf-blockquote-margin, 1em) 0; padding: 0.5em 1.1em; border-inline-start: 3px solid #c86b35;
     background: rgba(200,107,53,.06); color: #6b655c; border-start-end-radius: 6px; border-end-end-radius: 6px;
-    break-inside: avoid; page-break-inside: avoid;
   }
   .doc blockquote p { margin: var(--hm-pdf-blockquote-p-margin, 0.3em) 0; }
   .doc code {
@@ -63,7 +73,6 @@ const BASE_PDF_CSS = `
   .doc pre {
     background: #f4f1ea; border: 1px solid #e6e1d8; border-radius: 8px;
     padding: 14px 16px; margin: var(--hm-pdf-pre-margin, 1em) 0; overflow: hidden;
-    break-inside: avoid; page-break-inside: avoid;
   }
   .doc pre code {
     background: none; padding: 0; color: #2a2620; font-size: 0.86em; line-height: 1.6;
@@ -145,7 +154,7 @@ const BASE_PDF_CSS = `
   .doc li:has(> input[type="checkbox"]) > :not(input) > :first-child { margin-top: 0; }
   .doc .hm-frontmatter-export {
     margin: 0 0 1.6em; padding: 0.6em 0.9em; border: 1px solid #e6e1d8; border-radius: 6px;
-    background: #faf8f4; font-size: 0.86em; line-height: 1.5; break-inside: avoid; page-break-inside: avoid;
+    background: #faf8f4; font-size: 0.86em; line-height: 1.5;
   }
   .doc .hm-frontmatter-export dl {
     display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 1.2em; row-gap: 0.25em; margin: 0;
@@ -165,5 +174,5 @@ const BASE_PDF_CSS = `
 
 export function buildPdfPrintStyles(page) {
   const { top, right, bottom, left } = page.margins
-  return `@page { size: ${page.width}mm ${page.height}mm; margin: ${top}mm ${right}mm ${bottom}mm ${left}mm; }\n:root { --hm-pdf-font-size: ${page.fontSizePt}pt; ${densityRootVars(page.densityPreset)} }\n${BASE_PDF_CSS}\n${paginationCss(page.pagination)}`
+  return `@page { size: ${page.width}mm ${page.height}mm; margin: ${top}mm ${right}mm ${bottom}mm ${left}mm; }\n:root { --hm-pdf-font-size: ${page.fontSizePt}pt; ${densityRootVars(page.densityPreset)} }\n${BASE_PDF_CSS}\n${blockSplitCss(page.splitBlocks !== false)}\n${paginationCss(page.pagination)}`
 }
