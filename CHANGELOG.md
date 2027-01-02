@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.15.4] - 2027-01-02
+
+只发布 Android 版；电脑版的同一处修复随下一个版本发布。
+
 ### Fixed
 
 - **手机上从输入法的剪贴板粘贴 Markdown，标题、列表、加粗都成了普通字**：输入法不走「粘贴」，而是把整段文字当打字送进来，HorseMD 逐行当普通字写下，存盘时还加了反斜杠。现在和粘贴一样处理。电脑上的语音输入、文本扩展工具送来的 Markdown 也一样。
