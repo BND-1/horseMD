@@ -24,7 +24,7 @@ import { FRONTMATTER, hasFrontmatter, parseBelowTop } from '../lib/frontmatter-p
 
 const lf = (text) => String(text).replace(/\r\n?/g, '\n')
 
-function looksLikeMarkdown(text) {
+export function looksLikeMarkdown(text) {
   if (/^#{1,6}\s/m.test(text)) return true
   if (/^```/m.test(text)) return true
   if (/^>\s/m.test(text)) return true

@@ -2469,7 +2469,12 @@ guide/                 VitePress user tutorial + versioned current-app screensho
   `insertLineBreak` no keydown handled (a dictation "new line"), are taken
   over: lines through handleTextInput, each break a keydown Enter dispatched
   on view.dom (the editor's own Enter at that place: a new item, a `<br>` in
-  a cell, a new paragraph). Not while composing, not in CodeMirror. Locked by
+  a cell, a new paragraph). Not while composing, not in CodeMirror.
+  Markdown that comes this way is pasted instead (user report 2027-01-02: a
+  phone keyboard's clipboard row sends ONE insertText and no paste event; `## x`
+  stayed characters, saved `\## x`): a synthetic paste event, by
+  `looksLikeMarkdown`; one line with a block marker only on an empty line.
+  Seen on the Huawei (Baidu keyboard); iPhone keyboards not tried. Locked by
   `test:multiline-input-ui` (8 kinds of block, a keypress `\r` with no
   keydown, a replaced selection, saved bytes, cold reopen, LF + CRLF).
 - **No handleTextInput acts while an IME composes** (PR #213, 2026-12-22;

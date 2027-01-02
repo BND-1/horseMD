@@ -158,6 +158,38 @@ try {
     await stopBuiltElectron(app); app = null
     console.log(`ok   ${CASES.length} kinds of block + an Enter with no keydown + a replaced selection: every line in the document, saved, reopened the same (${eolName})`)
   }
+  // Markdown that arrives this way (a phone keyboard's clipboard, 2027-01-02)
+  // is pasted: blocks, not characters with backslashes.
+  const MD = ['开头一段。', '', '## 第一部分', '', '### 小节 / 说明（先看）', '', '1. **加粗的名字（括号）**——后面的话', '   - 子项甲，共 12 个', '   - 子项乙：AB12-C3', '', '2. 其他', '   - **Name-x**：开源', '', '| a | b |', '| --- | --- |', '| 1 | 2 |', '', '> 引用', '', '```js', 'let a = 1', '```', '', '结束。'].join('\n')
+  for (const [eolName, eol] of [['LF', '\n'], ['CRLF', '\r\n']]) {
+    const file = join(root, `markdown-${eolName}.md`)
+    await writeFile(file, ['第一段。', '', '第二段。', '', '- 项目', '', '结尾。', ''].join(eol))
+    await open(file)
+    assert.ok(await caretAfter('第二段。'))
+    await pressKey(app.send, { key: 'Enter', code: 'Enter', keyCode: 13 }); await sleep(300)
+    await app.send('Input.insertText', { text: MD.replace(/\n/g, eol) }); await sleep(600)
+    const doc = await blocks()
+    for (const line of ['heading:第一部分', 'heading:小节 / 说明（先看）', '    paragraph:加粗的名字（括号）——后面的话', '        paragraph:子项乙：AB12-C3', 'code_block:let a = 1', '  paragraph:引用']) assert.ok(doc.includes(line), `block ${JSON.stringify(line)} in ${JSON.stringify(doc, null, 1)}`)
+    // One marked line on an empty line; the same inside a text is typing.
+    assert.ok(await caretAfter('结束。'))
+    await pressKey(app.send, { key: 'Enter', code: 'Enter', keyCode: 13 }); await sleep(300)
+    await app.send('Input.insertText', { text: '## 一行标题' }); await sleep(400)
+    assert.ok((await blocks()).includes('heading:一行标题'), 'one line with a marker on an empty line')
+    assert.ok(await caretAfter('第一段'))
+    await app.send('Input.insertText', { text: '# 不是标题' }); await sleep(400)
+    assert.ok((await blocks()).includes('paragraph:第一段# 不是标题。'), 'inside a text it is text')
+    assert.equal(await failure(), 'null', `no pause (${eolName})`)
+    const before = await blocks()
+    await save()
+    const saved = await readFile(file, 'utf8')
+    assert.ok(saved.includes(MD.replace(/\n/g, eol)), `the Markdown is in the file as it was (${eolName}): ${saved}`)
+    assert.ok(!saved.includes('\\') && !saved.includes('\u200b'), 'no backslash, no invisible character')
+    await stopBuiltElectron(app); app = null
+    await open(file)
+    assert.deepEqual(await blocks(), before, `Markdown input: a cold reopen reads the same (${eolName})`)
+    await stopBuiltElectron(app); app = null
+    console.log(`ok   Markdown typed in as one input is pasted (${eolName})`)
+  }
   console.log('PASS multi-line input: text with line breaks in one insertText (voice input) goes in line by line, each break an Enter — paragraph, list / task / comment in a list item, quote, heading, table cell; nothing on screen that the document lacks; no pause; cold reopen; LF + CRLF')
 } finally {
   if (app) await stopBuiltElectron(app)

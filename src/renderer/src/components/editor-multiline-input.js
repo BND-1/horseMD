@@ -19,9 +19,16 @@
 // for a real press). Lines go through handleTextInput like typed text.
 // Not while an IME composes (ProseMirror owns that DOM) and not inside a
 // CodeMirror code block (CodeMirror handles its own input).
+//
+// Markdown that arrives this way is a paste (user report 2027-01-02, Android:
+// `## 标题`, lists and bold all stayed characters and were saved escaped): a
+// phone keyboard's own clipboard types the text in, no paste event comes. It
+// goes the way of a paste, by the paste handler's own test for Markdown; one
+// line with a block marker too, on an empty line.
 import { Plugin, PluginKey, TextSelection } from '@milkdown/prose/state'
 import { splitBlock } from '@milkdown/prose/commands'
 import { traceEditorEvent } from './editor-input-trace.js'
+import { looksLikeMarkdown } from './editor-md-paste.js'
 
 const key = new PluginKey('hm-multiline-input')
 const BREAK = /\r\n|[\r\n\u2028\u2029]/
@@ -77,6 +84,21 @@ export function insertTextWithBreaks(view, text, { range = null } = {}) {
   })
 }
 
+// `## 标题` as a whole; a marker alone (`- `) is typing, the input rules' job.
+const MARKED_LINE = /^(?:#{1,6}|[-*+]|\d{1,9}[.)]|>)[ \t]+\S/
+
+function isMarkdownInput(view, text, range) {
+  if (BREAK.test(text)) return looksLikeMarkdown(text.replace(/\r\n?/g, '\n'))
+  const { $from, empty } = view.state.selection
+  return !range && empty && !$from.parent.content.size && $from.parent.type.name === 'paragraph' && MARKED_LINE.test(text)
+}
+
+function pasteText(view, text) {
+  const data = new DataTransfer()
+  data.setData('text/plain', text)
+  view.dom.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }))
+}
+
 export function multilineInputPlugin() {
   return new Plugin({
     key,
@@ -95,9 +117,17 @@ export function multilineInputPlugin() {
           }
           if (type !== 'insertText' && type !== 'insertReplacementText') return false
           const text = event.data ?? event.dataTransfer?.getData('text/plain') ?? ''
-          if (!BREAK.test(text) || !event.cancelable) return false
-          event.preventDefault()
+          if (!event.cancelable) return false
           const range = type === 'insertReplacementText' ? replacementRange(view, event) : null
+          const markdown = isMarkdownInput(view, text, range)
+          if (!markdown && !BREAK.test(text)) return false
+          event.preventDefault()
+          if (markdown) {
+            traceEditorEvent('markdown-input', { inputType: type, lines: text.split(BREAK).length })
+            if (range) view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, range.from, range.to)))
+            pasteText(view, text)
+            return true
+          }
           traceEditorEvent('multiline-input', { inputType: type, lines: text.split(BREAK).length })
           insertTextWithBreaks(view, text, { range })
           return true
