@@ -36,7 +36,7 @@ v0.15.0 起，电脑版可以在文档旁边用 AI。不打开就完全看不到
 - **AI 改写**（`Ctrl/Cmd+J` 或右键）—— 选中一段，删改的字都标出来，点「接受」才替换；数字、链接、代码变了会提醒
 - **终端**（``Ctrl+` ``）—— 在稿子旁边运行 Claude Code、Codex 等 Agent，也可以用 SSH 连另一台电脑；一键填入稿子里的批注，粘贴图片，按住 `Cmd/Ctrl` 点它给出的文件地址就能打开
 - **提示词都能改** —— 发给 AI 的每一段文字都在「设置 › 提示词」里，也能添加自己的命令
-- **18 家服务直接选**：DeepSeek、通义千问、Kimi、智谱、豆包、OpenAI、Claude、Gemini 等，加上 Ollama、LM Studio 和任何兼容 OpenAI 格式的地址
+- **19 家服务直接选**：DeepSeek、通义千问、Kimi、智谱、豆包、OpenAI、Claude、Gemini 等，加上 Ollama、LM Studio 和任何兼容 OpenAI 格式的地址
 
 | AI 改写：标出改了哪几个字 | 终端：把批注交给 Agent |
 | :---: | :---: |

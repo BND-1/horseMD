@@ -30,7 +30,7 @@ HorseMD 本身免费，也不卖 AI 额度。用联网的 AI 服务时，费用�
 ![设置里的 AI 服务列表，每家一行，点进去只需要填 key](/images/v0.15.0/ai-services.png)
 <span class="image-caption">地址已经填好，联网的服务只需要填 API key。</span>
 
-1. 在“AI 服务”里点你用的那一家。国内有 DeepSeek、通义千问、Kimi、智谱 GLM、豆包、腾讯混元、MiniMax、百度千帆、阶跃星辰、硅基流动；海外有 OpenAI、Claude、Gemini、Grok、Mistral、OpenRouter；在自己电脑上运行的有 Ollama 和 LM Studio。
+1. 在“AI 服务”里点你用的那一家。国内有 DeepSeek、通义千问、Kimi、智谱 GLM、豆包、腾讯混元、MiniMax、百度千帆、阶跃星辰、硅基流动；海外有 OpenAI、Claude、Gemini、Grok、Mistral、OpenRouter、AI API (aiapi.network)；在自己电脑上运行的有 Ollama 和 LM Studio。
 2. 点页面上的链接，到那家的网站申请 API key，粘贴回来。
 3. 选一个模型。填好 key 后，模型列表会自动读出来；画图、语音这类不写字的模型先收起来，点“全部显示”可以看到。
 4. 点“测试并保存”。测试只发一句固定的话，不会发你的文档。
