@@ -38,7 +38,7 @@ Since v0.15.0 the desktop app can put AI beside your document. Until you turn it
 - **AI rewrite** (`Ctrl/Cmd+J` or right-click) — select a passage; every word taken out or added is marked, and nothing changes until you accept; changed numbers, links and code are pointed out
 - **Terminal** (``Ctrl+` ``) — run Claude Code, Codex and other Agents beside your draft, here or on another computer over SSH; put your review notes into its input with one click, paste pictures, and `Cmd/Ctrl`-click a file address it prints to open it
 - **Every prompt is yours** — all text sent to an AI is in Settings › Prompts, and you can add commands of your own
-- **18 services to pick from**: DeepSeek, Qwen, Kimi, OpenAI, Claude, Gemini and more, with Ollama, LM Studio and any OpenAI-compatible address
+- **19 services to pick from**: DeepSeek, Qwen, Kimi, OpenAI, Claude, Gemini and more, with Ollama, LM Studio and any OpenAI-compatible address
 
 | Rewrite: see every changed word | Terminal: hand your notes to an Agent |
 | :---: | :---: |

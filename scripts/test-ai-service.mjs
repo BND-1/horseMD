@@ -200,6 +200,16 @@ try {
   await ask({ serviceId: first.id, thinking: 'nonsense' }); assert.deepEqual(depth(), {})
   list = await service.save({ id: first.id, model: 'm2', thinking: '' })
   assert.equal(list.items[0].thinking, undefined)
+  // AI API (aiapi.network): its own key to its own address, the depth as an effort.
+  list = await service.save({ service: 'aiapi-network', model: 'glm-5.3-flash', key: 'sk-net' })
+  const net = list.items.at(-1)
+  assert.deepEqual([net.name, net.baseUrl, net.hasKey], ['AI API', 'https://api.aiapi.network/v1', true])
+  await service.save({ id: net.id, baseUrl: `${base}/v1`, model: 'glm-5.3-flash', key: 'sk-net', thinking: 'off' })
+  answer = await ask({ serviceId: net.id })
+  assert.deepEqual([answer.ok, answer.text], [true, '你好'])
+  assert.deepEqual([seen.at(-1).url, seen.at(-1).headers.authorization, seen.at(-1).body.model], ['/v1/chat/completions', 'Bearer sk-net', 'glm-5.3-flash'])
+  assert.deepEqual(depth(), { reasoning_effort: 'none' })
+  await service.remove(net.id)
   // Every service: something to try for every depth, off is never a depth, no way twice.
   for (const { id } of AI_SERVICES) for (const level of THINKING_LEVELS) {
     const ways = thinkingBodies(id, level)

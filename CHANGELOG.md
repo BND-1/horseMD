@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **AI 服务可以选 AI API (aiapi.network)**：在「海外服务」里，地址已经填好，填 API key、选模型就能用。
+
 ## [0.15.3] - 2026-12-31
 
 ### Added

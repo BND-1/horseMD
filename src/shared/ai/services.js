@@ -27,6 +27,7 @@ export const AI_SERVICES = Object.freeze([
   { ...openai, id: 'grok', name: 'Grok', group: 'world', baseUrl: 'https://api.grok.com/v1', keyUrl: 'https://console.x.ai/team/default/api-keys' },
   { ...openai, id: 'mistral', name: 'Mistral', group: 'world', baseUrl: 'https://api.mistral.ai/v1', keyUrl: 'https://console.mistral.ai/api-keys' },
   { ...openai, id: 'openrouter', name: 'OpenRouter', group: 'world', baseUrl: 'https://openrouter.ai/api/v1', keyUrl: 'https://openrouter.ai/settings/keys' },
+  { ...openai, id: 'aiapi-network', name: 'AI API', group: 'world', baseUrl: 'https://api.aiapi.network/v1', keyUrl: 'https://aiapi.network/keys' },
   { id: 'ollama', name: 'Ollama', group: 'local', protocol: 'openai', baseUrl: 'http://localhost:11434/v1', key: false, install: 'https://ollama.com/download', commands: { get: 'ollama pull qwen3' } },
   { id: 'lmstudio', name: 'LM Studio', group: 'local', protocol: 'openai', baseUrl: 'http://localhost:1234/v1', key: false, install: 'https://lmstudio.ai/download', commands: { start: 'lms server start' } },
   { id: 'custom', name: '', group: 'other', protocol: 'openai', baseUrl: '', key: false }

@@ -165,6 +165,7 @@ HorseMD 给两种人两种用法：**没有 Agent 的人，选中文字让 AI �
 | | Grok | `https://api.grok.com/v1` |
 | | Mistral | `https://api.mistral.ai/v1` |
 | | OpenRouter | `https://openrouter.ai/api/v1` |
+| | AI API (aiapi.network) | `https://api.aiapi.network/v1` |
 | 本机 | Ollama | `http://localhost:11434/v1` |
 | | LM Studio | `http://localhost:1234/v1` |
 | 其他 | 自己填 | 任何兼容 OpenAI 格式的地址 |
